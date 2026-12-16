@@ -7,6 +7,8 @@ const canvas=document.querySelector<HTMLCanvasElement>('#world')!
 const cam=new T.PerspectiveCamera(42,1,.05,190)
 let renderer:T.WebGLRenderer, pitch:T.Scene, dressing:T.Scene
 let preview:Actor|undefined, team:Actor[]=[], shadows:T.Mesh[]=[]
+let contacts:T.InstancedMesh
+const footShadow=new T.Object3D()
 let mode='off', quality=matchMedia('(pointer:coarse)').matches?1:2
 let time=0, focusX=0,focusZ=0,dist=16,shot=0
 let setup:Promise<void>|undefined
@@ -36,9 +38,9 @@ function build(){
  renderer.shadowMap.enabled=quality===2
  renderer.shadowMap.type=T.PCFShadowMap
  dressing=new T.Scene()
- const sun=new T.DirectionalLight(0xffe6cf,2.1),rim=new T.DirectionalLight(0x9bdcff,3)
- sun.position.set(3,4,4);rim.position.set(-2,3,-2)
- dressing.add(new T.HemisphereLight(0xfffaff,0x9590ad,1.8),sun,rim)
+ const sun=new T.DirectionalLight(0xffedd7,2.3),rim=new T.DirectionalLight(0xc8ddff,3.8)
+ sun.position.set(-2.2,3.7,3.8);rim.position.set(-2,3,-2)
+ dressing.add(new T.HemisphereLight(0xfffaff,0xa5acca,1.68),sun,rim)
 }
 function hero(p:Profile){
  const a=createActor(0,{skin:p.skin,hair:p.hair,hairColor:shades[p.tint],number:10,left:p.foot==='Gauche'})
@@ -50,7 +52,9 @@ export function hide(){
  mode='off';canvas.className=''
  if(preview){dressing.remove(preview.root);preview.dispose();preview=undefined}
 }
-export async function showHero(p:Profile){
+let portraitTarget=0,zoom=0
+export async function showHero(p:Profile,close=false){
+ portraitTarget=close?1:0
  mode='portrait';canvas.className='portrait'
  build();resize();await loadActors()
  if(mode!=='portrait')return
@@ -60,7 +64,12 @@ export async function showHero(p:Profile){
 export function portraitFrame(dt:number){
  if(mode!=='portrait'||!preview)return
  time+=dt
- cam.fov=31;cam.position.set(0,1.12,Math.max(3.66,1.72/cam.aspect));cam.lookAt(0,.92,0);cam.updateProjectionMatrix()
+ zoom=T.MathUtils.damp(zoom,portraitTarget,9,dt)
+ const h=preview.root.scale.y
+ const eye=T.MathUtils.lerp(1.12,1.51*h,zoom)
+ const distance=T.MathUtils.lerp(Math.max(3.66,1.72/cam.aspect),Math.max(1.24*h,.89/cam.aspect),zoom)
+ cam.fov=31;cam.position.set(0,eye,distance)
+ cam.lookAt(0,T.MathUtils.lerp(.92,1.392*h,zoom),0);cam.updateProjectionMatrix()
  preview.root.rotation.y=.27+Math.sin(time*.7)*.18
  preview.update(dt,0);renderer.render(dressing,cam)
 }
@@ -84,7 +93,11 @@ export function prepareCity(){
  const tex=texture(64,g=>{const gr=g.createRadialGradient(32,32,1,32,32,32);gr.addColorStop(0,'#100d17c0');gr.addColorStop(1,'#100d1700');g.fillStyle=gr;g.fillRect(0,0,64,64)})
  const geo=new T.PlaneGeometry(1,1),mat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false})
  shadows=Array.from({length:9},(_,i)=>{const s=new T.Mesh(geo,mat);s.rotation.x=-Math.PI/2;s.scale.set(i===8?.55:1.55,i===8?.5:.84,1);pitch.add(s);return s})
- pitch.add(ball,ring,spot)
+ contacts=new T.InstancedMesh(geo,mat,16)
+ contacts.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ contacts.frustumCulled=false
+ contacts.renderOrder=1
+ pitch.add(ball,ring,spot,contacts)
  })().catch(e=>{setup=undefined;throw e})
 }
 export async function stadium(p:Profile){
@@ -99,11 +112,19 @@ export function renderMatch(m:Match,dt:number,snap=false){
  const h=m.players[0], b=m.ball
  for(const p of m.players){
   const a=team[p.id],r=a.root
-  const d=Math.atan2(p.fx,p.fz)-r.rotation.y,turn=Math.atan2(Math.sin(d),Math.cos(d))
-  r.rotation.y+=turn*(snap?1:1-Math.exp(-17*dt))
-  r.position.set(p.x,0,p.z);shadows[p.id].position.set(p.x,.014,p.z)
-  a.update(dt,Math.hypot(p.vx,p.vz),p.action,T.MathUtils.clamp(turn,-1,1),p.actionTime)
+  r.position.set(p.x,0,p.z)
+  shadows[p.id].position.set(p.x,.014,p.z)
+  a.update(dt,Math.hypot(p.vx,p.vz),p.action,0,p.actionTime,{player:p,ball:b,snap,quality})
+  a.feet.forEach((f,i)=>{
+   const density=1-T.MathUtils.smoothstep(f.y,.09,.38)
+   footShadow.position.set(f.x+.055*Math.sin(r.rotation.y),.016,f.z+.055*Math.cos(r.rotation.y))
+   footShadow.rotation.set(-Math.PI/2,r.rotation.y,0,'YXZ')
+   footShadow.scale.set(.32*density,.55*density,1)
+   footShadow.updateMatrix()
+   contacts.setMatrixAt(2*p.id+i,footShadow.matrix)
+  })
  }
+ contacts.instanceMatrix.needsUpdate=true
  ball.position.set(b.x,Math.max(.14,b.y),b.z)
  ball.rotation.z-=dt*b.vx*6;ball.rotation.x+=dt*b.vz*6
  shadows[8].position.set(b.x,.017,b.z)

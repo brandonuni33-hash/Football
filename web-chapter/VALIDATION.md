@@ -1,3 +1,5 @@
+> Ce rapport concerne la V1. Pour les personnages, la vidéo comparative et les tests de la V2, voir [le bilan V2](V2.md).
+
 # Tests du chapitre 01 · 16 décembre 2026
 
 [Jeu public](https://street-to-pro-city.vercel.app/) · [Galerie des captures Playwright](images/) · [Guide des commandes](COMMANDES.md)

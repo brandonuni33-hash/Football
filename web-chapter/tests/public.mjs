@@ -10,7 +10,7 @@ const p=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isM
 p.on('pageerror',e=>{errors.push(e.message);console.log(String(e))})
 p.on('response',r=>console.log(r.status(),r.url()))
 p.on('requestfailed',r=>console.log(r.failure(),r.url()))
-await p.goto(process.env.URL||'https://street-to-pro-city.vercel.app/',{timeout:60000})
+await p.goto(process.env.URL||'https://street-to-pro-city-v2.vercel.app/',{timeout:60000})
 await p.tap('#quick',{timeout:45000})
 await p.tap('#play',{timeout:45000})
 await p.waitForSelector('[data-act=shoot]')
