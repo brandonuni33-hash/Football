@@ -15,7 +15,7 @@ export const cuts = ['Très court','Waves','Boucles hautes','Dreads courtes','Tr
 export const shades = [0x151515,0x4a2e25,0xd5b36b,0xe8e2d4,0xa95432]
 export type Look = {
   skin?: number; hair?: number; hairColor?: number
-  shirt?: number; shorts?: number; number?: number
+  left?: boolean; shirt?: number; shorts?: number; number?: number
 }
 export type Actor = {
   root: THREE.Group
@@ -105,6 +105,10 @@ export function createActor(index:number,look:Look={}): Actor {
     mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.87,0),1.25)
   }
   const patch=numberPatch(look.number??num)
+  if(look.left){
+    model.scale.x*=-1
+    patch.scale.x*=-1
+  }
   model.getObjectByName('chest')?.add(patch)
   const mixer=new THREE.AnimationMixer(model)
   const clips=Object.fromEntries(library.animations.map(clip=>[clip.name,mixer.clipAction(clip)]))

@@ -1,3 +1,4 @@
+import {touchscreen} from './touch'
 import '@fontsource/anton/latin-400.css'
 import '@fontsource/barlow/latin-500.css'
 import '@fontsource/barlow-condensed/latin-700.css'
@@ -126,8 +127,8 @@ function dialogue(n:number,line=0){
  on('#prev',back);on('#next',forward)
 }
 function enter(){save('city');void kickOff(true)}
-const touch=navigator.maxTouchPoints>0
-const instructions=touch?'Déplace-toi avec le pouce gauche. Vise en faisant glisser Passe ou Tir, puis relâche. Utilise Appel pour demander le ballon.':'ZQSD ou flèches pour bouger · Maj pour sprinter · J passe · K tir · L feinte · E appel · F protection · C frein · Espace tacle'
+
+const instructions=()=>touchscreen()?'Déplace-toi avec le pouce gauche. Vise en faisant glisser Passe ou Tir, puis relâche. Utilise Appel pour demander le ballon.':'ZQSD ou flèches pour bouger · Maj pour sprinter · J passe · K tir · L feinte · E appel · F protection · C frein · Espace tacle'
 let travel=0
 async function kickOff(intro=false){
  pad?.dispose();pad=undefined;game?.dispose();game=undefined
@@ -146,7 +147,7 @@ function briefing(paused:boolean){
  pad?.dispose();pad=undefined
  page('center',`<article><div class="eyebrow">${paused?'Pause · '+game!.score.join(' — '):'Le city &nbsp; / &nbsp; 3 contre 3'}</div><h2>${paused?'Temps mort':'Avec Kemi et Rudhi'}</h2>
  <p>Les bleus attaquent à droite. Premier à 3 buts ou meilleur score après 3 minutes.</p>
- <p class="tips">${instructions}</p>
+ <p class="tips">${instructions()}</p>
  <div class="options"><button id="quality">${graphics()}</button><button id="sound">${muted?'Son coupé':'Son activé'}</button><button id="quit">Accueil</button></div>
  <button class="cta" id="play">${paused?'Reprendre':'Coup d’envoi'} &nbsp; →</button></article>`)
  on('#quality',()=>{$('#quality').textContent=graphics(true)})

@@ -261,6 +261,12 @@ function recoverySprintIntent(state, player, owner, depth = goalSideDepth(player
     x: recoveryX,
     y: clamp(owner.y * 0.62 + fallbackShape(player).y * 0.38, 72, FIELD.height - 72),
   };
+  // Step around a stationary carrier instead of pushing him across the court.
+  if (state.elapsed-state.possessionChangedAt > 6 && distance(player,owner)<35 && depth<0) {
+    const side = owner.y<100 ? 1 : owner.y>440 ? -1 : player.y>=owner.y ? 1 : -1;
+    target.y = owner.y + side * 48;
+    target.x = owner.x + teamDirection(owner.team) * 13;
+  }
   const scale = depth < -55 ? 1 : 0.9;
   return { ...moveToward(player, target, scale), catchUp: true };
 }

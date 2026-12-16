@@ -3,7 +3,7 @@ import binary from '@sparticuz/chromium'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 mkdirSync('captures',{recursive:true})
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM || await binary.executablePath(),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({proxy:process.env.TEST_PROXY?{server:process.env.HTTPS_PROXY||process.env.https_proxy}:undefined,executablePath:process.env.CHROMIUM || await binary.executablePath(),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 const errors=[]
 try{
 const p=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true,ignoreHTTPSErrors:!!process.env.TEST_PROXY})

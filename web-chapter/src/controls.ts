@@ -1,3 +1,4 @@
+import {touchscreen} from './touch'
 import './controls.css'
 import type { Input, Match } from './sim'
 
@@ -45,7 +46,7 @@ export class Controls {
   constructor(el: HTMLElement) {
     this.el = el
     el.classList.add('stp-pad')
-    el.classList.toggle('has-touch', navigator.maxTouchPoints > 0)
+    el.classList.toggle('has-touch', touchscreen())
     el.innerHTML = `
       <div class="stp-stick" id="move-joystick" aria-label="Déplacement"><i></i></div>
       <div class="stp-buttons">

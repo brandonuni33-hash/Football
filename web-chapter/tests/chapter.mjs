@@ -1,28 +1,28 @@
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {createServer,preview} from 'vite'
-import {chromium} from 'playwright'
+import {chromium,webkit} from 'playwright'
 import binary from '@sparticuz/chromium'
 const prod=!!process.env.PROD
 const server=prod?await preview({preview:{port:0,host:'127.0.0.1'}}):await createServer({server:{port:0,host:'127.0.0.1'},logLevel:'error'})
 if(!prod)await server.listen()
 mkdirSync('captures',{recursive:true})
-const b=await chromium.launch({executablePath:process.env.CHROMIUM || await binary.executablePath(),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+const b=process.env.WEBKIT?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM || await binary.executablePath(),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 const errors=[]
 try{
 const p=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
 p.on('pageerror',e=>{errors.push(e.message);console.log(String(e))})
 p.on('console',e=>{if(e.type()==='error'){errors.push(e.text());console.log(e.text())}})
-p.setDefaultTimeout(14000)
+p.setDefaultTimeout(25000)
 await p.goto(server.resolvedUrls.local[0])
-const snap=async n=>{await p.waitForTimeout(500);await p.screenshot({path:'captures/'+n+'.jpg',quality:94});console.log(n,await p.locator('main').evaluate(el=>[el.scrollHeight-el.clientHeight,el.scrollWidth-el.clientWidth]))}
+const snap=async n=>{if(process.env.WEBKIT)n='WK-'+n;await p.waitForTimeout(500);await p.screenshot({path:'captures/'+n+'.jpg',quality:94});console.log(n,await p.locator('main').evaluate(el=>[el.scrollHeight-el.clientHeight,el.scrollWidth-el.clientWidth]))}
 await p.waitForSelector('#start')
 await snap('Accueil')
 await p.tap('#start');await p.fill('[name=first]','Malik');await p.fill('[name=last]','Dia')
 await p.tap('.cta')
 await p.selectOption('[name=hair]',{label:'Waves'});await p.tap('[data-skin="2"]')
 await snap('Joueur')
-for(let i=0;i<4;i++)await p.tap('.cta')
+await p.tap('.cta');await p.selectOption('[name=foot]',{label:'Gauche'});for(let i=0;i<3;i++)await p.tap('.cta')
 await snap('Souvenir')
 for(let i=0;i<5;i++)await p.locator('.choice').first().tap()
 await p.setViewportSize({width:844,height:390})
@@ -62,11 +62,15 @@ if(!prod){
 }
 await p.tap('#pause');await p.tap('#quit')
 await p.tap('#quick');await p.waitForSelector('#play');await p.tap('#play')
+if(!prod)await p.waitForFunction(()=>window.__match.owner===0)
+const x=prod?0:await p.evaluate(()=>window.__match.players[0].x)
 await p.keyboard.down('ArrowRight')
-await p.waitForTimeout(900)
+if(!prod)await p.waitForFunction(start=>window.__match.players[0].x>start+.25,x)
+else await p.waitForTimeout(900)
 await p.keyboard.press('k')
 await p.keyboard.up('ArrowRight')
-await p.waitForTimeout(600)
+if(!prod)await p.waitForFunction(()=>window.__match.stats.shots===1)
+else await p.waitForTimeout(600)
 if(!prod){const result=await p.evaluate(()=>window.__match.stats);console.log('keyboard',result);assert(result.shots)}
 assert.deepEqual(errors,[])
 console.log('OK',prod?'production':'dev')

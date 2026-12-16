@@ -114,3 +114,16 @@ for(const mode of ['idle','forward','press','team','longshots']){
  if(mode==='team')assert.ok(events.save && events.interception && m.stats.passes)
  m.dispose()
 }
+// A defender used to push a stationary carrier in a straight line for over 40 seconds.
+{
+ const m=await createMatch()
+ let run=0,longest=0
+ for(let i=0;i<60*48;i++){
+   m.step(1/60,{x:0,z:0,pass:i===49})
+   run=m.owner===0?run+1:0
+   longest=Math.max(longest,run)
+ }
+ console.log('Longest stationary possession',longest/60)
+ assert(longest<60*14)
+ m.dispose()
+}

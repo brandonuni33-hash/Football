@@ -41,7 +41,7 @@ function build(){
  dressing.add(new T.HemisphereLight(0xfffaff,0x9590ad,1.8),sun,rim)
 }
 function hero(p:Profile){
- const a=createActor(0,{skin:p.skin,hair:p.hair,hairColor:shades[p.tint],number:10})
+ const a=createActor(0,{skin:p.skin,hair:p.hair,hairColor:shades[p.tint],number:10,left:p.foot==='Gauche'})
  const w=1+(p.weight-56)*.006
  a.root.scale.set(w,p.height/165,w)
  return a
