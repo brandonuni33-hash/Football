@@ -137,7 +137,16 @@ export async function buildCity(scene:T.Scene,halfLength:number,halfWidth:number
   }
   const fence=new Panels(),nets=new Panels(),windows=new Panels()
   const ink=0x202c37,rail=0x354854,cream=0xfff9df
-  box(0,-.165,0,110,.25,110,0x54586a)
+  box(0,-.165,0,110,.25,110,0x353942)
+  // Drainage strip, flagstones and low benches along the spectator side.
+  for(let i=-16;i<=16;i++){
+    for(let j=0;j<4;j++)box(i,-.015,W+1.19+j*.71,.989,.04,.696,[0x777171,0x76706f,0x736d6b][(i+16+j)%3])
+    box(i,.016,W+.88,.96,.04,.105,ink)
+  }
+  for(const x of [-12,-5,5,12]){
+    for(let k=0;k<4;k++)box(x,.45,W+2.7+k*.105,2.4,.07,.092,0x87523b)
+    for(const dir of [-1,1])box(x+dir*.94,.22,W+2.85,.1,.44,.38,ink)
+  }
   box(0,-.12,-W-7,100,.25,5.5,0x3d4551)
   for(let i=-14;i<=14;i++)box(i*3.1,.015,-W-7,1.53,.014,.1,0xb8b4a7)
   const line=(x:number,z:number,X:number,Z:number,height:number)=>{

@@ -49,9 +49,10 @@ class Mesh:
         if callable(j): j=j(*point)
         if isinstance(j,str): j=(j,j,0)
         a,b,w=j
-        self.j.append([keys.index(a),keys.index(b),0,0])
-        b=round(w*255)
-        self.w.append([255-b,b,0,0])
+        weight=round(w*255) if a!=b else 0
+        if weight==255: a,weight=b,0
+        self.j.append([keys.index(a),keys.index(b) if weight else 0,0,0])
+        self.w.append([255-weight,weight,0,0])
         self.col.append(rgb(c,light))
     def normals(self):
         p=np.array(self.v); f=np.array(self.faces); tri=p[f]; n=np.zeros_like(p)
@@ -108,7 +109,7 @@ loft(torso,shirt,[(.913,.154,.116,0,0,.79),(.933,.165,.118),(.982,.16,.118,.004)
  (1.365,.082,.071,0,0,.83)],24,shape=fabric,flat=.87)
 loft(torso,trim,[(.914,.162,.12),(.924,.164,.121)],24,shape=fabric,flat=.87)
 loft(torso,skin,[(1.33,.069,.061,0,0,.78),(1.38,.053,.054,0,0,.89),(1.419,.05,.05,.002,0,.67),(1.474,.062,.06,.008,0,.74)])
-loft(torso,trim,[(1.346,.095,.086),(1.365,.086,.073),(1.366,.057,.058)],18,shape=lambda x,y,z,t,k,l:((x,y-max(0,cos(t))**4*.027,z+.013*cos(t)),l))
+loft(torso,trim,[(1.352,.109,.089),(1.375,.078,.073),(1.374,.055,.057)],18,shape=lambda x,y,z,t,k,l:((x,y-max(0,cos(t))**4*.024,z+.018*cos(t)),l))
 # Crest
 for s in (-1,1):
     x=s*.083
@@ -123,9 +124,9 @@ loft('hips',shorts,[(.755,.119,.078,0,0,.65),(.807,.157,.111),(.886,.159,.119,0,
 for side,s in [('left_',1),('right_',-1)]:
     thigh=side+'upper_leg'; calf=side+'lower_leg'; foot=side+'foot'
     legs=bilinear((.04,foot),(.135,calf),(.41,calf),(.525,thigh),(.743,thigh),(.947,'hips'))
-    loft(legs,skin,[(.27,.05,.051,0,.087),(.386,.049,.048,-.006,.087),(.427,.047,.048,.002,.087),
+    loft(legs,skin,[(.348,.044,.044,-.011,.087),(.386,.047,.046,-.007,.087),(.427,.047,.048,.002,.087),
         (.468,.051,.056,.008,.087),(.49,.053,.053,.008,.087),(.545,.06,.064,.007,.084),
-        (.626,.071,.074,.006,.082,.84),(.74,.079,.086,0,.079,.63)],14,s)
+        (.626,.071,.074,.006,.082,.84),(.694,.066,.074,0,.079,.63)],14,s)
     def folds(x,y,z,t,k,l):
         a=.005*sin(6*t+y*5)*min(1,(.887-y)*6)
         return (x+a*sin(t),y+.008*cos(t),z+a*cos(t)),l+a*12
@@ -179,7 +180,7 @@ loft(H,skin,[(1.397,.017,.031,.052,0,.76),(1.404,.034,.052,.04,0,.83),
     (1.42,.051,.07,.026),(1.448,.072,.088,.011),(1.475,.081,.099,.003),
     (1.498,.087,.104,.001),(1.521,.086,.102,.001),(1.541,.088,.104,.001),
     (1.575,.086,.1,0),(1.612,.071,.089,0),(1.64,.045,.055),(1.649,.018,.024)],24,shape=visage,flat=.87)
-loft(H,skin,[(1.466,.009,.009,.102,0,.67),(1.471,.015,.013,.105,0,.86),(1.479,.013,.015,.11),(1.49,.009,.012,.107),(1.528,.011,.007,.102)],10)
+loft(H,skin,[(1.466,.006,.007,.102,0,.67),(1.471,.013,.013,.105,0,.86),(1.479,.013,.015,.11),(1.49,.009,.012,.107),(1.526,.008,.004,.098)],10)
 stroke(H,0x793f3c,[(-.021,1.446,.097,.0008),(0,1.445,.102,.0027),(.021,1.448,.097,.0012)])
 stroke(H,0x351b21,[(-.023,1.448,.097,.001),(-.003,1.448,.104,.0014),(.021,1.45,.097,.001)])
 for s in (-1,1):
@@ -199,15 +200,15 @@ for s in (-1,1):
 for h in range(6):
     m=Mesh('Coiffure'+str(h)); meshes.append(m)
     def hairline(x,y,z,t,k,l):
-        c=cos(t); fringe=(.049*c+.025*max(c,0)+.022*abs(sin(t))**4)
+        c=cos(t); fringe=(.037*c+.035*max(c,0)+.026*abs(sin(t))**4)
         return (x,y+fringe*max(0,(1.59-y)/.102),z),l
-    loft(H,hair,[(1.49,.089,.111,.001,0,.71),(1.537,.092,.111,.001,0,.88),
+    loft(H,hair,[(1.474,.084,.093,.003,0,.71),(1.49,.091,.111,.001,0,.78),(1.537,.094,.112,.001,0,.88),
         (1.59,.091,.106),(1.625,.078,.092),(1.65,.048,.057),(1.657,.018,.025)],20,shape=hairline)
     if h==1:
         for i in range(-4,5):
             x=i*.016
-            stroke(H,hair,[(x,1.57,.097-4*x*x,.009),(x-.014,1.615,.084-3*x*x,.018),
-                        (x+.015,1.65-4*x*x,.035,.02),(x,1.646-4*x*x,-.041,.014),(x,1.607,-.082+3*x*x,.005)],7,rng.uniform(.75,1))
+            stroke(H,hair,[(x,1.565,.099-4*x*x,.007),(x-.014,1.609,.083-3*x*x,.015),
+                        (x+.015,1.639-4*x*x,.035,.023),(x,1.646-4*x*x,-.041,.014),(x,1.607,-.082+3*x*x,.005)],7,rng.uniform(.75,1))
     if h==2:
         for i in range(34):
             a=i*2.3999; r=sqrt(i/33)
@@ -216,7 +217,7 @@ for h in range(6):
         for i in range(23):
             a=i*2.4; c=cos(a); b=sin(a); t=rng.uniform(.86,1.08)
             stroke(H,hair,[(0,1.646,.014,.013),(b*.055,1.667,c*.06,.018),
-              (b*.095,1.626,c*.101,.014),(b*.106,1.57,c*.113,.012),(b*.108*t,1.508+c*.062+rng.uniform(-.022,.028),c*.111*t,.009)],6,rng.uniform(.65,1))
+              (b*.095,1.626,c*.101,.014),(b*.106,1.57,c*.113,.012),(b*.108*t,1.514+c*.054+rng.uniform(-.026,.018),c*.111*t,.009)],6,rng.uniform(.65,1))
     if h==4:
         for i in range(-4,5):
             x=i*.018; drop=7*x*x
@@ -227,7 +228,7 @@ for h in range(6):
         for i in range(18):
             a=i*2.4; c=cos(a); b=sin(a)
             stroke(H,hair,[(.023,1.643,-.015,.027),(b*.061,1.646,c*.067,.037),
-                (b*.086-.009,1.599,c*.094,.031),(b*.094-.021,1.496+.03*c+max(c,0)*.023+rng.uniform(-.02,.024),c*.117,.001)],6,rng.uniform(.58,1))
+                (b*.086-.009,1.599,c*.094,.031),(b*.094-.021,1.496+.04*c+max(c,0)*.033+rng.uniform(-.02,.024),c*.117,.001)],6,rng.uniform(.58,1))
 # Clips are animated in local space. Positive X rotation moves a foot backwards.
 def pose(name,t):
     lean,sink,dx,roll,twist=5,.016,0,0,0
@@ -253,9 +254,10 @@ def pose(name,t):
             vec[:]=[a,b,toe-a-b,arm*cos(q+.45)+arm*.48,8+abs(cos(q))*5,-arm*1.3-7]
     elif name in ['shoot','pass','tackle','control']:
         amp={'shoot':1,'pass':.77,'tackle':.9,'control':.56}[name]
-        u=np.interp(t,[0,.15,.39,.69,1],[0,1,1.14,.55,.19])
+        contact,weight={'shoot':(.08333/.57,.665),'pass':(.08333/.45,.78),'tackle':(.1/.5,.8),'control':(.15,.55)}[name]
+        u=np.interp(t,[0,contact,.39,.69,1],[0,weight,1.14,.55,.19])
         lean=9-10*u; twist=(24-u*42)*amp
-        dx=.064; roll=10; sink=.078
+        dx=.096; roll=10; sink=.078
         left=[-27,46,-19,43*u-17,43,-35]
         right=[amp*(20-79*u),max(9,65*(1-u)),amp*(14*u-7),32-55*u,32,-32]
         if name=='tackle':
@@ -270,8 +272,22 @@ def pose(name,t):
         dx=.075*sin(p) if name=='feint' else .023
         left=[-34,52,-18,-20,55,-27]
         right=[-13,41,-28,13,40,-44]
+        u=sin(t*pi)
         if name=='save':
-            left=right=[-44,65,-21,-44,54,-38]
+            # Close arms around the ball, bring it in, rise again.
+            dx+=.052*u; lean+=7*u
+            left=right=[-44+12*t,65-17*t,-21+5*t,-44+33*t,54-37*u,-38-36*u]
+        elif name=='shield':
+            dx+=.026*sin(p); roll+=5*sin(p); twist+=9*cos(p)
+            left[4]+=7*cos(p)
+            right[0]+=4*sin(p)
+        elif name=='turn':
+            dx-=.059*u; roll-=8*t; twist-=24*t
+            right[0]-=21*u; right[1]+=18*u; left[4]-=21*t
+        elif name=='brake':
+            dx+=.022*u; lean+=17*t; twist-=8*t
+            left[0]+=24*t; left[1]-=28*t; left[4]-=36*t
+            right[0]-=8*u; right[1]+=9*u; right[4]-=27*t
     else:
         sink=.019+.004*cos(p); twist=4+3*sin(p); lean=5+cos(p)
         dx=.011*sin(p); right=[-7,18,-11,-1,8,-17]
@@ -310,19 +326,25 @@ for i,m in enumerate(meshes):
     at=dict(POSITION=data(m.v),NORMAL=data(m.normals()),COLOR_0=data(m.col,'VEC4','B',True),
         JOINTS_0=data(m.j,'VEC4','B'),WEIGHTS_0=data(m.w,'VEC4','B',True))
     primitives.append(dict(name=m.name,primitives=[dict(attributes=at,indices=data(np.ravel(m.faces),'SCALAR','H'),material=0)]))
+    for accessor in at.values(): views[accessor]['target']=34962
+    views[-1]['target']=34963
     nodes.append(dict(name=m.name,mesh=i,skin=0))
     print(m.name,len(m.v),len(m.faces))
 for name,duration in dict(idle=2.6,walk=1,run=.68,sprint=.54,dribble=.65,pass_=.45,
         shoot=.57,shield=1.1,tackle=.5,feint=.52,save=.56,turn=.46,control=.26,brake=.36).items():
     name=name.strip('_')
     n=21 if name in ['walk','run','sprint','dribble'] else 13 if name in ['shoot','pass','tackle','feint'] else 7
-    times=data(np.linspace(0,duration,n),'SCALAR')
+    timeline=np.linspace(0,duration,n)
+    if name in ['shoot','pass','tackle']:
+        timeline=np.append(timeline,.08333 if name!='tackle' else .1)
+        timeline.sort()
+    times=data(timeline,'SCALAR')
     samples=[]; channels=[]
     def track(k,path,values,kind):
         channels.append(dict(sampler=len(samples),target=dict(node=k,path=path)))
         samples.append(dict(input=times,output=data(values,kind)))
     qs=[]; xyz=[]
-    for t in np.linspace(0,1,n):
+    for t in timeline/duration:
         angles,p=pose(name,t)
         rots=Rotation.from_euler('YXZ',[[angles[k][1],angles[k][0],angles[k][2]] for k in keys],degrees=True)
         # Shift hips to avoid sliding below the pitch for flat foot, heel and toe contact.

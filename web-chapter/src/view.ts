@@ -110,16 +110,17 @@ export function renderMatch(m:Match,dt:number,snap=false){
  ring.position.set(h.x,.023,h.z);spot.position.set(b.x,.024,b.z)
  if(m.events.some(e=>e.type==='shoot'))shot=.65
  shot=Math.max(0,shot-dt)
- const w=shot?.78:m.owner===0?.37:.62
+ const w=cam.aspect<1?.49:shot?.72:m.owner===0?.37:.62
  const portrait=cam.aspect<1
  const gap=Math.abs(h.x-b.x),depth=Math.abs(h.z-b.z)
  const ease=snap?1:1-Math.exp(-dt*5.2)
- const cx=T.MathUtils.clamp(T.MathUtils.lerp(h.x,b.x,w)+T.MathUtils.clamp(b.vx*.085,-1,1)+(m.owner<3?.56:-.4),-12.5,12.5)
+ let cx=T.MathUtils.clamp(T.MathUtils.lerp(h.x,b.x,w)+T.MathUtils.clamp(b.vx*.085,-1,1)+(m.owner<3?.56:-.4),-12.5,12.5)
+ if(portrait)cx=T.MathUtils.clamp(cx,h.x-6,h.x+6)
  const cz=T.MathUtils.clamp(T.MathUtils.lerp(h.z,b.z,w)+.08*b.vz,-5.7,5.7)
  focusX+=(cx-focusX)*ease;focusZ+=(cz-focusZ)*ease
- const distance=Math.max(13.6+depth*.51,Math.min(portrait?31:26,(gap*1.55+7)/Math.max(.4,cam.aspect)),cam.aspect>2?14.8:0)
+ const distance=Math.max(13.6+depth*.51,Math.min(portrait?36:26,(gap*(portrait?1.12:1.55)+(portrait?5:7))/Math.max(.4,cam.aspect)),cam.aspect>2?14.8:0)
  dist+=(distance-dist)*(snap?1:1-Math.exp(-dt*3.4))
- const angle=(portrait?43:32+Math.min(7,depth*.7))*Math.PI/180
+ const angle=(portrait?40:30+Math.min(7,depth*.7))*Math.PI/180
  cam.fov=portrait?57:43;cam.updateProjectionMatrix()
  cam.position.set(focusX,dist*Math.sin(angle)+.55,focusZ+dist*Math.cos(angle))
  cam.lookAt(focusX,.55,focusZ)
@@ -128,3 +129,15 @@ export function renderMatch(m:Match,dt:number,snap=false){
 }
 function pHeight(){return team[0].root.scale.y*1.65}
 
+
+// Retain the same pitch, players and light for the transition into play.
+export function arrival(m:Match,dt:number,elapsed:number){
+ const a=m.players[0]
+ const t=Math.min(1,elapsed/5)
+ for(const p of m.players)team[p.id].update(dt,0)
+ cam.fov=cam.aspect<1?62:52
+ cam.position.set(a.x-2.7+t,1.22+t*.6,a.z+5.25)
+ cam.lookAt(a.x+1.15,1.7,a.z-.25)
+ cam.updateProjectionMatrix()
+ renderer.render(pitch,cam)
+}

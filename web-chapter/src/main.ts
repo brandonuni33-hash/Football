@@ -4,7 +4,7 @@ import '@fontsource/barlow-condensed/latin-700.css'
 import './style.css'
 import {countries,positions,memories,scenes,conclusion} from './story'
 import {cuts,skins,shades} from './actors'
-import {showHero,portraitFrame,prepareCity,stadium,graphics,renderMatch,hide,type Profile} from './view'
+import {arrival,showHero,portraitFrame,prepareCity,stadium,graphics,renderMatch,hide,type Profile} from './view'
 import {Controls} from './controls'
 import {createMatch,type Match,MATCH_DURATION} from './sim'
 
@@ -111,7 +111,7 @@ function memory(n:number){
 function dialogue(n:number,line=0){
  save('scene'+n)
  const entry=scenes[n],d=entry.lines[line],current=Math.floor(line/4)
- const pics=n?[8,2,8]:[5,6,7]
+ const pics=n?[8,1,2]:[5,6,7]
  if(n===1&&line===0)void prepareCity().catch(console.warn)
  page('dialogue',`<section>${pics.map((v,i)=>`<div class="panel ${i===current?'lit':''}">${tile(v)}</div>`).join('')}</section>
  <article><div class="eyebrow">${d.speaker==='Héros'?escape(player.first):d.speaker} <small>${entry.location} &nbsp; / &nbsp; ${line+1} sur 12</small></div>
@@ -125,16 +125,21 @@ function dialogue(n:number,line=0){
  strip.onclick=()=>{if(!swiped)forward()}
  on('#prev',back);on('#next',forward)
 }
-function enter(){save('city');void kickOff()}
+function enter(){save('city');void kickOff(true)}
 const touch=navigator.maxTouchPoints>0
 const instructions=touch?'Déplace-toi avec le pouce gauche. Vise en faisant glisser Passe ou Tir, puis relâche. Utilise Appel pour demander le ballon.':'ZQSD ou flèches pour bouger · Maj pour sprinter · J passe · K tir · L feinte · E appel · F protection · C frein · Espace tacle'
-async function kickOff(){
+let travel=0
+async function kickOff(intro=false){
  pad?.dispose();pad=undefined;game?.dispose();game=undefined
  page('center','<article><div class="eyebrow">Le city</div><h2>Entrée sur le terrain…</h2></article>')
  try{
  const [m]=await Promise.all([createMatch(player.first||'Toi'),stadium(player)])
  game=m;renderMatch(m,0,true)
- briefing(false)
+ if(intro){
+  travel=0
+  page('arrival','<section><div class="eyebrow">Chapitre 01 &nbsp; / &nbsp; 14 ans</div><h2>Le city</h2></section><button class="cta" id="join">Entrer en jeu →</button>')
+  on('#join',()=>briefing(false))
+ }else briefing(false)
  }catch(e){error(e)}
 }
 function briefing(paused:boolean){
@@ -161,7 +166,7 @@ function frame(dt:number){
  const m=game!
  if(stage==='center'){renderMatch(m,dt);return}
  if(!pad)return
- if(!m.finished)m.step(dt,pad.sample())
+ m.step(dt,pad.sample())
  pad.update(m)
  const v=renderMatch(m,dt)
  $('#pointer').style.transform='translate('+((v.x+1)*innerWidth/2)+'px,'+((1-v.y)*innerHeight/2)+'px)'
@@ -184,9 +189,10 @@ function frame(dt:number){
 }
 function finish(m:Match){
  pad?.dispose();pad=undefined
+ const stat=(n:number,s:string)=>n+' '+s+(n>1?'s':'')
  const [a,b]=m.score,s=m.stats,lines=conclusion(a,b,s.goals,s.passes,answers)
  page('end',`<section>${tile(8)}<article><div class="eyebrow">Chapitre 01 &nbsp; / &nbsp; Fin du match</div><h2>${a>b?'Victoire':a<b?'Défaite':'Match nul'} &nbsp; ${a} — ${b}</h2>
- <small>${s.goals} but(s) &nbsp; · &nbsp; ${s.shots} tir(s) &nbsp; · &nbsp; ${s.passes} passe(s) &nbsp; · &nbsp; ${s.tackles} tacle(s)</small>
+ <small>${[stat(s.goals,'but'),stat(s.shots,'tir'),stat(s.passes,'passe'),stat(s.tackles,'tacle')].join(' · ')}</small>
  ${lines.map(l=>`<p><b>${l.speaker==='Héros'?escape(player.first||'Toi'):l.speaker}</b> ${l.text}</p>`).join('')}
  <footer><button id="quit">Accueil</button><button class="cta" id="again">Rejouer →</button></footer></article></section>`)
  on('#quit',home);on('#again',()=>void kickOff())
@@ -203,6 +209,7 @@ let last=performance.now()
 function loop(t:number){
  const dt=Math.max(.001,Math.min(.1,(t-last)/1000));last=t
  if(stage==='create')portraitFrame(dt)
+ if(game&&stage==='arrival')arrival(game,dt,travel+=dt)
  if(game&&(stage==='center'||stage==='game'))frame(dt)
  requestAnimationFrame(loop)
 }
