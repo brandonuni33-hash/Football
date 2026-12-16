@@ -10,6 +10,7 @@ let preview:Actor|undefined, team:Actor[]=[], shadows:T.Mesh[]=[]
 let contacts:T.InstancedMesh
 const footShadow=new T.Object3D()
 let mode='off', quality=matchMedia('(pointer:coarse)').matches?1:2
+let autoScale=1,slowTime=0,fastTime=0
 let time=0, focusX=0,focusZ=0,dist=16,shot=0
 let setup:Promise<void>|undefined
 const ball=new T.Mesh(new T.SphereGeometry(.142,24,16),new T.MeshStandardMaterial({roughness:.65}))
@@ -21,7 +22,7 @@ function resize(){
  if(!renderer||mode==='off')return
  const w=canvas.clientWidth,h=canvas.clientHeight
  if(!w||!h)return
- renderer.setPixelRatio(Math.min(devicePixelRatio,[.9,1.4,2][quality],Math.sqrt([760000,1450000,2800000][quality]/(w*h))))
+ renderer.setPixelRatio(autoScale*Math.min(devicePixelRatio,[.9,1.4,2][quality],Math.sqrt([760000,1450000,2800000][quality]/(w*h))))
  renderer.setSize(w,h,false)
  cam.aspect=w/h
  cam.updateProjectionMatrix()
@@ -29,7 +30,7 @@ function resize(){
 window.addEventListener('resize',resize)
 new ResizeObserver(resize).observe(canvas)
 export function graphics(next=false){
- if(next){ quality=(quality+1)%3; resize();renderer.shadowMap.enabled=quality===2 }
+ if(next){ autoScale=1;slowTime=fastTime=0;quality=(quality+1)%3; resize();renderer.shadowMap.enabled=quality===2 }
  return ['Éco','Fluide','Détaillé'][quality]
 }
 function build(){
@@ -109,6 +110,15 @@ export async function stadium(p:Profile){
 }
 const point=new T.Vector3()
 export function renderMatch(m:Match,dt:number,snap=false){
+ if(dt>0&&matchMedia('(pointer:coarse)').matches){
+  slowTime=dt>.026?slowTime+dt:Math.max(0,slowTime-dt*.5)
+  fastTime=dt<.019?fastTime+dt:Math.max(0,fastTime-dt)
+  if(slowTime>1.8||fastTime>6){
+   const next=T.MathUtils.clamp(autoScale+(slowTime>1.8?-.12:.06),.72,1)
+   slowTime=fastTime=0
+   if(next!==autoScale){autoScale=next;resize()}
+  }
+ }
  const h=m.players[0], b=m.ball
  for(const p of m.players){
   const a=team[p.id],r=a.root

@@ -1,18 +1,18 @@
-# Street to Pro · Chapitre 01 — Le city · V2
+# Street to Pro · Chapitre 01 — Le city · V3
 
-[Jouer à la V2](https://street-to-pro-city-v2.vercel.app/) · [Ouvrir la V1](https://street-to-pro-city.vercel.app/) · [Commandes](COMMANDES.md) · [Rapport des tests et limites](V2.md) · [Captures](images/v2/)
+[Jouer à la V3](https://street-to-pro-city-v3.vercel.app/) · [Jouer à la V2](https://street-to-pro-city-v2.vercel.app/) · [Ouvrir la V1](https://street-to-pro-city.vercel.app/) · [Commandes](COMMANDES.md) · [Rapport des tests et limites](V3.md) · [Captures](images/v3/)
 
-![Frappe en match à la même image de simulation](images/v2/STP_Frappe.jpg)
+![Match V3](images/v3/En-ligne.jpg)
 
 Sur iPhone, ouvre le lien dans Safari. Le mode paysage laisse plus de place au jeu. **Commencer** suit la création à 14 ans, les cinq souvenirs, la conversation avec la mère et la rencontre avec Kemi et Rudhi. Dans les dialogues, touche une case, utilise les flèches ou balaie de droite à gauche. **Match rapide** ouvre directement le terrain. Le repère jaune désigne ton joueur. Les bleus attaquent à droite. Chaque camp aligne trois joueurs de champ et un gardien autonome. Le premier à trois buts gagne. Au bout de trois minutes de jeu effectif, le score est arrêté, égalité comprise.
 
-![Match sur écran tactile](images/v2/En-ligne.jpg)
+![Match sur écran tactile](images/v3/WK-City.jpg)
 
 Les choix de création et de souvenirs restent dans le stockage local du navigateur. La reprise se fait au début du souvenir ou de la scène en cours, puis au coup d’envoi. Aucun compte n’est nécessaire. Une partie en cours ne reprend pas à la seconde près après fermeture de la page.
 
 ## Architecture et sources
 
-Le chapitre est isolé dans `web-chapter/` sur la branche `feature/stp-character-motion-v2`. La V2 part du commit `1c46dda` de la V1 sur `feature/stp-web-3d-chapter-one`. Les autres prototypes, la branche principale et la publication historique restent séparés. Le relevé a porté sur les branches disponibles, y compris les versions non fusionnées. Les fichiers utiles au chapitre ont fait l’objet d’une lecture ciblée. Cette revue ne constitue pas un audit ligne par ligne des quatre dépôts.
+Le chapitre est isolé dans `web-chapter/` sur la branche `feature/stp-mobile-feel-v3`, issue du commit V2 `9b553f2`. La V2 part du commit `1c46dda` de la V1 sur `feature/stp-web-3d-chapter-one`. Les autres prototypes, la branche principale et la publication historique restent séparés. Le relevé a porté sur les branches disponibles, y compris les versions non fusionnées. Les fichiers utiles au chapitre ont fait l’objet d’une lecture ciblée. Cette revue ne constitue pas un audit ligne par ligne des quatre dépôts.
 
 | Source | Décisions retenues |
 | --- | --- |
@@ -29,5 +29,5 @@ Le fond de couverture et les neuf vignettes constituent des illustrations géné
 
 Node 24 est la version utilisée pour la validation. Depuis ce répertoire, exécuter `npm ci`, puis `npm run dev`. La commande `npm run build` vérifie les types et produit `dist/`. Pour une prévisualisation locale, lancer `npm run preview`. Sur les systèmes sans Chromium compatible avec le paquet Linux, définir la variable CHROMIUM avec le chemin d’un exécutable local.
 
-Le projet Vercel `street-to-pro-city-v2` reçoit le contenu statique de `dist/` à la racine du domaine. Le déploiement a été effectué directement avec les fichiers compilés. Un commit GitHub seul ne redéploie pas cette version.
+Le projet Vercel `street-to-pro-city-v3` reçoit le contenu statique de `dist/` à la racine du domaine. Le déploiement a été effectué directement avec les fichiers compilés. Un commit GitHub seul ne redéploie pas cette version.
 

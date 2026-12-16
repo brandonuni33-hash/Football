@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu
+font=${FONT:-/usr/share/fonts/truetype/artifacts/barlow-condensed/BarlowCondensed_700Bold.ttf}
+ffmpeg -loglevel error -y -framerate 30 -i captures/live2/%04d.jpg -framerate 30 -i captures/live3/%04d.jpg -filter_complex "[0:v][1:v]hstack=inputs=2,pad=1440:552:0:76:color=0x08111d,drawbox=x=719:y=76:w=2:h=405:color=0x08111d:t=fill,drawtext=fontfile=$font:fontsize=36:y=18:x=28:fontcolor=white:text='V2    /    RÉFÉRENCE',drawtext=fontfile=$font:fontsize=36:y=18:x=748:fontcolor=0xffbc38:text='V3    /    APPUIS ET PREMIÈRE TOUCHE',drawtext=fontfile=$font:fontsize=28:x=28:y=501:fontcolor=white:text='MATCH CONTINU    •    VITESSE RÉELLE    •    MÊME PILOTE AUTOMATIQUE',drawtext=fontfile=$font:fontsize=28:x=w-tw-28:y=501:fontcolor=0xffbc38:text='STREET TO PRO'" -c:v libx264 -preset fast -crf 16 -pix_fmt yuv420p -movflags faststart -threads 4 "${1:-captures/STP_V2_V3.mp4}"

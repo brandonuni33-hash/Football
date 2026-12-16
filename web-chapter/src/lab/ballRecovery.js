@@ -9,12 +9,12 @@ export function recoveryWindow(player, ball) {
   const facing = normalize(player.facingX, player.facingY);
   const approach = toBall.magnitude > 0 ? dot(facing, toBall) : 1;
   const recentLoss = (player.recentBallLossRemaining ?? 0) > 0;
-  const baseReach = RULES.controlRadius + (control - 50) * 0.09 + (player.receptionRemaining > 0 ? 8 : 0);
+  const baseReach = RULES.controlRadius - 3 + (control - 50) * 0.065 + (ball.targetId === player.id ? 3 : 0);
   const reach = recentLoss ? baseReach * RULES.recentBallLossReachScale : baseReach;
   const baseMaxBallSpeed = 285 + control * 1.65 + (player.receptionRemaining > 0 ? 55 : 0);
   const maxBallSpeed = recentLoss ? Math.max(120, baseMaxBallSpeed - RULES.recentBallLossMaxSpeedPenalty) : baseMaxBallSpeed;
   const angleRequired = ball.phase === BALL_PHASE.PASS && ball.targetId === player.id ? -1 : -0.05;
-  const stable = player.recoveryRemaining <= 0 && player.tackleRemaining <= 0;
+  const stable = (player.recentBallLossRemaining ?? 0) <= RULES.recentBallLossDuration-.13 && player.recoveryRemaining <= 0 && player.tackleRemaining <= 0;
   const closeEnough = distance(player, ball) <= reach;
   const controllableSpeed = ballSpeed <= maxBallSpeed + playerSpeed * 0.25;
   const wellOriented = approach >= angleRequired || ballSpeed < 55;

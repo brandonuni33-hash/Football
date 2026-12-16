@@ -1,4 +1,4 @@
-> Ce rapport concerne la V1. Pour les personnages, la vidéo comparative et les tests de la V2, voir [le bilan V2](V2.md).
+> Ce rapport concerne la V1. Voir aussi les bilans [V2](V2.md) et [V3](V3.md).
 
 # Tests du chapitre 01 · 16 décembre 2026
 

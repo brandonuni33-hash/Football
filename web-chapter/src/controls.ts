@@ -28,7 +28,8 @@ const heldKeys = new Set([
 function axis(x: number, z: number) {
   const d = Math.hypot(x,z)
   if (d < .06) return { x:0, z:0 }
-  return { x:x/Math.max(1,d), z:z/Math.max(1,d) }
+  const gain=d<1?(d-.06)/(.94*d):1/d
+  return { x:x*gain, z:z*gain }
 }
 
 export class Controls {
@@ -187,9 +188,15 @@ export class Controls {
     })
   }
 
+  private stableAt=0
   update(m: Match) {
+    if(m.owner>=0||m.receiving)this.stableAt=m.elapsed
     if (m.owner === 0 || m.receiving) this.layout('attack')
-    else if (m.owner < 0) this.layout('free')
+    else if (m.owner < 0) {
+      // Ignore brief rebounds between two stable contexts.
+      if(this.mode && this.mode!=='free' && m.elapsed-(this.stableAt??0)<.075)return
+      this.layout('free')
+    }
     else this.layout(m.players[m.owner].team === 0 ? 'support' : 'defend')
   }
 

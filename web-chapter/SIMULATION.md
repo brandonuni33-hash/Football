@@ -1,3 +1,5 @@
+> Les mesures historiques ci-dessous précèdent la V3. Voir [le rapport de la V3](V3.md) pour les réglages actuels.
+
 # Le premier match au city
 
 ## Décisions reprises

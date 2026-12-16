@@ -26,7 +26,7 @@ type Kick = {i:number,shot:boolean,x:number,y:number,target:string|null,delay:nu
 type LabState = ReturnType<typeof createMatchState>
 type State = Omit<LabState,'ball'|'players'|'lastTechnicalError'|'possession'|'lastPossessionTeam'> & {
   ball:Omit<LabState['ball'],'ownerId'|'lastTouchId'|'targetId'|'phase'> & {phase:string,ownerId:string|null,lastTouchId:string|null,targetId:string|null}
-  players:(LabState['players'][number] & {orientedTouchKick?:boolean,orientedTouchReleasePending?:boolean})[]
+  players:(LabState['players'][number] & {cushionX?:number,cushionY?:number,orientedTouchKick?:boolean,orientedTouchReleasePending?:boolean})[]
   possession:{team:string|null,playerId:string|null,duel:unknown},lastPossessionTeam:string
   lastTechnicalError:null|{playerId:string,team:string,type:string,at:number}
 }
@@ -155,8 +155,9 @@ export class Match {
     const aiming=Math.hypot(input.aimX??0,input.aimZ??0)>.12
     const x=aiming?input.aimX??0:input.x, y=aiming?input.aimZ??0:input.z
     const receive=this.receiving
+    if(b.ownerId && !h.hasBall)this.onetouch=null
     if((this.taps.shoot||this.taps.pass) && (receive || h.hasBall || (!b.ownerId && distance(h,b)<95))) {
-      this.onetouch={shot:!!this.taps.shoot,...(this.tappedAim??{x,y}),until:s.elapsed+.4}
+      this.onetouch={shot:!!this.taps.shoot,...(this.tappedAim??{x,y}),until:s.elapsed+(receive?.51:.32)}
     }
     if(this.taps.call && requestCall(s,h.id)) this.event('call',0)
     if(input.shield) startProtection(s,h.id)
@@ -165,7 +166,7 @@ export class Match {
       const side=y<0?-1:1
       reactToBodyFeint(s,h,{x:-h.facingY*side,y:h.facingX*side})
       h.vx+=h.facingY*side*53; h.vy-=h.facingX*side*53
-      this.animate(0,'feint',.4)
+      this.animate(0,'feint',.32)
       this.event('feint',0)
     }
     const ai=collectAIInputs(s) as Record<string,Intent>
@@ -176,7 +177,7 @@ export class Match {
       movePlayer(s,p,cmd,tick)
       if(cmd.protectPressed && p.hasBall) startProtection(s,p.id)
       if(cmd.tacklePressed && s.possession.team && s.possession.team!==p.team && startTackle(s,p.id)) {
-        this.animate(i,'tackle',.5)
+        this.animate(i,'tackle',.39)
         this.event('tackle',i)
         if(s.lastEvent==='tackle_won'){
           if(i===0)this.stats.tackles++
@@ -204,9 +205,10 @@ export class Match {
       const keeper=s.goalkeepers[1-teamOf(i)]
       const side=Math.abs(y)>.16?Math.sign(y):keeper.y<=270?1:-1
       const pressure=Math.min(...s.players.filter(q=>q.team!==p.team).map(q=>distance(q,p)))
-      const error=(i?13:3)+clamp((50-pressure)*.4,0,15)+Math.abs(p.y-270)*.023
+      const pace=clamp(Math.hypot(p.vx,p.vy)/166,0,1)
+      const error=(i?10:2)+clamp((55-pressure)*.55,0,19)+Math.abs(p.y-270)*.023+pace**3*16+Math.abs(p.vy)*.055
       x=(dir===1?966:34)-s.ball.x
-      y=270+side*(i?48:Math.abs(y)>.16?53:43)-s.ball.y+Math.sin(s.tick*1.615)*error
+      y=270+side*(i?45:Math.abs(y)>.16?32+21*Math.min(1,Math.abs(y)):39)-s.ball.y+Math.sin(s.tick*1.615)*error
     } else if(target) {
       const t=s.players[this.id(target)]
       if(t){x=t.x-p.x;y=t.y-p.y}
@@ -221,11 +223,14 @@ export class Match {
     if(dir.magnitude>.1){p.facingX=dir.x;p.facingY=dir.y}
     k.delay-=tick
     if(k.delay>0)return
+    if(distance(b,p)>26 && k.delay>-.085){this.players[k.i].actionTime=.05;return}
+    if(distance(b,p)>32){this.kick=null;clearPossession(s);return}
     this.kick=null
-    const ok=k.shot?startShot(s,p.id,k,k.i?.89:1):startPass(s,p.id,k.target,k)
+    const stability=clamp(1-Math.hypot(p.vx,p.vy)**2/260000-(p.orientedTouchRemaining>0?.05:0),.82,1)
+    const ok=k.shot?startShot(s,p.id,k,(k.i?.89:1)*stability):startPass(s,p.id,k.target,k)
     if(!ok)return
     this.releaseTime=.22
-    this.lift=k.shot?Math.min(4.6,1.8+Math.abs(k.x)*.007):.44
+    this.lift=k.shot?stability*Math.min(4.6,1.8+Math.abs(k.x)*.007):.44
     if(!k.shot)this.passedTo=this.id(b.targetId)
     if(!k.i)k.shot?this.stats.shots++:this.stats.passes++
     p.orientedTouchRemaining=0
@@ -247,26 +252,29 @@ export class Match {
     if(p.orientedTouchRemaining>0){
       if(p.orientedTouchKick){
         const power=p.orientedTouchDistance
-        b.vx=(p.x+fx*power-b.x)*5+p.vx*.48
-        b.vy=(p.y+fy*power-b.y)*5+p.vy*.48
+        b.vx=(p.x+p.orientedTouchX*power-b.x)*5+p.vx*.48+(p.cushionX??0)
+        b.vy=(p.y+p.orientedTouchY*power-b.y)*5+p.vy*.48+(p.cushionY??0)
         p.orientedTouchKick=false
       }
       b.vx*=RULES.orientedTouchBallFriction;b.vy*=RULES.orientedTouchBallFriction
       return
     }
-    const ahead=shielding?14:14+speed*.029
-    const dx=p.x+fx*ahead-b.x,dy=p.y+fy*ahead-b.y
+    const pace=clamp(speed/166,0,1)
+    const ahead=shielding?12:12+9*pace*pace
+    const wallX=b.x<45||b.x>955,wallY=b.y<48||b.y>492
+    const dx=clamp(p.x+fx*ahead,42,958)-b.x,dy=clamp(p.y+fy*ahead,42,498)-b.y
     const touch=p.dribbleTouchRemaining<=0 || gap<9
     if(touch) {
-      p.dribbleTouchRemaining=RULES.dribbleTouchInterval+(100-p.ballControl)*.0005
+      p.dribbleTouchRemaining=RULES.dribbleTouchInterval+.045-.085*pace+(100-p.ballControl)*.0005
       const extra=speed>15?RULES.dribbleTouchBaseSpeed+speed*RULES.dribbleTouchSpeedRatio:0
       b.vx=p.vx+fx*extra+dx*4
       b.vy=p.vy+fy*extra+dy*4
     }
-    const guide=shielding?.35:.17
+    const guide=shielding?.21:wallX||wallY?.16:.13-.07*pace
+    if(!touch && pace>.78 && b.vx*p.vx+b.vy*p.vy<0)return
     b.vx+=(p.vx+dx*7-b.vx)*guide
     b.vy+=(p.vy+dy*7-b.vy)*guide
-    b.vx*=.985;b.vy*=.985
+    b.vx*=.992;b.vy*=.992
   }
   private playBall() {
     const s=this.state,b=s.ball
@@ -298,9 +306,11 @@ export class Match {
       return
     }
     if(b.ownerId){
-      if(hit>=0 && teamOf(hit)!==teamOf(owner) && !s.players[owner].protectionRemaining){
+      if(hit>=0 && teamOf(hit)!==teamOf(owner)){
         clearPossession(s)
         this.assistedBy=this.passedTo=-1
+        this.releaseTime=.075
+        return
       } else return
     }
     maybeFlagImprecisePass(s)

@@ -58,5 +58,8 @@ export function reactToBodyFeint(state, attacker, intent) {
   if (Math.abs(side) < 0.12) return null;
   defender.supportState = side < 0 ? SUPPORT_STATE.LEANING_LEFT : SUPPORT_STATE.LEANING_RIGHT;
   defender.supportLockRemaining = 0.24;
+  const step = defender.jockeying ? 9 : 32;
+  defender.vx += intent.x*step;
+  defender.vy += intent.y*step;
   return defender;
 }

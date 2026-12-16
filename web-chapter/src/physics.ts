@@ -63,7 +63,10 @@ export class CityPhysics {
     this.world.step(this.queue)
     let hit=-1
     this.queue.drainCollisionEvents((a,c,start)=>{
-      if(start) hit=this.actors.findIndex(actor=>actor.shape.handle===a || actor.shape.handle===c)
+      if(start){
+        const contact=this.actors.findIndex(actor=>actor.shape.handle===a || actor.shape.handle===c)
+        if(contact>=0) hit=Math.max(hit,contact)
+      }
     })
     const pos=this.ball.translation(),v=this.ball.linvel()
     b.x=pos.x/scale+500

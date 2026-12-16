@@ -55,8 +55,8 @@ export class SupportLeg {
    }
    ankle.copy(this.anchor).applyMatrix4(input.inverse)
    const gap=Math.hypot(end.x-ankle.x,end.z-ankle.z)
-   if(gap>.155){this.locked=false;pin=0}
-   const strength=pin*(1-smoothstep(gap,.075,.16))
+   if(gap>.175){this.locked=false;pin=0}
+   const strength=pin*(1-smoothstep(gap,.085,.175))
    target.x+=(ankle.x-target.x)*strength
    target.z+=(ankle.z-target.z)*strength
    target.y+=(.081-target.y)*strength
