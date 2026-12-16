@@ -49,3 +49,9 @@ Le test WebKit demande le navigateur Playwright et ses bibliothèques système. 
 - Le contact entre les pieds et la balle est approximatif. Les gardiens repoussent les tirs, les filets restent fixes et certains duels près des murs peuvent se répéter. Les passes affichées comptent les gestes déclenchés. Les tirs sont orientés vers le but avec visée assistée.
 - Une seule rencontre locale contre l’IA. Les résultats et les scènes ne constituent pas une carrière en ligne. La sauvegarde reste liée au navigateur.
 
+
+## Vérification du dépôt historique
+
+Après récupération de la branche GitHub, les sources et les ressources correspondent aux fichiers testés. Un `npm ci` et un nouveau `npm run build` dans le sous-dossier récupéré ont produit un dossier `dist` identique octet par octet à celui publié sur Vercel. Les 261 tests unitaires à la racine du dépôt Football ont réussi.
+
+Le contrôle global `node scripts/checkArchitecture.mjs` échoue sur trois fichiers historiques du laboratoire 11v11. Les mêmes erreurs sont présentes sur le commit de départ 11ad1a9 vérifié isolément. Il s’agit de `engine.js` (1 170 lignes), `interactionGameplayV7.js` (901 lignes) et `play-11v11-gameplay-lab.js` (742 lignes). Le module adapté `web-chapter/src/lab/ai.js` déclenche en plus un avertissement pour 393 lignes. Aucun fichier du laboratoire 11v11 n’a été modifié.
