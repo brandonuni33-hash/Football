@@ -1,0 +1,79 @@
+.stp-pad {
+  --btn:clamp(44px,min(13.45vw,14.4vh),68px);
+  --lift:calc(env(safe-area-inset-bottom, 0px) + clamp(9px, 3.2vmin, 24px));
+  --edge:clamp(10px,4vmin,40px);
+  --accent-pad:#ffbd52;
+  pointer-events:none; user-select:none; -webkit-user-select:none;
+  -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent;
+  color:#fffaf0;
+}
+.stp-keys {
+  position:absolute; bottom:max(8px,env(safe-area-inset-bottom, 0px));
+  left:50%; transform:translateX(-50%); display:flex; gap:.96em;
+  padding:.42em .95em; background:rgba(8,15,24,.75); border-radius:3px;
+  white-space:nowrap; font:600 clamp(10px,1.35vw,13px)/1.15 "Barlow Condensed",sans-serif;
+  letter-spacing:.035em;
+}
+.stp-keys b {color:var(--accent-pad); margin-right:.18em; font-weight:700}
+.stp-stick, .stp-buttons, .stp-pad.has-touch .stp-keys {display:none}
+.stp-pad.has-touch .stp-stick, .stp-pad.has-touch .stp-buttons {display:block}
+.stp-stick, .stp-buttons {position:absolute; bottom:var(--lift)}
+.stp-buttons {
+  font-size:var(--btn); right:calc(env(safe-area-inset-right, 0px) + var(--edge));
+  width:3.1em; height:3.1em;
+}
+.stp-stick, .stp-pad .stp-buttons button {
+  pointer-events:auto; touch-action:none; border:1.5px solid rgba(255,255,255,.62);
+  border-radius:50%; box-sizing:border-box; background:rgba(7,15,28,.53);
+  box-shadow:0 2px 6px rgba(0,0,0,.2),inset 0 0 0 3px rgba(255,255,255,.056);
+}
+.stp-stick {
+  width:calc(2.12 * var(--btn)); height:calc(2.12 * var(--btn));
+  left:calc(env(safe-area-inset-left, 0px) + var(--edge) + 1.8vmin);
+  bottom:calc(var(--lift) + 2.4vmin); background:rgba(7,15,28,.33);
+}
+.stp-stick::before, .stp-stick i {
+  position:absolute; content:""; border-radius:50%; inset:16%; border:1px solid rgba(255,255,255,.24);
+}
+.stp-stick i {
+  inset:30%; border:2px solid rgba(255,255,255,.8); background:rgba(255,250,240,.48);
+  box-shadow:0 2px 6px rgba(0,0,0,.22); transition:transform .1s ease-out;
+}
+.stp-stick.pressed i {background:var(--accent-pad); transition:none}
+.stp-pad .stp-buttons button {
+  min-width:0; min-height:0; width:1em; height:1em; margin:0; padding:0;
+  font-size:inherit; text-indent:0; color:#fffaf0; position:absolute; display:grid;
+  place-items:center; bottom:0; right:0; appearance:none; -webkit-appearance:none;
+  transform:none; transition:background .08s; overflow:visible;
+}
+.stp-pad .stp-buttons button[hidden] {display:none}
+.stp-pad .stp-buttons button>span {
+  font:700 clamp(11px,.237em,16px)/1 "Barlow Condensed","Arial Narrow",sans-serif;
+  text-shadow:0 1px 3px rgba(0,0,0,.68); letter-spacing:.01em;
+  text-transform:uppercase; pointer-events:none;
+}
+.stp-pad .stp-buttons button:nth-child(2) {right:1.24em;width:1.16em;height:1.16em}
+.stp-pad .stp-buttons button:nth-child(3) {bottom:1.24em;width:1.16em;height:1.16em}
+.stp-pad .stp-buttons button:nth-child(4) {bottom:1.2em;right:2.08em}
+.stp-pad .stp-buttons button:nth-child(4)>span {font-size:clamp(10px,.2em,13px);letter-spacing:-.03em}
+.stp-pad .stp-buttons button:nth-child(5) {bottom:2.08em;right:1.2em}
+.stp-pad .stp-buttons button:is(:nth-child(2),:nth-child(3))>span {font-size:clamp(13px,.29em,19px)}
+.stp-pad .stp-buttons button:is([data-act=shoot],[data-act=tackle],[data-act=call]) {
+  color:var(--accent-pad); border:2px solid var(--accent-pad); background:rgba(11,14,24,.66);
+}
+.stp-pad .stp-buttons button.pressed {
+  color:#141922; background:var(--accent-pad); border-color:#fffaf0; z-index:1;
+}
+.stp-pad .stp-buttons button.pressed>span {text-shadow:none}
+.stp-pad .stp-buttons button i {
+  pointer-events:none; position:absolute; inset:0; transform:rotate(var(--angle));
+}
+.stp-pad .stp-buttons .aiming i::before {
+  content:""; position:absolute; top:50%; right:-.37em; transform:translateY(-50%);
+  border:solid transparent; border-width:.135em 0 .135em .25em;
+  border-left-color:var(--accent-pad); filter:drop-shadow(0 1px 1px #111);
+}
+@media (max-width:640px) {
+  .stp-keys {white-space:normal; flex-wrap:wrap; justify-content:center; width:95%; gap:4px 8px}
+  .stp-keys span {white-space:nowrap}
+}

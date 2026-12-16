@@ -1,0 +1,230 @@
+import {touchscreen} from './touch'
+import './controls.css'
+import type { Input, Match } from './sim'
+
+type Shot = 'pass' | 'shoot'
+type Hold = 'sprint' | 'shield' | 'brake'
+type Button = Shot | Hold | 'call' | 'tackle' | 'feint'
+type Mode = 'attack' | 'support' | 'defend' | 'free'
+const labels: Record<Button, string> = {
+  pass:'Passe', shoot:'Tir', call:'Appel', tackle:'Tacle', feint:'Feinte',
+  shield:'Protéger', brake:'Freiner', sprint:'Sprint',
+}
+const layouts: Record<Mode, (Button | null)[]> = {
+  attack: ['sprint','pass','shoot','shield','feint'],
+  support:['sprint','call',null,'shield',null],
+  defend: ['sprint',null,'tackle','brake',null],
+  free:   ['sprint','pass','shoot','brake',null],
+}
+const tapKeys: Record<string, Button> = {
+  KeyJ:'pass', KeyK:'shoot', KeyL:'feint', Space:'tackle', KeyE:'call',
+}
+const heldKeys = new Set([
+  'KeyA','KeyS','KeyW','KeyD','ArrowLeft','ArrowUp','ArrowDown','ArrowRight',
+  'ShiftLeft','ShiftRight','KeyF','KeyC',
+])
+
+/** Return a unit-disc vector, preserving partial stick deflection. */
+function axis(x: number, z: number) {
+  const d = Math.hypot(x,z)
+  if (d < .06) return { x:0, z:0 }
+  return { x:x/Math.max(1,d), z:z/Math.max(1,d) }
+}
+
+export class Controls {
+  private keys = new Set<string>()
+  private taps: Partial<Input> = {}
+  private move = axis(0,0)
+  private aiming = axis(0,0)
+  private mode?: Mode
+  private buttons: HTMLButtonElement[]
+  private releases: (()=>void)[] = []
+  private holds = new Set<Hold>()
+  private aimPointer?: number
+  private readonly el: HTMLElement
+
+  constructor(el: HTMLElement) {
+    this.el = el
+    el.classList.add('stp-pad')
+    el.classList.toggle('has-touch', touchscreen())
+    el.innerHTML = `
+      <div class="stp-stick" id="move-joystick" aria-label="Déplacement"><i></i></div>
+      <div class="stp-buttons">
+        ${layouts.attack.map(()=>'<button type="button" tabindex="-1"><span></span><i></i></button>').join('')}
+      </div>
+      <div class="stp-keys">
+        <span><b>ZQSD</b> ou <b>↑←↓→</b> Bouger</span><span><b>Maj</b> Sprint</span>
+        <span><b>J</b> Passe</span><span><b>K</b> Tir</span><span><b>L</b> Feinte</span>
+        <span><b>E</b> Appel</span><span><b>F</b> Protéger</span>
+        <span><b>C</b> Freiner</span><span><b>Espace</b> Tacle</span>
+      </div>`
+    this.buttons = Array.from(el.querySelectorAll('button'))
+    this.bindStick(el.querySelector<HTMLElement>('.stp-stick')!)
+    for (const btn of this.buttons) this.bindButton(btn)
+    this.layout('support')
+    window.addEventListener('keydown', this.key)
+    window.addEventListener('keyup', this.key)
+    window.addEventListener('blur', this.reset)
+  }
+
+  private key = (ev: KeyboardEvent) => {
+    const code = ev.code
+    if (!heldKeys.has(code) && !tapKeys[code]) return
+    if (ev.type === 'keyup') {
+      this.keys.delete(code)
+      return
+    }
+    if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.target instanceof HTMLInputElement ||
+        ev.target instanceof HTMLSelectElement || ev.target instanceof HTMLTextAreaElement) return
+    ev.preventDefault()
+    if (ev.repeat) return
+    this.keys.add(code)
+    const tap = tapKeys[code]
+    if (tap) this.taps[tap] = true
+  }
+
+  private bindStick(root: HTMLElement) {
+    const knob = root.querySelector('i')!
+    let captured: number | undefined
+    const sample = (ev: PointerEvent) => {
+      if (captured !== ev.pointerId) return
+      const rect = root.getBoundingClientRect()
+      const range = rect.width * .34
+      const {x,z} = this.move = axis((ev.clientX - rect.x - rect.width / 2) / range,
+                                    (ev.clientY - rect.y - rect.height / 2) / range)
+      knob.style.transform = `translate(${x*range}px,${z*range}px)`
+    }
+    const clear = () => {
+      this.move = axis(0,0)
+      knob.style.transform = ''
+      root.classList.remove('pressed')
+      captured = undefined
+    }
+    this.releases.push(clear)
+    root.onpointerdown = ev => {
+      ev.preventDefault()
+      if (captured !== undefined) return
+      captured = ev.pointerId
+      root.setPointerCapture(captured)
+      root.classList.add('pressed')
+      sample(ev)
+    }
+    root.onpointermove = sample
+    root.onpointerup = root.onpointercancel = root.onlostpointercapture = ev => {
+      if (ev.pointerId === captured) clear()
+    }
+    root.oncontextmenu = () => false
+  }
+
+  private bindButton(btn: HTMLButtonElement) {
+    // Capture the meaning on contact. A turnover mid-drag must never convert
+    // a shot into a tackle, and pointer cancellation must never fire a kick.
+    let captured: number | undefined
+    let action: Button | undefined
+    let x = 0, z = 0
+    const setAim = (ev: PointerEvent) => {
+      if (ev.pointerId !== this.aimPointer || ev.pointerId !== captured) return
+      const dx = ev.clientX - x, dz = ev.clientY - z
+      const show = Math.hypot(dx,dz) > 8
+      this.aiming = show ? axis(dx/34,dz/34) : axis(0,0)
+      btn.classList.toggle('aiming', show)
+      btn.style.setProperty('--angle', Math.atan2(dz,dx)+'rad')
+    }
+    const clear = () => {
+      if (action === 'sprint' || action === 'shield' || action === 'brake') this.holds.delete(action)
+      if (captured === this.aimPointer) {
+        this.aimPointer = undefined
+        this.aiming = axis(0,0)
+      }
+      captured = action = undefined
+      btn.classList.remove('pressed','aiming')
+      this.mode = undefined
+    }
+    this.releases.push(clear)
+    btn.onpointerdown = ev => {
+      ev.preventDefault()
+      if (captured !== undefined) return
+      const next = btn.dataset.act as Button
+      if ((next === 'pass' || next === 'shoot') && this.aimPointer !== undefined) return
+      captured = ev.pointerId
+      action = next
+      btn.setPointerCapture(captured)
+      btn.classList.add('pressed')
+      if (action === 'sprint' || action === 'shield' || action === 'brake') this.holds.add(action)
+      else if (action === 'pass' || action === 'shoot') {
+        this.aimPointer = captured
+        x = ev.clientX
+        z = ev.clientY
+      } else this.taps[action] = true
+    }
+    btn.onpointermove = setAim
+    btn.onpointerup = ev => {
+      if (ev.pointerId !== captured) return
+      if (action === 'pass' || action === 'shoot') {
+        setAim(ev)
+        this.taps[action] = true
+        this.taps.aimX = this.aiming.x
+        this.taps.aimZ = this.aiming.z
+      }
+      clear()
+    }
+    btn.onlostpointercapture = btn.onpointercancel = ev => {
+      if (ev.pointerId === captured) clear()
+    }
+    btn.oncontextmenu = () => false
+  }
+
+  private layout(mode: Mode) {
+    if (mode === this.mode) return
+    this.mode = mode
+    this.buttons.forEach((btn, i) => {
+      if (btn.classList.contains('pressed')) return
+      const action = layouts[mode][i]
+      btn.hidden = !action
+      if (!action) { delete btn.dataset.act; return }
+      btn.dataset.act = action
+      btn.querySelector('span')!.textContent = labels[action]
+    })
+  }
+
+  update(m: Match) {
+    if (m.owner === 0 || m.receiving) this.layout('attack')
+    else if (m.owner < 0) this.layout('free')
+    else this.layout(m.players[m.owner].team === 0 ? 'support' : 'defend')
+  }
+
+  sample(): Input {
+    const held = (k:string) => +this.keys.has(k)
+    const wasd = axis(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW'))
+    const arrows = axis(held('ArrowRight')-held('ArrowLeft'),held('ArrowDown')-held('ArrowUp'))
+    const primary = (this.move.x || this.move.z) ? this.move : wasd
+    const separate = primary.x || primary.z
+    const aim = this.aimPointer !== undefined || !separate ? this.aiming : arrows
+    const input: Input = {
+      ...(separate ? primary : arrows), aimX:aim.x, aimZ:aim.z,
+      sprint: this.holds.has('sprint') || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
+      shield: this.holds.has('shield') || this.keys.has('KeyF'),
+      brake: this.holds.has('brake') || this.keys.has('KeyC'),
+      ...this.taps,
+    }
+    this.taps = {}
+    return input
+  }
+
+  reset = () => {
+    this.taps = {}
+    this.keys.clear()
+    this.holds.clear()
+    this.releases.forEach(clear => clear())
+  }
+
+  dispose() {
+    this.reset()
+    window.removeEventListener('keydown', this.key)
+    window.removeEventListener('keyup', this.key)
+    window.removeEventListener('blur', this.reset)
+    this.el.replaceChildren()
+    this.el.classList.remove('stp-pad','has-touch')
+  }
+}
+
