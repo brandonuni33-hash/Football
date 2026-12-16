@@ -1,6 +1,6 @@
 # Street to Pro · Chapitre 01 — Le city · V3
 
-[Jouer à la V3](https://street-to-pro-city-v3.vercel.app/) · [Jouer à la V2](https://street-to-pro-city-v2.vercel.app/) · [Ouvrir la V1](https://street-to-pro-city.vercel.app/) · [Commandes](COMMANDES.md) · [Rapport des tests et limites](V3.md) · [Captures](images/v3/)
+[Essayer la conduite à deux pieds](https://street-to-pro-appuis.vercel.app/) · [Jouer à la V3](https://street-to-pro-city-v3.vercel.app/) · [Jouer à la V2](https://street-to-pro-city-v2.vercel.app/) · [Ouvrir la V1](https://street-to-pro-city.vercel.app/) · [Commandes](COMMANDES.md) · [Rapport des tests et limites](V3.md) · [Captures](images/v3/)
 
 ![Match V3](images/v3/En-ligne.jpg)
 

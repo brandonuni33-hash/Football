@@ -81,7 +81,23 @@ export class SupportLeg {
    aim.multiply(q.setFromAxisAngle(offset.set(1,0,0),toe*.91))
    footQ.slerp(aim,load)
   }else this.planted=false
-  if(detail&&input.ball&&receive){
+  const boot=input.boot
+  if(boot&&boot.side*input.mirror===side&&input.ball&&!strike&&!receive&&!touch&&action!=='feint'&&boot.age<.14){
+   const b=input.ball
+   ankle.set(b.x,b.y,b.z).applyMatrix4(input.inverse)
+   const range=Math.hypot(ankle.x,ankle.z)
+   const sole=boot.surface==='sole',inside=boot.surface==='inside',outside=boot.surface==='outside'
+   const load=smoothstep(boot.age,-.066,-.006)*(1-smoothstep(boot.age,sole?.075:.024,.14))
+   const amount=load*(1-smoothstep(range,.60,.87))
+   const angle=side*(inside?1.04:outside?-.57:sole?.12:.025)
+   ankle.x=side*clamp(ankle.x*side+(inside?.069:outside?-.064:0),.035,.39)
+   ankle.z=clamp(ankle.z-(sole?.072:inside?.195:outside?.209:.292),-.22,.48)
+   ankle.y=sole?.35:inside?.127:.105
+   target.lerp(ankle,amount)
+   aim.setFromAxisAngle(up,angle)
+   footQ.slerp(aim,amount)
+   if(amount>.3)this.locked=false
+  }else if(detail&&input.ball&&receive){
    // Cushion lateral passes with the near boot once within anatomical reach.
    const b=input.ball
    ankle.set(b.x,b.y,b.z).applyMatrix4(input.inverse)
@@ -97,7 +113,7 @@ export class SupportLeg {
    footQ.slerp(aim,amount)
   }else if(detail&&input.ball&&side===-1){
    const b=input.ball
-   const driving=action==='dribble'&&t>.68?smoothstep(t,.68,.94)*(1-smoothstep(t,.94,1))*.40:0
+   const driving=!boot&&action==='dribble'&&t>.68?smoothstep(t,.68,.94)*(1-smoothstep(t,.94,1))*.40:0
    if(reach+driving>.0001){
     ankle.set(b.x,Math.max(b.y,.115),b.z).applyMatrix4(input.inverse)
     // Once the ball is released use its last point of contact, not the airborne target.

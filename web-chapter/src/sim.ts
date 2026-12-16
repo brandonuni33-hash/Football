@@ -1,3 +1,4 @@
+import {Dribble,type Contact} from './boot'
 import { CityPhysics, preparePhysics, X, Z, scale, tick } from './physics'
 import { RULES, clamp, normalize, distance } from './lab/constants.js'
 import { assertPossessionInvariant, createMatchState, resetAfterGoal } from './lab/matchState.js'
@@ -17,7 +18,7 @@ export type Action = 'idle'|'walk'|'run'|'sprint'|'brake'|'turn'|'dribble'|'pass
 type Team = 0|1
 export type Player = {
   id:number,name:string,team:Team,x:number,z:number,vx:number,vz:number,fx:number,fz:number,
-  keeper:boolean,action:Action,actionTime:number,hasBall:boolean,calling:boolean
+  boot?:Contact,keeper:boolean,action:Action,actionTime:number,hasBall:boolean,calling:boolean
 }
 export type MatchEvent = {type:'goal'|'shoot'|'pass'|'save'|'tackle'|'call'|'feint'|'interception'|'touch'|'restart'|'end',player:number,team:Team}
 type Intent = {moveX?:number,moveY?:number,controlX?:number,controlY?:number,rapidHeld?:boolean,jockeyHeld?:boolean,
@@ -35,9 +36,9 @@ const tapKeys=['pass','shoot','feint','call','tackle'] as const
 const firstName = ['Toi','Kemi','Rudhi','Nassim','Ilyes','Sofiane','Gardien','Gardien']
 export const MATCH_DURATION = 180
 
-export async function createMatch(name='Toi') {
+export async function createMatch(name='Toi',left=false) {
   await preparePhysics()
-  return new Match(name)
+  return new Match(name,left)
 }
 
 export class Match {
@@ -64,7 +65,9 @@ export class Match {
   private onetouch: {shot:boolean,x:number,y:number,until:number}|null=null
   private lift:number|null=null
   private id(key:string|null){return this.state.players.findIndex(p=>p.id===key)}
-  constructor(name:string){
+  private feet:Dribble
+  constructor(name:string,left=false){
+    this.feet=new Dribble(left?1:-1)
     this.players[0].name=name
     this.reset()
   }
@@ -126,6 +129,8 @@ export class Match {
   private sync(){
     const s=this.state
     this.owner=this.id(s.ball.ownerId)
+    if(this.owner!==0)this.feet.reset()
+    this.players[0].boot=this.feet.contact
     this.elapsed=s.elapsed
     const raw=[...s.players,...s.goalkeepers]
     this.players.forEach((p,i)=>{
@@ -257,6 +262,10 @@ export class Match {
         p.orientedTouchKick=false
       }
       b.vx*=RULES.orientedTouchBallFriction;b.vy*=RULES.orientedTouchBallFriction
+      return
+    }
+    if(i===0&&this.kick?.i!==0){
+      this.feet.step(p,b,fx,fy,shielding,tick)
       return
     }
     const pace=clamp(speed/166,0,1)

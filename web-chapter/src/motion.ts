@@ -13,7 +13,7 @@ const gait:Record<string,[number,number]>={
 const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
-export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,ball?:Match['ball']}
+export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
 export type Frame={player:Player,ball:Match['ball'],snap:boolean,quality:number}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
@@ -36,7 +36,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   return {bone,q:bone.quaternion.clone()}
  })
  const pelvis=new Vector3().copy(hips.position)
- const info:MotionInput={inverse:new Matrix4(),forward:0,receiveSide:-1}
+ const info:MotionInput={inverse:new Matrix4(),forward:0,mirror:1,receiveSide:-1}
  const localBall=new Vector3()
  const target:Record<string,number>={}
  let phase=(.16+index*.287)%1,elapsed=index*.87,velocity=0,previous=0
@@ -149,6 +149,8 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   info.inverse.copy(model.matrixWorld).invert()
   info.ball=frame?.ball
   info.forward=forward
+  info.mirror=mirror
+  info.boot=p?.boot
   let gaze=0
   if(info.ball){
    const b=info.ball

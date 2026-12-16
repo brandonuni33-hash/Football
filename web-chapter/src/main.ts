@@ -134,7 +134,7 @@ async function kickOff(intro=false){
  pad?.dispose();pad=undefined;game?.dispose();game=undefined
  page('center','<article><div class="eyebrow">Le city</div><h2>Entrée sur le terrain…</h2></article>')
  try{
- const [m]=await Promise.all([createMatch(player.first||'Toi'),stadium(player)])
+ const [m]=await Promise.all([createMatch(player.first||'Toi',player.foot==='Gauche'),stadium(player)])
  game=m;renderMatch(m,0,true)
  if(intro){
   travel=0
