@@ -13,6 +13,7 @@ export const catalog = [
   },
   {
     "id": "amateur",
+    "setting": "rural",
     "name": "Terrain municipal",
     "length": 100,
     "width": 64,
@@ -25,6 +26,7 @@ export const catalog = [
   },
   {
     "id": "academy",
+    "setting": "campus",
     "name": "Centre de formation",
     "length": 105,
     "width": 68,
@@ -37,6 +39,7 @@ export const catalog = [
   },
   {
     "id": "regional",
+    "stands": 3,
     "name": "Stade régional",
     "length": 105,
     "width": 68,
@@ -196,6 +199,9 @@ export function validate(p){
  if(!Number.isFinite(p.length)||!Number.isFinite(p.width)||p.length<20||p.length>120||p.width<12||p.width>90) throw Error('Dimensions invalides');
  if(!Number.isInteger(p.tiers)||p.tiers<0||p.tiers>3||!Number.isInteger(p.rows)||p.rows<0||p.rows>40) throw Error('Tribunes invalides');
  if((p.tiers===0)!==(p.rows===0)) throw Error('Gradins incohérents');
+ for(const [key,min,max,int] of [['stands',0,4,true],['gap',1.5,20,false],['rake',15,42,false],['height',.8,1.3,false],['fill',0,100,false]]){
+  if(p[key]!==undefined&&(!Number.isFinite(p[key])||p[key]<min||p[key]>max||(int&&!Number.isInteger(p[key]))))throw Error('Paramètre hors limites : '+key);
+ }
  return p;
 }
 export function layout(p){

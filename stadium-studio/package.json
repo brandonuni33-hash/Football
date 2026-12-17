@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test catalog.test.mjs"
+    "test": "node --test *.test.mjs"
   },
   "dependencies": {
     "three": "0.180.0"
