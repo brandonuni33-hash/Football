@@ -35,3 +35,7 @@ Aucun code, déploiement, schéma ou historique modifié par cette branche docum
 ## 17 décembre 2026 · Portrait V3.1
 
 [Revue du visage et des mains](../../art/master-v31/README.md) sur HM08, avec portrait original intégré à l’atelier. En attente de direction artistique. V3, rig et gameplay inchangés.
+
+## Portrait V4
+
+[Atelier de revue](../../art/master-v4/README.md) sur branche séparée. Regard, relief facial, oreilles et cou. Validation artistique en attente.

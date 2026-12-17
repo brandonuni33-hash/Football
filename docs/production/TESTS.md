@@ -48,3 +48,7 @@ Les [mesures et contrôles](../../art/master-v1/README.md) concernent un modèle
 ## 17 décembre 2026 · Master V3.1
 
 [Essais du site déployé](../../art/master-v31/performance.json) réussis sur Chromium tactile simulé en 390 × 844, 844 × 390 et 1280 × 840. Zoom, comparaison, référence, matériaux, maillage et rotation sans exception JavaScript. Entre 5,7 et 7,9 rappels rAF par seconde sous SwiftShader. Aucun test matériel iOS. [Diagnostic statique Blender](../../art/master-v31/diagnosis.json) sans auto-intersection sur les maillages du portrait et des bras avec mains.
+
+## Portrait V4
+
+[Parcours Chromium](../../art/master-v4/performance.json) réussi en 390 × 844, 844 × 390 et 1280 × 840 sur le site déployé. Zoom, comparaison V3.1, référence, matériaux, maillage et rotation sans exception JS. Rendu logiciel, aucun iPhone physique. Empreintes du GLB et du Blender vérifiées après réassemblage.
