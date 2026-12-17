@@ -1,9 +1,9 @@
-# Dribble Lab : première touche orientée, V2
+# Dribble Lab : première touche orientée, V3
 
 La production publique actuelle est la référence A : branche contact-lab, commit
 `80f5d7aac7ea08f074c3691d5525bd57925d0102`. Le bundle principal et le runtime
 Rapier compilés localement ont les mêmes SHA-1 que ceux du déploiement public.
-La V2 est isolée sur une branche dédiée. Aucun changement dans le chapitre ou la carrière.
+La V3 reste isolée sur la branche dédiée. Aucun changement dans le chapitre ou la carrière.
 
 ## Jouer
 
@@ -58,3 +58,21 @@ node tests/dribble-mobile-ux.mjs
 Contenu statique précompilé. Tests et réglages locaux avant lancement. Réutiliser les fichiers
 identiques par SHA-1 ; créer une seule prévisualisation Vercel du projet existant après validation.
 Ne pas promouvoir la prévisualisation ni modifier les domaines de production.
+
+## Correctif V3 : réception compacte
+
+- À la réception de l’atelier, le joueur prend son appui sans avancer sur la balle.
+  Le pied n’est pas guidé au-delà de son rayon de préparation ; le contact est
+  vérifié à moins de 37 cm du centre du joueur, sans déplacer le ballon par script.
+- Joystick neutre : absorbe le service sans pousser. Si le service est mal maîtrisé,
+  il peut rester de la vitesse incidente. Une touche latérale revendique l’axe
+  demandé ; une demande suffisamment préparée vers l’arrière roule le ballon sous
+  la semelle quand la balle est au sol. Une demande tardive peut produire un
+  simple retrait sans semelle plutôt que de rejouer le geste à contretemps.
+- Le cadrage reste stable pendant l’atelier. L’interpolation conserve le dernier
+  état de chaque pas physique et les ombres de pieds suivent le squelette affiché.
+  Ces changements ciblent les à-coups visibles ; ils ne constituent pas une
+  validation du framerate sur iPhone.
+- Les contrôles automatisés vérifient l’absence d’avancée au neutre, la proximité
+  du ballon 300 ms plus tard, la stabilité de la caméra dans ce scénario,
+  les deux sorties latérales et un contact sous semelle en retrait.

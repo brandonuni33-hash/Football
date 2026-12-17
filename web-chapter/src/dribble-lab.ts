@@ -8,7 +8,7 @@ import {buildCity} from './city'
 import {Controls} from './controls'
 import {BALL_RADIUS as radius,bootSurface,type ContactTarget,type Side,type Surface} from './contact-target'
 import type {Input,Player} from './sim'
-import {defaults,touchOutput} from './oriented-touch'
+import {defaults,touchOutput,receiveGesture,type ReceiveGesture} from './oriented-touch'
 import './dribble-lab.css'
 const step=1/60, {clamp,smoothstep}=T.MathUtils
 const $=(id:string)=>document.getElementById(id)!
@@ -24,7 +24,7 @@ const mobile=matchMedia('(pointer:coarse)').matches
 let scale=1,wide=false,slow=false,preferred:Side=-1
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight
- renderer.setPixelRatio(scale*Math.min(devicePixelRatio,mobile?1.35:1.75,Math.sqrt(1500000/(w*h))))
+ renderer.setPixelRatio(scale*Math.min(devicePixelRatio,mobile?1.15:1.75,Math.sqrt(1500000/(w*h))))
  renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()
 }
 window.addEventListener('resize',resize);resize()
@@ -44,7 +44,7 @@ const shadows=[1.25,.43,.33,.33].map((s,i)=>{
  const m=new T.Mesh(new T.PlaneGeometry(s,i===0?.8:s),new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}))
  m.rotation.x=-Math.PI/2;scene.add(m);return m
 })
-type Plan={receive?:boolean,cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
+type Plan={receive?:ReceiveGesture,cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
 type Hit={pivot:boolean,time:number,side:Side,surface:Surface,error:number,alignment:number,gap:number,speed:number,deltaV:number}
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
@@ -53,7 +53,7 @@ const previous=new T.Vector3()
 let messageUntil=0,shieldTime=0,viewDistance=0
 let receiveMode=false, attempt: {until:number; held:number; stick:Input; sideX:number; sideZ:number} | undefined
 const receiveSettings={...defaults}
-let receiveReport: {kind:string; speed:number; risk:number; vx:number; vz:number; time:number; prep:number; side:Side; gap:number; error:number; alignment:number}|undefined
+let receiveReport: {kind:string; gesture:ReceiveGesture; surface:Surface; speed:number; risk:number; vx:number; vz:number; time:number; prep:number; side:Side; gap:number; error:number; alignment:number}|undefined
 let receiveMiss=false, receiveLaunches=0
 const select=(id:string)=>$(id) as HTMLSelectElement
 function feed(){
@@ -121,7 +121,7 @@ function reset(){
  actor.update(step,0,'idle',0,0,{player,ball,snap:true,quality:2});actor.root.updateMatrixWorld(true)
  focus.set(player.x,.75,player.z)
  if(duel){duel.actor.root.visible=trainingDuel;duel.reset(ball)}
- $('tip').textContent=receiveMode?'Lance une passe. Avant le contact : neutre pour amortir, incliné pour orienter, Protéger pour tenir le ballon.':trainingDuel?'Dépasse le défenseur vers la droite en gardant la balle.':'Feinte en course : demi-stick de côté, puis à fond de l’autre côté.'
+ $('tip').textContent=receiveMode?'Lance une passe. Avant le contact : laisse le ballon venir. Neutre : amorti. Côté : sortie orientée. Arrière : tiré semelle.':trainingDuel?'Dépasse le défenseur vers la droite en gardant la balle.':'Feinte en course : demi-stick de côté, puis à fond de l’autre côté.'
  previous.set(ball.x,ball.y,ball.z);poses.forEach(k=>k.save())
  $('touch').textContent='—'
  render(1)
@@ -145,7 +145,7 @@ function tick(input:Input){
  const rival=trainingDuel?duel:undefined
  shielding=!!input.shield&&!input.brake&&!rival?.carrying&&Math.hypot(ball.x-p.x,ball.z-p.z)<.83
  shieldTime=shielding?shieldTime+step:0
- const desiredSpeed=input.brake?0:magnitude*(receiving?.43:shielding?1.48:input.sprint?5.5:3.75)
+ const desiredSpeed=input.brake?0:magnitude*(receiving?0:shielding?1.48:input.sprint?5.5:3.75)
  let ux=magnitude>.05?input.x/magnitude:p.fx,uz=magnitude>.05?input.z/magnitude:p.fz
  const vx=p.vx,vz=p.vz,speed=Math.hypot(vx,vz)
  const gapX=ball.x-p.x,gapZ=ball.z-p.z,gap=Math.hypot(gapX,gapZ)
@@ -265,12 +265,14 @@ function tick(input:Input){
  const speedBall=Math.hypot(ball.vx,ball.vz)
  const decel=recovery?2.65:clamp(speedBall*1.6,2.1,4.7)
  if(rival?.carrying&&(rival.lock>0||dist>.37)){plan=null;collect=0}
- if(receiving&&attempt&&!plan&&ball.y<.34&&dist<1.38&&
+ if(receiving&&attempt&&!plan&&ball.y<.34&&dist<(speedBall>4.5?.96:.81)&&
    dx*ball.vx+dz*ball.vz<-.10){
   // Use the nearest reachable side, then hold the physical planning path.
   const side:Side=Math.abs(lateral)>.035?(lateral>0?1:-1):preferred
-  const yaw=bootSurface(side,'inside').yaw
-  plan={receive:true,cut:0,pivot:false,side,surface:'inside',age:0,hold:0,hit:false,yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
+  const gesture=receiveGesture(attempt.stick,{x:p.fx,z:p.fz})
+  const surface=gesture==='pull'&&ball.y<.18?'sole':'inside'
+  const yaw=bootSurface(side,surface).yaw
+  plan={receive:gesture,cut:0,pivot:false,side,surface,age:0,hold:0,hit:false,yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
  }
  if(!receiving&&(!rival?.carrying||(!rival.lock&&dist<=.37))&&!plan&&recovery<.17&&cooldown===0&&ball.y<.24){
   const along=dx*ux+dz*uz,closing=(p.vx-ball.vx)*ux+(p.vz-ball.vz)*uz
@@ -295,17 +297,23 @@ function tick(input:Input){
   if(plan.hit){
    plan.hold+=step
    const sole=plan.surface==='sole'
-   if(sole&&recovery>.28){plan.point.set(ball.x,ball.y,ball.z)}else if(sole&&stopping&&dist<.48&&speedBall<.12&&plan.hold<.65){
+   if(plan.receive){
+    // Follow the exit only after true contact. Keep the amortising foot close;
+    // a sole drag follows back instead of pushing toward the incoming pass.
+    const follow=(plan.receive==='pull'?1.42:plan.receive==='side'?1.32:.17)*
+     (1-smoothstep(plan.hold,.06,.18))
+    plan.point.x+=plan.dirX*follow*step;plan.point.z+=plan.dirZ*follow*step
+   }else if(sole&&recovery>.28){plan.point.set(ball.x,ball.y,ball.z)}else if(sole&&stopping&&dist<.48&&speedBall<.12&&plan.hold<.65){
     plan.point.set(ball.x,ball.y,ball.z)
    }else if(!sole){
     // Visible follow-through in the direction of the strike; fixed world contact then release.
     const follow=plan.pivot?1.9:v+.32
     plan.point.x+=plan.dirX*follow*step;plan.point.z+=plan.dirZ*follow*step
    }
-   const release=sole&&stopping?.55:sole&&recovery?.075:plan.cut?.045:.025
+   const release=plan.receive?plan.receive==='pull'?.11:plan.receive==='cushion'?.065:.075:sole&&stopping?.55:sole&&recovery?.075:plan.cut?.045:.025
    const weight=1-smoothstep(plan.hold,release,release+.115)
    if(weight<=0){plan=null;cooldown=.035}
-   else ct={sweep:plan.hit?-smoothstep(plan.hold,0,.115):1-smoothstep(plan.age,0,.083),cut:plan.cut,pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
+   else ct={receive:plan.receive,sweep:plan.receive?0:plan.hit?-smoothstep(plan.hold,0,.115):1-smoothstep(plan.age,0,.083),cut:plan.cut,pivot:plan.pivot||plan.receive==='cushion'||plan.receive==='shield',side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
   }else{
    if(!plan.receive&&(stopping&&plan.surface!=='sole' || !collect&&!stopping&&plan.surface==='sole')){plan=null}
    else {
@@ -325,8 +333,18 @@ function tick(input:Input){
     const prep=smoothstep(plan.age,0,plan.cut?.098:.083)
     // Only predict during preparation; at impact aim at the actual ball.
     const lead=(1-prep)*.035
-    const weight=plan.receive?(1-smoothstep(plan.age,0,.06))*.10+smoothstep(plan.age,0,.06):prep*(1-smoothstep(plan.age,.21,.30))
-    ct={sweep:plan.hit?-smoothstep(plan.hold,0,.115):1-smoothstep(plan.age,0,.083),cut:plan.cut,pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:ball.x+ball.vx*lead,y:ball.y,z:ball.z+ball.vz*lead,yaw:plan.yaw}
+    if(plan.receive&&attempt&&dist>.48){
+     const gesture=receiveGesture(attempt.stick,{x:p.fx,z:p.fz})
+     plan.receive=gesture
+     plan.surface=gesture==='pull'&&ball.y<.19?'sole':'inside'
+     plan.yaw=bootSurface(plan.side,plan.surface).yaw
+    }
+    const closing=-(dx*ball.vx+dz*ball.vz)/Math.max(.05,dist)
+    const advance=plan.receive?clamp((dist-.34)/Math.max(.5,closing),0,.19):lead
+    const px=ball.x+ball.vx*advance, pz=ball.z+ball.vz*advance
+    const reach=plan.receive?Math.min(1,.37/Math.max(.01,Math.hypot(px-p.x,pz-p.z))):1
+    const weight=plan.receive?smoothstep(plan.age,0,speedBall>4.5?.115:.145)*(1-.44*smoothstep(dist,.38,.76)):prep*(1-smoothstep(plan.age,.21,.30))
+    ct={receive:plan.receive,sweep:plan.receive?0:1-smoothstep(plan.age,0,.083),cut:plan.cut,pivot:plan.pivot||plan.receive==='cushion'||plan.receive==='shield',side:plan.side,surface:plan.surface,weight,x:p.x+(px-p.x)*reach,y:ball.y,z:p.z+(pz-p.z)*reach,yaw:plan.yaw}
    }
   }
  }
@@ -344,17 +362,21 @@ function tick(input:Input){
   offset.set(ball.x,ball.y,ball.z).sub(pad)
   const error=Math.abs(offset.length()-radius),alignment=offset.clone().normalize().dot(normal)
   // Contact verified from the final rendered skeleton, not from a guessed root offset.
-  if(error<=.013&&alignment>.86&&(!plan.receive||(dist<.63&&ball.y<.29))){
+  if(error<=.013&&alignment>.86&&(!plan.receive||(dist<.37&&ball.y<.29))){
    const reception=plan.receive&&attempt?attempt:undefined
    let tvx=0,tvz=0
    if(reception){
     const opponent=rival?{x:rival.defender.x-p.x,z:rival.defender.z-p.z}:undefined
     const pressure=opponent?clamp((1.25-Math.hypot(opponent.x,opponent.z))/1.0,0,1):0
+    const lastRequest=receiveGesture(reception.stick,{x:p.fx,z:p.fz})
+    // Never label a late non-sole contact as a sole drag. Give the direction
+    // requested, let the observed surface describe the movement honestly.
+    if(lastRequest==='pull'&&plan.surface!=='sole')plan.receive='side'
     const touch=touchOutput({stick:reception.stick,held:reception.held,approach:p.fx*reception.sideX+p.fz*reception.sideZ,
      pressure,balance:clamp(1-v*.35,0,1),skill:.64,weak:preferred!==plan.side,incoming:{x:ball.vx,z:ball.vz},
      facing:{x:p.fx,z:p.fz},opponent},receiveSettings)
     tvx=touch.x;tvz=touch.z
-    receiveReport={kind:touch.zone,speed:Math.hypot(tvx,tvz),risk:touch.risk,vx:tvx,vz:tvz,time,prep:touch.prep,side:plan.side,gap:dist,error,alignment}
+    receiveReport={kind:touch.zone,gesture:touch.gesture,surface:plan.surface,speed:Math.hypot(tvx,tvz),risk:touch.risk,vx:tvx,vz:tvz,time,prep:touch.prep,side:plan.side,gap:dist,error,alignment}
     plan.dirX=tvx/Math.max(.01,receiveReport.speed);plan.dirZ=tvz/Math.max(.01,receiveReport.speed)
    }else if(collect&&plan.pivot){
     // Roll under the sole. Allow for the torso continuing forward while braking.
@@ -397,7 +419,7 @@ function tick(input:Input){
    struck=true
    events.push({pivot:plan.pivot,time,side:plan.side,surface:plan.surface,error,alignment,gap:dist,speed:v,deltaV:Math.hypot(dvx,dvz)})
    $('touch').textContent=label[plan.surface]+' · '+(plan.side===1?'G':'D')
-   if(reception&&receiveReport) finishReception(receiveReport.kind+' · '+receiveReport.speed.toFixed(1).replace('.',',')+' m/s')
+   if(reception&&receiveReport) finishReception((receiveReport.gesture==='pull'&&receiveReport.surface==='sole'?'Tiré semelle':receiveReport.gesture==='side'?'Latéral · '+receiveReport.kind:receiveReport.kind)+' · '+receiveReport.speed.toFixed(1).replace('.',',')+' m/s')
    else if(attempt)finishReception('Conduite d’origine · contact')
 
   }else if(plan.age>=(plan.receive?.66:.21)){failed++;plan=null;cooldown=.045}
@@ -416,6 +438,9 @@ function tick(input:Input){
 let duel:Duel|undefined,trainingDuel=false
 const marker=shadows[0].clone();marker.visible=false;scene.add(marker)
 let detailView=false
+const renderedFeet=['left_foot','right_foot'].map(()=>new T.Vector3())
+let footJoints:T.Object3D[]=[]
+const shoulderLocation=new T.Vector3()
 let previousBall=new T.Vector3(),ballReady=false
 function render(dt:number,alpha=1){
  const p=actor.root.position
@@ -430,12 +455,13 @@ function render(dt:number,alpha=1){
  if(duel)marker.position.set(duel.defender.x,.006,duel.defender.z)
  shadows[0].position.set(p.x,.006,p.z)
  shadows[1].position.set(center.x,.009,center.z)
- actor.feet.forEach((f,i)=>{shadows[i+2].position.set(f.x,.012,f.z);shadows[i+2].material.opacity=clamp(1-f.y*2,0,1)})
- const targetX=p.x+(trainingDuel?(duel!.actor.root.position.x-p.x)*.5:0)+clamp(ball.x-p.x,-1,1)*.075, targetZ=p.z+(trainingDuel?(duel!.actor.root.position.z-p.z)*.5:0)+clamp(ball.z-p.z,-1,1)*.075
+ footJoints.forEach((joint,i)=>{const f=joint.getWorldPosition(renderedFeet[i]);shadows[i+2].position.set(f.x,.012,f.z);shadows[i+2].material.opacity=clamp(1-f.y*2,0,1)})
+ const followBall=receiveMode?0:.075
+ const targetX=p.x+(trainingDuel?(duel!.actor.root.position.x-p.x)*.5:0)+clamp(ball.x-p.x,-1,1)*followBall, targetZ=p.z+(trainingDuel?(duel!.actor.root.position.z-p.z)*.5:0)+clamp(ball.z-p.z,-1,1)*followBall
  focus.x=T.MathUtils.damp(focus.x,targetX,10,dt)
  focus.z=T.MathUtils.damp(focus.z,targetZ,10,dt)
  const factor=Math.max(1,.77/cam.aspect)
- const wanted=Math.max((receiveMode&&attempt?5.8:wide?7:detailView?2.12:2.86)*factor,trainingDuel?Math.max((Math.abs(duel!.defender.x-p.x)+1.6)/(.78*cam.aspect),(Math.abs(duel!.defender.z-p.z)+1.5)*2):0)
+ const wanted=Math.max((receiveMode?(wide?7:detailView?2.7:4.7):wide?7:detailView?2.12:2.86)*factor,trainingDuel?Math.max((Math.abs(duel!.defender.x-p.x)+1.6)/(.78*cam.aspect),(Math.abs(duel!.defender.z-p.z)+1.5)*2):0)
  viewDistance=viewDistance?T.MathUtils.damp(viewDistance,wanted,7,dt):wanted
  const distance=viewDistance
  eye.set(focus.x,(wide?2.1:detailView?1.18:1.55)+distance*.44,focus.z+distance)
@@ -450,7 +476,7 @@ let chest:T.Object3D
 async function start(){
  await R.init();await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true)])
  actor=createActor(0,{skin:2,hair:2,number:10,training:true})
- scene.add(actor.root);poses.push(poseBuffer(actor.root));chest=actor.root.getObjectByName("chest")!
+ scene.add(actor.root);footJoints=['left_foot','right_foot'].map(n=>actor.root.getObjectByName(n)!);poses.push(poseBuffer(actor.root));chest=actor.root.getObjectByName("chest")!
  world=new R.World({x:0,y:-9.81,z:0});world.timestep=step
  const wall=(x:number,y:number,z:number,a:number,b:number,c:number)=>{
   world.createCollider(R.ColliderDesc.cuboid(a,b,c).setTranslation(x,y,z).setRestitution(.62).setFriction(.08))
@@ -489,7 +515,8 @@ async function start(){
     tick(input)
     return {t:time,gap:lastGap,z:ball.z-player.z,v:Math.hypot(ball.vx,ball.vz),count:events.length}
    }),advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
-   snapshot,view:()=>render(step),sample:()=>controls.sample()
+   snapshot,view:()=>render(step),sample:()=>controls.sample(),
+   pose:()=>({feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),camera:cam.position.toArray()})
   }})
   return
  }
@@ -498,7 +525,7 @@ async function start(){
   const real=clamp((now-prev)/1000,0,.1);prev=now
   accum+=real*(slow?.5:1);const input=controls.sample()
   while(accum>=step){
-   if(accum<step*2){previous.set(ball.x,ball.y,ball.z);for(const pose of poses)pose.save()}
+   previous.set(ball.x,ball.y,ball.z);for(const pose of poses)pose.save()
    tick(input);accum-=step
   }
   const alpha=accum/step

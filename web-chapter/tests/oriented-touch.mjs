@@ -33,15 +33,23 @@ try{
    document.querySelector('#feed-speed').value=service
    document.querySelector('#feed').click()
    let s
-   for(let j=0;j<90;j++){
-    s=l.series(1,late&&j<36?{x:0,z:0}:input)
+   const start=l.pose(),samples=[]
+   for(let j=0;j<95;j++){
+    s=l.series(1,late&&j<45?{x:0,z:0}:input)
+    samples.push(l.pose())
     const result=l.snapshot()
-    if(!result.receive.active)return {receive:result.receive,contacts:result.contacts,player:result.p,ball:result.ball,resetCount:result.positionUpdates}
+    if(!result.receive.active){
+     l.advance(1,{x:0,z:0})
+     const camera=l.pose().camera
+     const ballAfter=l.advance(17,{x:0,z:0}).ball
+     return {receive:result.receive,contacts:result.contacts,player:result.p,ball:result.ball,resetCount:result.positionUpdates,
+      start,samples,ballAfter,cameraTravel:Math.hypot(...camera.map((v,i)=>v-start.camera[i]))}
+    }
    }
    throw new Error('Pending attempt')
   },{dir,service,input,late})
  }
- console.log(JSON.stringify(measured,null,1))
+ console.log(JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k,v])=>[k,v.receive.report])),null,1))
  mkdirSync('captures/lab',{recursive:true})
  writeFileSync('captures/lab/oriented-results.json',JSON.stringify({measured,errors},null,2))
  if(process.env.TUNE!=='1'){
@@ -59,9 +67,30 @@ try{
   assert(measured.retrait.receive.report.vx<0)
   assert.equal(measured.protection.receive.report.kind,'Protégé')
   assert(measured.tardif.receive.report.prep<.9,'late move changes preparation')
-  assert(measured.neutre.receive.report.speed<.35,'cushion remains close')
+  assert(measured.neutre.receive.report.speed<.12,'neutral stops instead of pushing')
+  assert(measured.neutre.receive.report.gap<.37,'contact under the body, not a reaching kick')
+  assert(Math.hypot(measured.neutre.ballAfter.x-measured.neutre.player.x,measured.neutre.ballAfter.z-measured.neutre.player.z)<.38,'ball still at feet 300ms after impact')
+  assert(measured.neutre.samples.every(s=>Math.hypot(s.root[0]-measured.neutre.start.root[0],s.root[1]-measured.neutre.start.root[1])<.001),'body does not lunge at neutral')
+  assert(measured.neutre.cameraTravel<.001,'receive does not trigger a camera zoom')
+  assert.equal(measured.retrait.receive.report.surface,'sole')
+  assert.equal(measured.retrait.receive.report.gesture,'pull')
+  assert.equal(measured.court.receive.report.gesture,'side')
+  assert.equal(measured['opposé'].receive.report.gesture,'side')
+  assert(Math.abs(measured.court.receive.report.vx)<Math.abs(measured.court.receive.report.vz)*.27)
+  assert(Math.abs(measured['opposé'].receive.report.vx)<Math.abs(measured['opposé'].receive.report.vz)*.27)
   assert(measured.protection.receive.report.speed<measured.court.receive.report.speed,'protection keeps the ball close')
   assert.deepEqual(errors,[])
+ }
+ for(const [name,input] of [['cushion',{x:0,z:0}],['side',{x:0,z:.9}],['sole',{x:-.64,z:0}]]){
+  await page.evaluate(input=>{
+   document.querySelector('#feed-side').value='front'
+   document.querySelector('#feed-speed').value='normal'
+   document.querySelector('#feed').click()
+   const l=window.__lab
+   for(let t=0;t<90&&l.snapshot().receive.active;t++)l.series(1,input)
+   l.advance(6,{x:0,z:0})
+  },input)
+  await page.screenshot({path:'captures/lab/oriented-'+name+'.png'})
  }
  await page.evaluate(()=>window.__lab.view())
  await page.screenshot({path:'captures/lab/first-touch.png'})
