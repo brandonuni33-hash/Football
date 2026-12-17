@@ -49,7 +49,7 @@ export class SupportLeg {
   const stationary=!running&&gesture<.25
   const grounded=!!input.ball&&(stationary||((running&&t<stance)&&gesture<.56))
   let pin=stationary?1:1-smoothstep(t,stance*.60,stance)
-  const support=input.training&&input.contact&&input.contact.side!==side&&input.contact.surface==='sole'
+  const support=input.training&&input.contact&&input.contact.side!==side&&(input.contact.pivot||input.contact.surface==='sole')
   if(support){
    if(!this.planted){
     this.plant.set(side*.15,.081,.10).applyMatrix4(model.matrixWorld)

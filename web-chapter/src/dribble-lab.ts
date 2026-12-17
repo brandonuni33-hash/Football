@@ -40,10 +40,11 @@ const shadows=[1.25,.43,.33,.33].map((s,i)=>{
  const m=new T.Mesh(new T.PlaneGeometry(s,i===0?.8:s),new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}))
  m.rotation.x=-Math.PI/2;scene.add(m);return m
 })
-type Plan={side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
-type Hit={time:number,side:Side,surface:Surface,error:number,alignment:number,gap:number,speed:number,deltaV:number}
+type Plan={pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
+type Hit={pivot:boolean,time:number,side:Side,surface:Surface,error:number,alignment:number,gap:number,speed:number,deltaV:number}
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
+let entrySpeed=0,exitSide=0
 let plan:Plan|null=null,recovery=0,collect=0,time=0,cooldown=0,snap=true,failed=0
 let lastGap=0,peakGap=0,positionUpdates=0,freeSteps=0
 const center=new T.Vector3(),pad=new T.Vector3(),normal=new T.Vector3(),offset=new T.Vector3()
@@ -70,6 +71,7 @@ function reset(){
 }
 function tick(input:Input){
  time+=step;cooldown=Math.max(0,cooldown-step)
+ world.step();syncBall()
  const p=player
  const magnitude=clamp(Math.hypot(input.x,input.z),0,1)
  const desiredSpeed=input.brake?0:magnitude*(input.sprint?5.5:3.75)
@@ -102,7 +104,7 @@ function tick(input:Input){
  const recent=time-(events.at(-1)?.time??-10)<1.1
  if(!recovery&&!collect&&desiredSpeed>.15&&dot<-.32&&gap<1.01&&
     (recent||gap<.55)&&gapX*p.fx+gapZ*p.fz>0){
-  collect=.85
+  entrySpeed=speed;collect=.85
   if(plan&&!plan.hit)plan=null
  }
  if(collect){
@@ -128,7 +130,10 @@ function tick(input:Input){
   // Body orientation follows velocity; direction of the next touch follows intention.
   p.fx=p.vx/v;p.fz=p.vz/v
  }
- if(recovery){p.fx=ux;p.fz=uz}
+ if(recovery){
+  const angle=exitSide*.7*smoothstep(recovery,.18,.39)
+  p.fx=ux*Math.cos(angle)-uz*Math.sin(angle);p.fz=uz*Math.cos(angle)+ux*Math.sin(angle)
+ }
  const rootYaw=actor.root.rotation.y
  const dx=ball.x-p.x,dz=ball.z-p.z
  const forward=dx*Math.sin(rootYaw)+dz*Math.cos(rootYaw)
@@ -136,11 +141,11 @@ function tick(input:Input){
  const stopping=desiredSpeed<.10
  const dist=Math.hypot(dx,dz)
  const speedBall=Math.hypot(ball.vx,ball.vz)
- const decel=2.65
- if(!plan&&cooldown===0&&ball.y<.24){
+ const decel=recovery?2.65:clamp(speedBall*1.6,2.1,4.7)
+ if(!plan&&recovery<.17&&cooldown===0&&ball.y<.24){
   const along=dx*ux+dz*uz,closing=(p.vx-ball.vx)*ux+(p.vz-ball.vz)*uz
-  const reach=.365+.04*v
-  const acceptable=collect?dist<.55:stopping?dist<.56&&(speedBall>.15||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
+  const reach=(speedBall<.2?.47:.34)+.031*v+(recent&&dot<.8?.115:0)
+  const acceptable=collect?dist<(entrySpeed>1.8?.435:.55):stopping?dist<.56&&(speedBall>.15||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
    (along>-.1||dist<.39) && (dist<.35||closing>.15||speedBall<.5)
   if(acceptable){
    const cut=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
@@ -148,9 +153,10 @@ function tick(input:Input){
    const weak=lateral*preferred<-.125 || (Math.abs(lateral)<.12 && cut*preferred<-.68)
    const side:Side=weak?(preferred===1?-1:1):preferred
    const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
-   const surface:Surface=collect||stopping?'sole':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'
+   const hook=collect&&entrySpeed>1.8&&turn*side>-.38
+   const surface:Surface=hook?'outside':collect||stopping?'sole':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'
    const spec=bootSurface(side,surface)
-   plan={side,surface,age:0,hold:0,hit:false,yaw:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
+   plan={pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
   }
  }
  let ct:ContactTarget|undefined
@@ -163,13 +169,13 @@ function tick(input:Input){
     plan.point.set(ball.x,ball.y,ball.z)
    }else if(!sole){
     // Visible follow-through in the direction of the strike; fixed world contact then release.
-    const follow=.5+Math.min(1.7,v*.55)
+    const follow=plan.pivot?1.9:v+.32
     plan.point.x+=plan.dirX*follow*step;plan.point.z+=plan.dirZ*follow*step
    }
    const release=sole&&stopping?.55:sole&&recovery?.075:.025
    const weight=1-smoothstep(plan.hold,release,release+.115)
    if(weight<=0){plan=null;cooldown=.035}
-   else ct={side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
+   else ct={pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
   }else{
    if(stopping&&plan.surface!=='sole' || !collect&&!stopping&&plan.surface==='sole'){plan=null}
    else {
@@ -183,9 +189,9 @@ function tick(input:Input){
     }
     const prep=smoothstep(plan.age,0, .083)
     // Only predict during preparation; at impact aim at the actual ball.
-    const lead=(1-prep)*.06
+    const lead=(1-prep)*.035
     const weight=prep*(1-smoothstep(plan.age,.21,.30))
-    ct={side:plan.side,surface:plan.surface,weight,x:ball.x+ball.vx*lead,y:ball.y,z:ball.z+ball.vz*lead,yaw:plan.yaw}
+    ct={pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:ball.x+ball.vx*lead,y:ball.y,z:ball.z+ball.vz*lead,yaw:plan.yaw}
    }
   }
  }
@@ -204,17 +210,23 @@ function tick(input:Input){
   // Contact verified from the final rendered skeleton, not from a guessed root offset.
   if(error<=.013&&alignment>.86){
    let tvx=0,tvz=0
-   if(collect&&plan.surface==='sole'){
+   if(collect&&plan.pivot){
     // Roll under the sole. Allow for the torso continuing forward while braking.
     const pull=clamp(2.85-v*v/22,1.35,2.85)
-    tvx=ux*pull;tvz=uz*pull
+    exitSide=plan.surface==='outside'?plan.side:0
+    tvx=ux*pull+exitSide*Math.cos(rootYaw)*.35;tvz=uz*pull-exitSide*Math.sin(rootYaw)*.35
     collect=0;recovery=.39
    }else if(plan.surface!=='sole'){
     const dir=new T.Vector3(plan.dirX,0,plan.dirZ).multiplyScalar(.7).addScaledVector(normal,.3)
     // Keep a straight touch on the strong side without accumulating lateral drift.
-    dir.addScaledVector(new T.Vector3(Math.cos(rootYaw),0,-Math.sin(rootYaw)),clamp((preferred*.065-lateral)*.46,-.08,.08)).normalize()
+    const lane=lateral*preferred
+    const straight=plan.surface==='laces'&&Math.abs(plan.dirX*Math.cos(rootYaw)-plan.dirZ*Math.sin(rootYaw))<.14
+    // Open the contact slightly from a central ball, then cushion back from the outside.
+    const aim=straight?(lane<.082?.134:.042):.085
+    const travel=Math.max(.65,v*.49)
+    dir.addScaledVector(new T.Vector3(Math.cos(rootYaw),0,-Math.sin(rootYaw)),clamp((preferred*aim-lateral)/travel,-.13,.13)).normalize()
     const base=Math.max(v,Math.min(desiredSpeed,v+.88))
-    const releaseSpeed=base+.46+.115*base
+    const releaseSpeed=base+Math.min(base*.64+.17,.72+.18*base)
     tvx=dir.x*releaseSpeed;tvz=dir.z*releaseSpeed
    }
    const mass=body.mass()
@@ -222,7 +234,7 @@ function tick(input:Input){
    body.applyImpulse({x:mass*dvx,y:0,z:mass*dvz},true)
    plan.hit=true;plan.hold=0;plan.point.set(ball.x,ball.y,ball.z)
    struck=true
-   events.push({time,side:plan.side,surface:plan.surface,error,alignment,gap:dist,speed:v,deltaV:Math.hypot(dvx,dvz)})
+   events.push({pivot:plan.pivot,time,side:plan.side,surface:plan.surface,error,alignment,gap:dist,speed:v,deltaV:Math.hypot(dvx,dvz)})
    $('touch').textContent=label[plan.surface]+' · '+(plan.side===1?'G':'D')
   }else if(plan.age>=.21){failed++;plan=null;cooldown=.045}
  }
@@ -233,7 +245,7 @@ function tick(input:Input){
   const impulse=-body.mass()*Math.min(rolling,step*decel)/rolling
   body.applyImpulse({x:bvel.x*impulse,y:0,z:bvel.z*impulse},true);freeSteps++
  }
- world.step();syncBall()
+ syncBall()
  peakGap=Math.max(peakGap,Math.hypot(ball.x-p.x,ball.z-p.z))
  lastGap=Math.hypot(ball.x-p.x,ball.z-p.z)
 }
@@ -250,7 +262,7 @@ function render(dt:number){
  shadows[0].position.set(p.x,.006,p.z)
  shadows[1].position.set(ball.x,.009,ball.z)
  actor.feet.forEach((f,i)=>{shadows[i+2].position.set(f.x,.012,f.z);shadows[i+2].material.opacity=clamp(1-f.y*2,0,1)})
- const targetX=p.x+clamp(ball.x-p.x,-1,1)*.27, targetZ=p.z+clamp(ball.z-p.z,-1,1)*.27
+ const targetX=p.x+clamp(ball.x-p.x,-1,1)*.075, targetZ=p.z+clamp(ball.z-p.z,-1,1)*.075
  focus.x=T.MathUtils.damp(focus.x,targetX,10,dt)
  focus.z=T.MathUtils.damp(focus.z,targetZ,10,dt)
  const factor=Math.max(1,.77/cam.aspect)
@@ -280,7 +292,10 @@ async function start(){
  $('slow').onclick=()=>{slow=!slow;$('slow').textContent=slow?'0,5×':'1×'}
  if(practice){
   Object.assign(window,{__lab:{
-   reset,advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
+   reset,series:(frames:number,input:Input)=>Array.from({length:frames},()=>{
+    tick(input)
+    return {t:time,gap:lastGap,z:ball.z-player.z,v:Math.hypot(ball.vx,ball.vz),count:events.length}
+   }),advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
    snapshot,view:()=>render(step)
   }})
   return

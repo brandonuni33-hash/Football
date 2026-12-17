@@ -33,15 +33,28 @@ const snapshots=await page.evaluate(()=>{
  for(const n of [65,81,96,109])sample('sprintPivot'+n,[[n,{x:1,z:0,sprint:true}],[125,{x:-1,z:0,sprint:true}]])
  return tests
 })
+const series=await page.evaluate(()=>{const l=window.__lab;l.reset();return l.series(240,{x:1,z:0}).slice(60)})
+const cycles=[...new Set(series.map(s=>s.count))].slice(1,-1).map(n=>{
+ const samples=series.filter(s=>s.count===n)
+ const gaps=samples.map(s=>s.gap)
+ return {range:Math.max(...gaps)-Math.min(...gaps),minSpeed:Math.min(...samples.map(s=>s.v)),side:samples[0].z}
+})
+console.log('cycles',JSON.stringify(cycles))
+if(cycles.length<3||cycles.some(c=>c.range<.13||c.minSpeed<1))throw Error('roll and catch')
 mkdirSync('captures/lab',{recursive:true})
-writeFileSync('captures/lab/results.json',JSON.stringify({snapshots,errors},null,2))
+writeFileSync('captures/lab/results.json',JSON.stringify({snapshots,cycles,errors},null,2))
 for(const [k,s] of Object.entries(snapshots))console.log(k,JSON.stringify({gap:s.gap,peakGap:s.peakGap,fail:s.failed,contacts:s.contacts.map(h=>[+h.time.toFixed(2),h.side,h.surface,+h.error.toFixed(4)]),trace:s.trace.map(a=>[a.time,a.gap,a.vx,a.bx,a.hits])}))
 await page.click('#foot')
 const left=await page.evaluate(()=>{window.__lab.reset();return window.__lab.advance(200,{x:.7,z:0})})
 if(left.contacts.filter(h=>h.side===1).length<left.contacts.length*.75)throw Error('left foot')
 await page.click('#foot')
-await page.evaluate(()=>{const l=window.__lab;l.reset();l.advance(96,{x:.7,z:0});l.advance(5,{x:-.7,z:0})})
+const frame=Math.round(snapshots['pivot0.7_96'].contacts.find(h=>h.pivot).time*60)
+await page.evaluate(frame=>{const l=window.__lab;l.reset();l.advance(96,{x:.7,z:0});l.advance(frame-96,{x:-.7,z:0})},frame)
 await page.screenshot({path:'captures/lab/mobile.png'})
+for(const n of [4,9,16]){
+ await page.evaluate(n=>window.__lab.advance(n,{x:-.7,z:0}),n)
+ await page.screenshot({path:'captures/lab/pivot'+n+'.png'})
+}
 console.log('errors',errors)
 const assert=(condition,msg)=>{if(!condition)throw Error(msg)}
 for(const k of ['walk','jog','run','sprint']){
@@ -58,8 +71,8 @@ assert(snapshots.turn.contacts.some(h=>h.surface==='inside'),'inside turn')
 assert(snapshots.outside.contacts.some(h=>h.surface==='outside'),'outside turn')
 assert(snapshots.stop.contacts.some(h=>h.surface==='sole'),'sole stop')
 for(const [name,s] of Object.entries(snapshots))if(name.startsWith('pivot')){
- const pull=s.contacts.find(h=>h.surface==='sole')
- assert(pull && s.contacts.some(h=>h.time>pull.time+.25)&&s.ball.vx<0&&s.gap<.85&&s.peakGap<1,name)
+ const pull=s.contacts.find(h=>h.pivot)
+ assert(pull && pull.surface===(name.startsWith('pivot0.38')?'sole':'outside') && s.contacts.some(h=>h.time>pull.time+.25)&&s.ball.vx<0&&s.gap<.85&&s.peakGap<1,name)
 }
 assert(errors.length===0,'JS errors')
 console.log('All contact assertions passed')

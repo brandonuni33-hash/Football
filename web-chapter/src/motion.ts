@@ -160,7 +160,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   info.training=frame?.training
   info.contact=frame?.contact
   if(frame?.training&&frame.contact){
-   const load=frame.contact.weight*(frame.contact.surface==='sole'?1:.45)
+   const load=frame.contact.weight*(frame.contact.pivot||frame.contact.surface==='sole'?1:.45)
    hips.position.y-=.051*load
    hips.position.x-=frame.contact.side*.042*load
    chest.rotateZ(frame.contact.side*.066*load)

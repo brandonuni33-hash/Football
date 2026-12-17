@@ -16,16 +16,17 @@ Version expérimentale. Le chapitre et le match V3.1 restent inchangés en produ
 
 | Allure | Durée | Touches | Écart maximal corps-ballon |
 |---|---:|---:|---:|
-| Marche | 5 s | 12 | 0,48 m |
-| Trot | 5 s | 11 | 0,57 m |
-| Course | 4 s | 8 | 0,67 m |
-| Sprint | 3,6 s | 7 | 0,81 m |
+| Marche | 5 s | 8 | 0,54 m |
+| Trot | 5 s | 10 | 0,52 m |
+| Course | 4 s | 8 | 0,58 m |
+| Sprint | 3,6 s | 7 | 0,71 m |
 
 Les assertions vérifient les deux pieds, le contact spatial, l'existence des phases libres, la variation d'écart avec l'allure et les quatre surfaces. Toutes réussies. Le test `TEST_PROXY=1 node tests/lab-mobile.mjs` a été exécuté sur le déploiement public : les commandes simultanées joystick et sprint, pied de départ, caméra, ralenti et reset ont répondu en 844 × 390 et 390 × 844 ; aucune erreur JS. Les tests historiques `node --import tsx tests/feet.ts` et `node --import tsx tests/feel.ts` ont également été exécutés.
 
 ## Demi-tours et appuis
-Inverser le joystick à portée déclenche un pas de rattrapage, un appui sur la jambe opposée et un rappel sous la semelle. Le bassin descend et se déplace vers le pied porteur. Le joueur freine puis repart. La simulation ne téléporte pas la balle. La vitesse de sortie est assistée.
-Sur 12 inversions à 180° (3 allures × 4 moments de la foulée), les 12 séquences ont une semelle suivie d’une nouvelle touche dans la conduite, avec le ballon reparti dans le sens demandé et moins de 85 cm d’écart final. Les quatre essais en sprint ont aussi déclenché la semelle, avec un écart maximal de 1,28 m. En ligne droite, le joueur a gardé son pied droit sur toutes les touches des quatre tests. Un essai distinct vérifie la priorité gauche et le changement de direction sollicite le pied faible. Les appuis et le plaisir de conduite ne se déduisent pas de ces chiffres.
+Sur 12 inversions à 180° déclenchées à quatre instants différents, les quatre marches ont produit un retour semelle. Les huit inversions au trot ou en course ont produit un crochet extérieur. Dans chaque cas le ballon repart dans le sens demandé et une touche suit le pivot. Le choix dépend de la vitesse à l’entrée et du côté demandé. La jambe opposée prend appui et le bassin descend. Les quatre essais supplémentaires au sprint ont produit un extérieur, avec un écart maximal de 77 cm arrondi au supérieur.
+
+En course en ligne droite, sur quatre intervalles complets entre touches après accélération, la distance corps-ballon a varié de 17 à 20 cm par intervalle. Vitesse minimale observée sur ces cycles de 2,43 m/s. Le contact s'affiche désormais avant le déplacement physique consécutif. Le joueur rattrape le ballon qui ralentit et la poussée suivante se décale selon la position latérale du ballon sur le pied fort. Le suivi caméra atténue moins les variations de distance.
 
 ## Limites / prochaine décision
 - Les contacts sont des points de proxy sur les chaussures ; pas une collision continue sur la géométrie complète du pied. Le contrôle visuel confirme l'approche mais ne certifie pas la qualité de toutes les poses.
