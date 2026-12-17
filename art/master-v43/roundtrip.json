@@ -1,0 +1,17 @@
+{
+  "triangles": 235110,
+  "materials": 16,
+  "images": [
+    "Pores",
+    "Complexion",
+    "Gloss",
+    "STP Iris 43",
+    "Fibre",
+    "Duvet",
+    "Atlas"
+  ],
+  "pieces": 33,
+  "min_z": 0.0,
+  "max_z": 1.7699999809265137,
+  "sha256": "023d5f06ae94f0d9f6d6a59d4c5e5a9fdaa079dc0fc6f0886fae8d7f47ab78a3"
+}
