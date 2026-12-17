@@ -39,3 +39,6 @@
  #receive-settings[open] + #receive-result{visibility:hidden}
 }
 @media (min-aspect-ratio:3/2){#receive-panel:has(#receive-settings[open]) #feed{visibility:hidden}}
+/* Avoid the compositing pass of blurring a live WebGL canvas on mobile. */
+.telemetry{backdrop-filter:none;background:#141a23e3}
+@media (max-height:430px) and (min-aspect-ratio:3/2) {.toolbar{gap:4px}.toolbar button{padding:7px 8px} }

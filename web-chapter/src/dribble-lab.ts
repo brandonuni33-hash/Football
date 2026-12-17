@@ -1,3 +1,4 @@
+import {BodySteering} from './body-steering'
 import {poseBuffer} from './pose-buffer'
 import {Shoulder} from './shoulder'
 import {Duel} from './duel'
@@ -21,10 +22,27 @@ const cam=new T.PerspectiveCamera(42,1,.05,180)
 const renderer=new T.WebGLRenderer({canvas,antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'})
 renderer.outputColorSpace=T.SRGBColorSpace
 const mobile=matchMedia('(pointer:coarse)').matches
+const params=new URLSearchParams(location.search)
+const legacyBody=params.get('locomotion')==='v3'
+const heading=new BodySteering()
+type Quality='auto'|'fluid'|'sharp'
+let quality:Quality='auto', autoEconomy=mobile
+const profileNames:Record<Quality,string>={auto:'Auto',fluid:'Fluide',sharp:'Net'}
+let eco=false
+const detailNames=['Rue • stationnement','Fin de journée']
+function setQuality(q:Quality){
+ quality=q;scale=1
+ eco=q==='fluid'||q==='auto'&&autoEconomy
+ for(const n of detailNames){const detail=scene.getObjectByName(n);if(detail)detail.visible=!eco}
+ $('quality').textContent=profileNames[q]
+ $('quality').setAttribute('aria-label','Qualité graphique : '+profileNames[q])
+ resize()
+}
 let scale=1,wide=false,slow=false,preferred:Side=-1
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight
- renderer.setPixelRatio(scale*Math.min(devicePixelRatio,mobile?1.15:1.75,Math.sqrt(1500000/(w*h))))
+ const hard=quality==='sharp'?(mobile?1.4:1.75):quality==='fluid'?.78:mobile?1:1.55
+ renderer.setPixelRatio(Math.max(.52,scale*Math.min(devicePixelRatio,hard,Math.sqrt(1050000/(w*h)))))
  renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()
 }
 window.addEventListener('resize',resize);resize()
@@ -32,7 +50,7 @@ function texture(size:number,draw:(g:CanvasRenderingContext2D)=>void){
  const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d')!)
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
 }
-const ballMesh=new T.Mesh(new T.SphereGeometry(radius,32,24),new T.MeshStandardMaterial({roughness:.65,map:texture(256,g=>{
+const ballMesh=new T.Mesh(new T.SphereGeometry(radius,24,16),new T.MeshStandardMaterial({roughness:.65,map:texture(256,g=>{
  g.fillStyle='#fffcde';g.fillRect(0,0,256,256);g.fillStyle='#162238'
  for(let j=0;j<4;j++)for(let i=0;i<6;i++){
   g.beginPath();for(let k=0;k<5;k++)g.lineTo((i+j%2*.5)*51.2+16*Math.cos(k*1.257),(j+.5)*64+19*Math.sin(k*1.257));g.fill()
@@ -91,7 +109,7 @@ function setReceive(on:boolean){
  $('lab-subtitle').textContent=on?'ATELIER PREMIÈRE TOUCHE':'LAB DE CONDUITE'
  reset()
 }
-let shoulder=new Shoulder()
+let shoulder=new Shoulder();heading.reset()
 let neutral=0,axisX=1,axisZ=0,lastCut=-2,inside:Side|0=0
 let entrySpeed=0,exitSide=0
 let plan:Plan|null=null,recovery=0,collect=0,time=0,cooldown=0,snap=true,failed=0
@@ -108,7 +126,7 @@ function reset(){
  shielding=false;shieldTime=messageUntil=0;viewDistance=0
  attempt=undefined;receiveReport=undefined;receiveMiss=false;receiveLaunches=0;
  if(receiveMode){$('receive-result').textContent='Prêt';$('feed').removeAttribute('disabled')}
- shoulder=new Shoulder()
+ shoulder=new Shoulder();heading.reset()
  controls.reset();plan=null;time=cooldown=failed=peakGap=positionUpdates=freeSteps=0;events.length=0
  neutral=0;lastCut=-2;inside=0;axisX=1;axisZ=0
  lastGap=.43;collect=recovery=0
@@ -256,6 +274,16 @@ function tick(input:Input){
   const angle=exitSide*.7*smoothstep(recovery,.18,.39)
   p.fx=ux*Math.cos(angle)-uz*Math.sin(angle);p.fz=uz*Math.cos(angle)+ux*Math.sin(angle)
  }
+ if(!legacyBody){
+  if(receiving||plan?.receive){heading.reset(actor.root.rotation.y)}
+  else{
+   // Keep the dribble simulation and the selected contact surface. Feed a
+   // continuous chest direction to the existing rig instead of a velocity snap.
+   const dir=heading.step(step,input.brake?0:input.x,input.brake?0:input.z,p.vx,p.vz,!!collect||replant)
+   p.fx=dir.x;p.fz=dir.z
+  }
+  actor.root.rotation.y=heading.yaw
+ }
  const rootYaw=actor.root.rotation.y
  const dx=ball.x-p.x,dz=ball.z-p.z
  const forward=dx*Math.sin(rootYaw)+dz*Math.cos(rootYaw)
@@ -351,7 +379,7 @@ function tick(input:Input){
  if(plan&&!plan.hit&&plan.pivot&&!collect){plan=null;ct=undefined}
  if(plan&&!plan.hit&&plan.age>(plan.receive?.69:.25)){plan=null;failed++}
  actor.root.position.set(p.x,0,p.z)
- actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,training:true,intent,fake,sharp})
+ actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,training:true,intent:legacyBody||receiving||plan?.receive?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
  snap=false;actor.root.updateMatrixWorld(true)
  let struck=false
  if(plan&&!plan.hit&&ct&&ct.weight>.90){
@@ -456,7 +484,7 @@ function render(dt:number,alpha=1){
  shadows[0].position.set(p.x,.006,p.z)
  shadows[1].position.set(center.x,.009,center.z)
  footJoints.forEach((joint,i)=>{const f=joint.getWorldPosition(renderedFeet[i]);shadows[i+2].position.set(f.x,.012,f.z);shadows[i+2].material.opacity=clamp(1-f.y*2,0,1)})
- const followBall=receiveMode?0:.075
+ const followBall=receiveMode||!legacyBody?0:.075
  const targetX=p.x+(trainingDuel?(duel!.actor.root.position.x-p.x)*.5:0)+clamp(ball.x-p.x,-1,1)*followBall, targetZ=p.z+(trainingDuel?(duel!.actor.root.position.z-p.z)*.5:0)+clamp(ball.z-p.z,-1,1)*followBall
  focus.x=T.MathUtils.damp(focus.x,targetX,10,dt)
  focus.z=T.MathUtils.damp(focus.z,targetZ,10,dt)
@@ -474,7 +502,7 @@ function render(dt:number,alpha=1){
 }
 let chest:T.Object3D
 async function start(){
- await R.init();await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true)])
+ await R.init();await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true)]);setQuality('auto')
  actor=createActor(0,{skin:2,hair:2,number:10,training:true})
  scene.add(actor.root);footJoints=['left_foot','right_foot'].map(n=>actor.root.getObjectByName(n)!);poses.push(poseBuffer(actor.root));chest=actor.root.getObjectByName("chest")!
  world=new R.World({x:0,y:-9.81,z:0});world.timestep=step
@@ -508,6 +536,7 @@ async function start(){
   else if(detailView){detailView=false;wide=true}
   else detailView=true
   $('camera').textContent=wide?'Vue large':detailView?'Vue appuis':'Vue proche'}
+ $('quality').onclick=()=>setQuality(quality==='auto'?'fluid':quality==='fluid'?'sharp':'auto')
  $('slow').onclick=()=>{slow=!slow;$('slow').textContent=slow?'0,5×':'1×'}
  if(practice){
   Object.assign(window,{__lab:{
@@ -516,24 +545,42 @@ async function start(){
     return {t:time,gap:lastGap,z:ball.z-player.z,v:Math.hypot(ball.vx,ball.vz),count:events.length}
    }),advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
    snapshot,view:()=>render(step),sample:()=>controls.sample(),
-   pose:()=>({feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),camera:cam.position.toArray()})
+   pose:()=>({feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),camera:cam.position.toArray(),yaw:actor.root.rotation.y,vx:player.vx,vz:player.vz}),
+   graphics:()=>({width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,quality,eco})
   }})
   return
  }
- let prev=performance.now(),accum=0,elapsed=0,frames=0
+ let prev=performance.now(),accum=0,elapsed=0,frames=0,shown=0,renderAt=-Infinity,lowWindows=0
  function animate(now:number){
-  const real=clamp((now-prev)/1000,0,.1);prev=now
-  accum+=real*(slow?.5:1);const input=controls.sample()
+  const wall=clamp((now-prev)/1000,0,.33);prev=now
+  if(document.hidden){accum=elapsed=frames=shown=0;requestAnimationFrame(animate);return}
+  // At normal refresh the simulation still steps at 60 Hz. Do not spend a
+  // second processing a tab/background stall or start a self-amplifying backlog.
+  accum=Math.min(accum+wall*(slow?.5:1),step*4)
+  const input=controls.sample()
   while(accum>=step){
    previous.set(ball.x,ball.y,ball.z);for(const pose of poses)pose.save()
    tick(input);accum-=step
   }
-  const alpha=accum/step
-  for(const pose of poses)pose.display(alpha)
-  render(real,alpha)
-  for(const pose of poses)pose.restore()
-  elapsed+=real;frames++
-  if(elapsed>2){const fps=frames/elapsed;if(fps<42&&scale>.57){scale*=.85;resize()}elapsed=frames=0}
+  const minInterval=lowWindows>=2&&quality!=='sharp'?31.5:0
+  if(now-renderAt>=minInterval){
+   const visualDt=clamp((now-renderAt)/1000,0,.10),alpha=accum/step
+   for(const pose of poses)pose.display(alpha)
+   render(visualDt,alpha)
+   for(const pose of poses)pose.restore()
+   renderAt=now;shown++
+  }
+  elapsed+=wall;frames++
+  if(elapsed>=1.15){
+   const fps=frames/elapsed, shownFps=Math.round(shown/elapsed)
+   $('fps').textContent=shownFps+' i/s'
+   if(quality!=='sharp'){
+    lowWindows=fps<38?lowWindows+1:Math.max(0,lowWindows-1)
+    if(quality==='auto'&&!autoEconomy&&fps<46){autoEconomy=true;setQuality('auto')}
+    else if(fps<44&&scale>.67){scale=Math.max(.65,scale-.14);resize()}
+   }
+   elapsed=frames=shown=0
+  }
   requestAnimationFrame(animate)
  }
  requestAnimationFrame(animate)

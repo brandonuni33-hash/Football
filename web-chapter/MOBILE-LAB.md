@@ -76,3 +76,28 @@ Ne pas promouvoir la prévisualisation ni modifier les domaines de production.
 - Les contrôles automatisés vérifient l’absence d’avancée au neutre, la proximité
   du ballon 300 ms plus tard, la stabilité de la caméra dans ce scénario,
   les deux sorties latérales et un contact sous semelle en retrait.
+
+## V4 : orientation continue et charge mobile
+
+- Le joystick commande toujours la trajectoire dans les axes de la caméra.
+  Le buste reçoit une direction circulaire continue, avec une accélération
+  angulaire bornée, un amortissement à la sortie du virage et une légère
+  anticipation. Le passage par -180° ne réinitialise pas le corps.
+  On garde le même rig, les mêmes surfaces de chaussures et la même
+  validation du contact pied-ballon.
+- **Auto** vise la meilleure cadence disponible avec une résolution adaptative.
+  **Fluide** réduit la résolution interne, enlève les voitures au loin et
+  remplace le ciel procédural, sans toucher à la physique ou aux commandes.
+  **Net** privilégie le rendu graphique. L'indicateur i/s affiche les images
+  effectivement rendues. En régime lent, Auto/Fluide limitent les images
+  trop rapprochées et le rattrapage de simulation reste borné.
+- L'ancienne animation du corps reste prête pour comparaison :
+  ajouter `?locomotion=v3` à l'URL du lab (ou `&locomotion=v3` s'il y a déjà
+  un paramètre). Le profil graphique reste indépendant.
+- Régression : `node tests/dribble-steering.mjs` rejoue les mêmes commandes
+  pour les deux variantes : cercle, demi-tour et slalom, à partir de la
+  même scène. Il relève la rotation, les retours du buste et les contacts,
+  puis compare les pixels et les triangles des profils graphiques.
+- Les mesures sont celles d'un navigateur émulé avec un rendu logiciel.
+  Les i/s d'un téléphone, la sensation des appuis et le rendu thermique
+  après plusieurs minutes nécessitent un test sur appareil physique.
