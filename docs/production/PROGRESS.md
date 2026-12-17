@@ -27,3 +27,7 @@ Aucun code, déploiement, schéma ou historique modifié par cette branche docum
 ## Revue V2.1 · 17 décembre 2026
 
 [Révision ciblée](../../art/master-v21/README.md) après retour sur la tête, les oreilles, les épaules et les mains. Sources sur branche dédiée et atelier comparatif indépendant. Accord artistique encore attendu. Aucune promotion dans le chapitre ou le duel.
+
+## Essai artistique V3 · 17 décembre 2026
+
+[Atelier MakeHuman](../../art/master-v3/README.md) issu de HM08 avec tenue et coiffure V2.1. Évaluation de la base anatomique en cours. Aucun remplacement en jeu ni lancement du rigging.

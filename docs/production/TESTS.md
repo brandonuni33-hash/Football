@@ -40,3 +40,7 @@ Les [mesures et contrôles](../../art/master-v1/README.md) concernent un modèle
 ### Revue V2.1
 
 [Géométrie](../../art/master-v21/diagnosis.json) et [test du site](../../art/master-v21/public-test.json). Comparaison orthographique et gestes tactiles simulés sous Chromium. Pas de test de jeu ni de mesure Safari physique dans cette passe.
+
+### Essai V3
+
+[Géométrie de la V3](../../art/master-v3/diagnosis.json) et [comptage des primitives](../../art/master-v3/cost.json). Contrôle du personnage statique dans l’atelier indépendant, sans simulation de match ni test sur appareil physique.
