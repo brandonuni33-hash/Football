@@ -306,11 +306,11 @@ function render(dt:number){
  shadows[0].position.set(p.x,.006,p.z)
  shadows[1].position.set(ball.x,.009,ball.z)
  actor.feet.forEach((f,i)=>{shadows[i+2].position.set(f.x,.012,f.z);shadows[i+2].material.opacity=clamp(1-f.y*2,0,1)})
- const targetX=p.x+(trainingDuel?.8:0)+clamp(ball.x-p.x,-1,1)*.075, targetZ=p.z+clamp(ball.z-p.z,-1,1)*.075
+ const targetX=p.x+(trainingDuel?clamp((duel!.defender.x-p.x)*.5,-.6,1.9):0)+clamp(ball.x-p.x,-1,1)*.075, targetZ=p.z+clamp(ball.z-p.z,-1,1)*.075
  focus.x=T.MathUtils.damp(focus.x,targetX,10,dt)
  focus.z=T.MathUtils.damp(focus.z,targetZ,10,dt)
  const factor=Math.max(1,.77/cam.aspect)
- const distance=(wide?7:3.25)*factor
+ const distance=Math.max((wide?7:3.25)*factor,trainingDuel?(Math.abs(duel!.defender.x-p.x)+1.4)/(.84*cam.aspect):0)
  eye.set(focus.x,2.1+distance*.44,focus.z+distance)
  cam.position.copy(eye);cam.lookAt(focus.x,.72,focus.z);renderer.render(scene,cam)
  const v=Math.hypot(p.vx,p.vz)
