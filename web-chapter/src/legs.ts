@@ -49,7 +49,17 @@ export class SupportLeg {
   const stationary=!running&&gesture<.25
   const grounded=!!input.ball&&(stationary||((running&&t<stance)&&gesture<.56))
   let pin=stationary?1:1-smoothstep(t,stance*.60,stance)
-  if(grounded&&end.y<.16){
+  const support=input.training&&input.contact&&input.contact.side!==side&&input.contact.surface==='sole'
+  if(support){
+   if(!this.planted){
+    this.plant.set(side*.15,.081,.10).applyMatrix4(model.matrixWorld)
+    this.planted=true
+   }
+   ankle.copy(this.plant).applyMatrix4(input.inverse)
+   const load=input.contact!.weight*(1-smoothstep(ankle.length(),.32,.56))
+   target.lerp(ankle,load);footQ.slerp(fixedFoot.identity(),load)
+   this.locked=false
+  }else if(grounded&&end.y<.16){
    if(!this.locked){
     this.anchor.copy(end).applyMatrix4(model.matrixWorld)
     this.locked=true
@@ -81,7 +91,7 @@ export class SupportLeg {
    aim.setFromAxisAngle(up,.12)
    aim.multiply(q.setFromAxisAngle(offset.set(1,0,0),toe*.91))
    footQ.slerp(aim,load)
-  }else this.planted=false
+  }else if(!support)this.planted=false
   const boot=input.boot
   const precise=input.contact
   if(precise && precise.side===side && precise.weight>0){

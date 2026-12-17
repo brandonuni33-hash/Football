@@ -5,23 +5,27 @@ Version expérimentale. Le chapitre et le match V3.1 restent inchangés en produ
 - Joystick à gauche : doser la conduite et la direction.
 - Maintenir Sprint : accélérer ; maintenir Freiner : chercher un arrêt de la semelle à portée.
 - Ordinateur : ZQSD (positions physiques), WASD ou flèches ; Maj sprint, C frein.
-- Pied fort : choisir le pied de départ ; Vue proche/large ; 0,5× : observer le contact.
+- Pied fort : choisir le pied privilégié pour la conduite ; Vue proche/large ; 0,5× : observer le contact.
 - Replacer : remettre le joueur et le ballon au point de départ.
 
 ## Architecture
-`lab.html` / `src/dribble-lab.ts` : scène dédiée, locomotion et Rapier à 60 pas/s. Le corps est aidé légèrement pendant la préparation de la prochaine touche, mais le ballon n'est jamais repositionné en cours de jeu. Un seul impulse par contact vérifié par la pose finale du squelette. Les quatre surfaces de la chaussure sont paramétrées en coordonnées locales dans `contact-target.ts`. Un contact exige une erreur au rayon <= 1,3 cm et un alignement > 0,86. Les deux pieds alternent sauf nécessité latérale ; l'IK et la phase de foulée réagissent au contact. La physique de roulement et les rebonds restent indépendants entre deux touches. Pas de nouvel asset.
+`lab.html` / `src/dribble-lab.ts` : scène dédiée, locomotion et Rapier à 60 pas/s. Le corps est aidé légèrement pendant la préparation de la prochaine touche, mais le ballon n'est jamais repositionné en cours de jeu. Un seul impulse par contact vérifié par la pose finale du squelette. Les quatre surfaces de la chaussure sont paramétrées en coordonnées locales dans `contact-target.ts`. Un contact exige une erreur au rayon <= 1,3 cm et un alignement > 0,86. Le pied fort enchaîne les touches, le pied faible intervient selon le côté et l’angle de sortie ; l'IK et la phase de foulée réagissent au contact. La physique de roulement et les rebonds restent indépendants entre deux touches. Pas de nouvel asset.
 
 ## Vérification reproductible
 `npm run build` — OK. `node tests/dribble-lab.mjs` — OK, test Chromium dans une fenêtre tactile 844 × 390, moteur WebGL SwiftShader. Scénarios de marche, trot, course, sprint, changement d'appui intérieur / extérieur et arrêt semelle. Résultats bruts : [contact-lab.json](tests/results/contact-lab.json). [Capture réelle](tests/results/contact-lab.png).
 
 | Allure | Durée | Touches | Écart maximal corps-ballon |
 |---|---:|---:|---:|
-| Marche | 5 s | 12 | 0,55 m |
-| Trot | 5 s | 11 | 0,64 m |
-| Course | 4 s | 9 | 0,74 m |
-| Sprint | 3,6 s | 8 | 0,93 m |
+| Marche | 5 s | 12 | 0,48 m |
+| Trot | 5 s | 11 | 0,57 m |
+| Course | 4 s | 8 | 0,67 m |
+| Sprint | 3,6 s | 7 | 0,81 m |
 
 Les assertions vérifient les deux pieds, le contact spatial, l'existence des phases libres, la variation d'écart avec l'allure et les quatre surfaces. Toutes réussies. Le test `TEST_PROXY=1 node tests/lab-mobile.mjs` a été exécuté sur le déploiement public : les commandes simultanées joystick et sprint, pied de départ, caméra, ralenti et reset ont répondu en 844 × 390 et 390 × 844 ; aucune erreur JS. Les tests historiques `node --import tsx tests/feet.ts` et `node --import tsx tests/feel.ts` ont également été exécutés.
+
+## Demi-tours et appuis
+Inverser le joystick à portée déclenche un pas de rattrapage, un appui sur la jambe opposée et un rappel sous la semelle. Le bassin descend et se déplace vers le pied porteur. Le joueur freine puis repart. La simulation ne téléporte pas la balle. La vitesse de sortie est assistée.
+Sur 12 inversions à 180° (3 allures × 4 moments de la foulée), les 12 séquences ont une semelle suivie d’une nouvelle touche dans la conduite, avec le ballon reparti dans le sens demandé et moins de 85 cm d’écart final. Les quatre essais en sprint ont aussi déclenché la semelle, avec un écart maximal de 1,28 m. En ligne droite, le joueur a gardé son pied droit sur toutes les touches des quatre tests. Un essai distinct vérifie la priorité gauche et le changement de direction sollicite le pied faible. Les appuis et le plaisir de conduite ne se déduisent pas de ces chiffres.
 
 ## Limites / prochaine décision
 - Les contacts sont des points de proxy sur les chaussures ; pas une collision continue sur la géométrie complète du pied. Le contrôle visuel confirme l'approche mais ne certifie pas la qualité de toutes les poses.

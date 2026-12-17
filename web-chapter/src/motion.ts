@@ -14,8 +14,8 @@ const gait:Record<string,[number,number]>={
 const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
-export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
-export type Frame={player:Player,ball:Match['ball'],snap:boolean,quality:number,contact?:ContactTarget}
+export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
+export type Frame={player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -157,7 +157,14 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   info.forward=forward
   info.mirror=mirror
   info.boot=p?.boot
+  info.training=frame?.training
   info.contact=frame?.contact
+  if(frame?.training&&frame.contact){
+   const load=frame.contact.weight*(frame.contact.surface==='sole'?1:.45)
+   hips.position.y-=.051*load
+   hips.position.x-=frame.contact.side*.042*load
+   chest.rotateZ(frame.contact.side*.066*load)
+  }
   let gaze=0
   if(info.ball){
    const b=info.ball

@@ -44,7 +44,7 @@ type Plan={side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:numb
 type Hit={time:number,side:Side,surface:Surface,error:number,alignment:number,gap:number,speed:number,deltaV:number}
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
-let plan:Plan|null=null,lastSide:Side=1,time=0,cooldown=0,snap=true,failed=0
+let plan:Plan|null=null,recovery=0,collect=0,time=0,cooldown=0,snap=true,failed=0
 let lastGap=0,peakGap=0,positionUpdates=0,freeSteps=0
 const center=new T.Vector3(),pad=new T.Vector3(),normal=new T.Vector3(),offset=new T.Vector3()
 const focus=new T.Vector3(),eye=new T.Vector3()
@@ -56,7 +56,7 @@ function syncBall(){
 }
 function reset(){
  controls.reset();plan=null;time=cooldown=failed=peakGap=positionUpdates=freeSteps=0;events.length=0
- lastGap=.43;lastSide=preferred===1?-1:1
+ lastGap=.43;collect=recovery=0
  Object.assign(player,{x:-9,z:0,vx:0,vz:0,fx:1,fz:0,action:'idle',actionTime:0})
  body.setTranslation({x:-8.57,y:radius+.001,z:.045},true)
  body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true)
@@ -96,8 +96,27 @@ function tick(input:Input){
   const closing=(vx-ball.vx)*ux+(vz-ball.vz)*uz
   if(closing>1.3 && gap<.47)targetSpeed=Math.min(targetSpeed,Math.max(1.0,ball.vx*ux+ball.vz*uz+.9))
  }
+ // Catch the rolling ball before a cut. The stick specifies the exit angle.
+ recovery=Math.max(0,recovery-step)
+ const dot=(gapX*ux+gapZ*uz)/Math.max(.01,gap)
+ const recent=time-(events.at(-1)?.time??-10)<1.1
+ if(!recovery&&!collect&&desiredSpeed>.15&&dot<-.32&&gap<1.01&&
+    (recent||gap<.55)&&gapX*p.fx+gapZ*p.fz>0){
+  collect=.85
+  if(plan&&!plan.hit)plan=null
+ }
+ if(collect){
+  collect=Math.max(0,collect-step)
+  if(desiredSpeed<.1||dot>.45||gap>1.3)collect=0
+  else{
+   moveX=gapX/Math.max(.03,gap);moveZ=gapZ/Math.max(.03,gap)
+   const rolling=Math.max(0,ball.vx*moveX+ball.vz*moveZ)
+   targetSpeed=clamp(rolling+(gap-.38)*6,0,Math.max(2.4,speed+.45))
+  }
+ }
+ if(recovery)targetSpeed=Math.min(targetSpeed,Math.max(0,(.31-recovery)*10))
  let ax=moveX*targetSpeed-vx,az=moveZ*targetSpeed-vz
- const acc=Math.hypot(ax,az),cap=(desiredSpeed===0?16:9.8)*step
+ const acc=Math.hypot(ax,az),cap=(recovery>.27?24:collect?15:desiredSpeed===0?16:9.8)*step
  if(acc>cap){ax*=cap/acc;az*=cap/acc}
  p.vx+=ax;p.vz+=az
  p.x=clamp(p.x+p.vx*step,-15.55,15.55)
@@ -109,6 +128,7 @@ function tick(input:Input){
   // Body orientation follows velocity; direction of the next touch follows intention.
   p.fx=p.vx/v;p.fz=p.vz/v
  }
+ if(recovery){p.fx=ux;p.fz=uz}
  const rootYaw=actor.root.rotation.y
  const dx=ball.x-p.x,dz=ball.z-p.z
  const forward=dx*Math.sin(rootYaw)+dz*Math.cos(rootYaw)
@@ -119,13 +139,16 @@ function tick(input:Input){
  const decel=2.65
  if(!plan&&cooldown===0&&ball.y<.24){
   const along=dx*ux+dz*uz,closing=(p.vx-ball.vx)*ux+(p.vz-ball.vz)*uz
-  const reach=.42+.045*v
-  const acceptable=stopping?dist<.56&&(speedBall>.15||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
+  const reach=.365+.04*v
+  const acceptable=collect?dist<.55:stopping?dist<.56&&(speedBall>.15||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
    (along>-.1||dist<.39) && (dist<.35||closing>.15||speedBall<.5)
   if(acceptable){
-   const side:Side=Math.abs(lateral)>.18?(lateral>0?1:-1):(lastSide===1?-1:1)
+   const cut=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
+   // Reach across the body only if the ball is close to the preferred boot.
+   const weak=lateral*preferred<-.125 || (Math.abs(lateral)<.12 && cut*preferred<-.68)
+   const side:Side=weak?(preferred===1?-1:1):preferred
    const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
-   const surface:Surface=stopping?'sole':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'
+   const surface:Surface=collect||stopping?'sole':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'
    const spec=bootSurface(side,surface)
    plan={side,surface,age:0,hold:0,hit:false,yaw:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
   }
@@ -136,21 +159,21 @@ function tick(input:Input){
   if(plan.hit){
    plan.hold+=step
    const sole=plan.surface==='sole'
-   if(sole&&stopping&&dist<.48&&speedBall<.12&&plan.hold<.65){
+   if(sole&&recovery>.28){plan.point.set(ball.x,ball.y,ball.z)}else if(sole&&stopping&&dist<.48&&speedBall<.12&&plan.hold<.65){
     plan.point.set(ball.x,ball.y,ball.z)
    }else if(!sole){
     // Visible follow-through in the direction of the strike; fixed world contact then release.
     const follow=.5+Math.min(1.7,v*.55)
     plan.point.x+=plan.dirX*follow*step;plan.point.z+=plan.dirZ*follow*step
    }
-   const release=sole&&stopping?.55:.025
+   const release=sole&&stopping?.55:sole&&recovery?.075:.025
    const weight=1-smoothstep(plan.hold,release,release+.115)
    if(weight<=0){plan=null;cooldown=.035}
    else ct={side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
   }else{
-   if(stopping&&plan.surface!=='sole' || !stopping&&plan.surface==='sole'){plan=null}
+   if(stopping&&plan.surface!=='sole' || !collect&&!stopping&&plan.surface==='sole'){plan=null}
    else {
-    if(!stopping){
+    if(!stopping&&!collect){
      plan.dirX=ux;plan.dirZ=uz
      const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
      if(plan.age<.075){
@@ -166,8 +189,9 @@ function tick(input:Input){
    }
   }
  }
+ if(plan&&!plan.hit&&plan.age>.25){plan=null;failed++}
  actor.root.position.set(p.x,0,p.z)
- actor.update(step,v,v>.1?'run':'idle',0,0,{player:p,ball,snap,quality:2,contact:ct})
+ actor.update(step,v,v>.1?'run':'idle',0,0,{player:p,ball,snap,quality:2,contact:ct,training:true})
  snap=false;actor.root.updateMatrixWorld(true)
  let struck=false
  if(plan&&!plan.hit&&ct&&ct.weight>.90){
@@ -180,19 +204,24 @@ function tick(input:Input){
   // Contact verified from the final rendered skeleton, not from a guessed root offset.
   if(error<=.013&&alignment>.86){
    let tvx=0,tvz=0
-   if(plan.surface!=='sole'){
+   if(collect&&plan.surface==='sole'){
+    // Roll under the sole. Allow for the torso continuing forward while braking.
+    const pull=clamp(2.85-v*v/22,1.35,2.85)
+    tvx=ux*pull;tvz=uz*pull
+    collect=0;recovery=.39
+   }else if(plan.surface!=='sole'){
     const dir=new T.Vector3(plan.dirX,0,plan.dirZ).multiplyScalar(.7).addScaledVector(normal,.3)
-    // A small alternating outward component gives each boot space for the next touch.
-    dir.addScaledVector(new T.Vector3(Math.cos(rootYaw),0,-Math.sin(rootYaw)),-plan.side*.033).normalize()
-    const base=Math.max(v,Math.min(desiredSpeed,v+.55))
-    const releaseSpeed=base+.47+.12*base
+    // Keep a straight touch on the strong side without accumulating lateral drift.
+    dir.addScaledVector(new T.Vector3(Math.cos(rootYaw),0,-Math.sin(rootYaw)),clamp((preferred*.065-lateral)*.46,-.08,.08)).normalize()
+    const base=Math.max(v,Math.min(desiredSpeed,v+.88))
+    const releaseSpeed=base+.46+.115*base
     tvx=dir.x*releaseSpeed;tvz=dir.z*releaseSpeed
    }
    const mass=body.mass()
    const dvx=tvx-ball.vx,dvz=tvz-ball.vz
    body.applyImpulse({x:mass*dvx,y:0,z:mass*dvz},true)
    plan.hit=true;plan.hold=0;plan.point.set(ball.x,ball.y,ball.z)
-   lastSide=plan.side;struck=true
+   struck=true
    events.push({time,side:plan.side,surface:plan.surface,error,alignment,gap:dist,speed:v,deltaV:Math.hypot(dvx,dvz)})
    $('touch').textContent=label[plan.surface]+' · '+(plan.side===1?'G':'D')
   }else if(plan.age>=.21){failed++;plan=null;cooldown=.045}
@@ -246,7 +275,7 @@ async function start(){
  world.createCollider(R.ColliderDesc.ball(radius).setMass(.43).setRestitution(.48).setFriction(.05),body)
  reset();$('loading').hidden=true
  $('reset').onclick=reset
- $('foot').onclick=()=>{preferred=preferred===1?-1:1;lastSide=preferred===1?-1:1;$('foot').textContent='Pied fort : '+(preferred===1?'gauche':'droit')}
+ $('foot').onclick=()=>{preferred=preferred===1?-1:1;$('foot').textContent='Pied fort : '+(preferred===1?'gauche':'droit')}
  $('camera').onclick=()=>{wide=!wide;$('camera').textContent=wide?'Vue large':'Vue proche'}
  $('slow').onclick=()=>{slow=!slow;$('slow').textContent=slow?'0,5×':'1×'}
  if(practice){
