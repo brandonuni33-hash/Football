@@ -1,0 +1,17 @@
+# État au 17 décembre 2026
+
+**Envisagé** signifie défini dans la vision. **Développé** signifie code retrouvé. **Testé** indique le périmètre observé dans TESTS. **Validé** exige une décision créative explicite avec version. Le protocole ne retire aucun acquis antérieur.
+
+Périmètre | Niveau de preuve | Reste ouvert
+---|---|---
+Carrière et narration historiques | Développées, suite unitaire globale exécutée | Parcours intégral, compatibilité du profil 3D
+Chapitre et city | Testés localement sur Chromium, simulation exécutée | Fluidité iPhone et appréciation du gameplay
+Laboratoire de conduite | Testé sur interception, reprise et dribble | Parité avec le match, validation du ressenti
+11 contre 11, Godot, Unity, C++ et RigLab | Sources ou références retrouvées, essais non relancés | Pertinence par composant, aucune migration
+Deux rythmes, libre renouvelé | Envisagés, briques historiques partielles | Parcours qualifiés et définition de durée
+Coopération et World | Envisagés | Serveur, sessions, coûts, persistance et charge
+Phase 00 | Audit documentaire produit | Arbitrage créatif en attente
+
+Le relevé [BRANCHES](BRANCHES.md) précède la création de audit/phase-00-production. Quatre dépôts actifs, 137 branches dont 133 comparées à leur branche principale. 43 branches de Football, 18 de RigLab-Agent, 8 du lab Godot et 7 du lab Unity comportent des commits propres. Un différentiel n'établit pas l'unicité fonctionnelle. Le cinquième dépôt Street est vide. Les autres projets du compte ne sont pas attribués à STP sans preuve. Aucun audit ligne à ligne de toutes les révisions ni certification des binaires secondaires.
+
+Aucun code, déploiement, schéma ou historique modifié par cette branche documentaire. Revenir au [plan](MASTER_PLAN.md) pour les critères de passage.
