@@ -1,6 +1,7 @@
 import { BALL_PHASE, RULES, clamp, distance, dot, normalize, passSpeedFromLevel } from "./constants.js";
 import { getPlayer, hasPossession } from "./matchState.js";
 import { clearPossession } from "./possession.js";
+import { evaluatePassingLane } from "./teamBrain.js";
 import { SUPPORT_STATE } from "./footwork.js";
 
 export function requestCall(state, playerId) {
@@ -47,7 +48,9 @@ export function selectPassTarget(state, passerId, intent = {}) {
   return passCandidates(state, passer).map((candidate) => {
     const to = normalize(candidate.x - passer.x, candidate.y - passer.y);
     const directional = direction.magnitude > 0.15 ? dot(direction, to) : 0.5;
-    const called = candidate.callRemaining > 0 ? 0.55 : 0;
+    const lane=evaluatePassingLane(state,passer,candidate);
+    const assist=requestedDirection.magnitude>.3?.13:.4;
+    const called = lane.blocked ? -assist : assist*((candidate.callRemaining>0?.6:0)+Math.min(.4,lane.receiverSpace/240));
     const rangePenalty = Math.max(0, distance(passer, candidate) - 430) / 430;
     return { candidate, score: directional + called - rangePenalty };
   }).sort((a, b) => b.score - a.score)[0]?.candidate ?? null;
@@ -69,9 +72,12 @@ export function startPass(state, passerId, targetId = null, intent = {}) {
 
   clearPossession(state, BALL_PHASE.PASS);
 
-  const passSpeed = passSpeedFromLevel(state.passSpeedLevel) + range * .21 + (state.tick<10?40:0);
-  state.ball.vx = direction.x * passSpeed;
-  state.ball.vy = direction.y * passSpeed;
+  const pressure=clamp((55-Math.min(...state.players.filter(p=>p.team!==passer.team).map(p=>distance(p,passer))))/34,0,1);
+  const cross=(passer.vy*direction.x-passer.vx*direction.y)/165;
+  const error=cross*(.024+.043*pressure);
+  const passSpeed = (passSpeedFromLevel(state.passSpeedLevel) + range * .21 + (state.tick<10?40:0))*(1-.055*pressure);
+  state.ball.vx = (direction.x-direction.y*error)*passSpeed;
+  state.ball.vy = (direction.y+direction.x*error)*passSpeed;
   state.ball.targetId = target.id;
   state.ball.lastTouchId = passer.id;
   state.ball.imprecisionFlagged = false;
@@ -111,7 +117,10 @@ export function startTackle(state, playerId) {
   const facing = normalize(player.facingX, player.facingY);
   const toward = owner ? normalize(owner.x - player.x, owner.y - player.y) : { x: 0, y: 0 };
   const wellAngled = close && dot(facing, toward) >= RULES.tackleArcDot;
-  if (wellAngled && owner.protectionRemaining <= 0) {
+  const exposed=distance(player,state.ball);
+  const reach=31-clamp((Math.hypot(player.vx,player.vy)-90)/8,0,9);
+  const screened=owner && owner.protectionRemaining>0 && (state.ball.x-owner.x)*(player.x-owner.x)+(state.ball.y-owner.y)*(player.y-owner.y)<0;
+  if (wellAngled && dot(facing, toward)>.36 && exposed<reach && !screened) {
     owner.recoveryRemaining = 0.24;
     clearPossession(state);
     state.ball.lastTouchId = player.id;

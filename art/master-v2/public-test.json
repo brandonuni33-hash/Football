@@ -1,0 +1,20 @@
+{
+  "root": "https://stp-atelier-master-v2.vercel.app/",
+  "status": 200,
+  "comparison": true,
+  "orthographic": true,
+  "before": 1,
+  "after": 0.4763189990219688,
+  "rotated": true,
+  "glbs": {
+    "A01": {
+      "hash": "1a39c09dec4bde37a318d0daa4659fcbe8ab5816fdeb0c07eb5e15c9875ace68",
+      "matches": true
+    },
+    "V2": {
+      "hash": "0935bf761cf3e9f007edfc350ae94faf38537b7fb879774e9de55949d3160935",
+      "matches": true
+    }
+  },
+  "errors": []
+}

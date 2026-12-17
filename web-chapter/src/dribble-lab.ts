@@ -1,0 +1,433 @@
+import {poseBuffer} from './pose-buffer'
+import {Shoulder} from './shoulder'
+import {Duel} from './duel'
+import * as T from 'three'
+import R from '@dimforge/rapier3d-compat'
+import {createActor,loadActors} from './actors'
+import {buildCity} from './city'
+import {Controls} from './controls'
+import {BALL_RADIUS as radius,bootSurface,type ContactTarget,type Side,type Surface} from './contact-target'
+import type {Input,Player} from './sim'
+import './dribble-lab.css'
+const step=1/60, {clamp,smoothstep}=T.MathUtils
+const $=(id:string)=>document.getElementById(id)!
+const canvas=$('lab-world') as HTMLCanvasElement
+const controls=new Controls($('lab-pad'),true)
+const player:Player={id:0,name:'Toi',team:0,x:0,z:0,vx:0,vz:0,fx:1,fz:0,keeper:false,action:'idle',actionTime:0,hasBall:false,calling:false}
+const ball={x:0,y:radius,z:0,vx:0,vy:0,vz:0}
+const scene=new T.Scene()
+const cam=new T.PerspectiveCamera(42,1,.05,180)
+const renderer=new T.WebGLRenderer({canvas,antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'})
+renderer.outputColorSpace=T.SRGBColorSpace
+const mobile=matchMedia('(pointer:coarse)').matches
+let scale=1,wide=false,slow=false,preferred:Side=-1
+function resize(){
+ const w=canvas.clientWidth,h=canvas.clientHeight
+ renderer.setPixelRatio(scale*Math.min(devicePixelRatio,mobile?1.35:1.75,Math.sqrt(1500000/(w*h))))
+ renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()
+}
+window.addEventListener('resize',resize);resize()
+function texture(size:number,draw:(g:CanvasRenderingContext2D)=>void){
+ const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d')!)
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
+}
+const ballMesh=new T.Mesh(new T.SphereGeometry(radius,32,24),new T.MeshStandardMaterial({roughness:.65,map:texture(256,g=>{
+ g.fillStyle='#fffcde';g.fillRect(0,0,256,256);g.fillStyle='#162238'
+ for(let j=0;j<4;j++)for(let i=0;i<6;i++){
+  g.beginPath();for(let k=0;k<5;k++)g.lineTo((i+j%2*.5)*51.2+16*Math.cos(k*1.257),(j+.5)*64+19*Math.sin(k*1.257));g.fill()
+ }
+})}))
+scene.add(ballMesh)
+const shadowMap=texture(64,g=>{const gr=g.createRadialGradient(32,32,1,32,32,32);gr.addColorStop(0,'#100d17b0');gr.addColorStop(1,'#100d1700');g.fillStyle=gr;g.fillRect(0,0,64,64)})
+const shadows=[1.25,.43,.33,.33].map((s,i)=>{
+ const m=new T.Mesh(new T.PlaneGeometry(s,i===0?.8:s),new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}))
+ m.rotation.x=-Math.PI/2;scene.add(m);return m
+})
+type Plan={cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
+type Hit={pivot:boolean,time:number,side:Side,surface:Surface,error:number,alignment:number,gap:number,speed:number,deltaV:number}
+const events:Hit[]=[]
+let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
+let poses:ReturnType<typeof poseBuffer>[]=[],shielding=false
+const previous=new T.Vector3()
+let messageUntil=0,shieldTime=0,viewDistance=0
+let shoulder=new Shoulder()
+let neutral=0,axisX=1,axisZ=0,lastCut=-2,inside:Side|0=0
+let entrySpeed=0,exitSide=0
+let plan:Plan|null=null,recovery=0,collect=0,time=0,cooldown=0,snap=true,failed=0
+let lastGap=0,peakGap=0,positionUpdates=0,freeSteps=0
+const center=new T.Vector3(),pad=new T.Vector3(),normal=new T.Vector3(),offset=new T.Vector3()
+const focus=new T.Vector3(),eye=new T.Vector3()
+const practice=new URLSearchParams(location.search).has('test')
+const label:Record<Surface,string>={laces:'Cou-de-pied',inside:'Intérieur',outside:'Extérieur',sole:'Semelle'}
+function syncBall(){
+ const b=body.translation(),v=body.linvel()
+ ball.x=b.x;ball.y=b.y;ball.z=b.z;ball.vx=v.x;ball.vy=v.y;ball.vz=v.z
+}
+function reset(){
+ shielding=false;shieldTime=messageUntil=0;viewDistance=0
+ shoulder=new Shoulder()
+ controls.reset();plan=null;time=cooldown=failed=peakGap=positionUpdates=freeSteps=0;events.length=0
+ neutral=0;lastCut=-2;inside=0;axisX=1;axisZ=0
+ lastGap=.43;collect=recovery=0
+ Object.assign(player,{x:-9,z:0,vx:0,vz:0,fx:1,fz:0,action:'idle',actionTime:0})
+ body.setTranslation({x:-8.57,y:radius+.001,z:.045},true)
+ body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true)
+ body.setRotation({x:0,y:0,z:0,w:1},true);positionUpdates++
+ syncBall();snap=true
+ actor.root.position.set(player.x,0,player.z)
+ actor.update(step,0,'idle',0,0,{player,ball,snap:true,quality:2});actor.root.updateMatrixWorld(true)
+ focus.set(player.x,.75,player.z)
+ if(duel){duel.actor.root.visible=trainingDuel;duel.reset(ball)}
+ $('tip').textContent=trainingDuel?'Dépasse le défenseur vers la droite en gardant la balle.':'Feinte en course : demi-stick de côté, puis à fond de l’autre côté.'
+ previous.set(ball.x,ball.y,ball.z);poses.forEach(k=>k.save())
+ $('touch').textContent='—'
+ render(1)
+}
+function tick(input:Input){
+
+ time+=step;cooldown=Math.max(0,cooldown-step)
+ world.step();syncBall()
+ const p=player
+ const magnitude=clamp(Math.hypot(input.x,input.z),0,1)
+ const rival=trainingDuel?duel:undefined
+ shielding=!!input.shield&&!input.brake&&!rival?.carrying&&Math.hypot(ball.x-p.x,ball.z-p.z)<.83
+ shieldTime=shielding?shieldTime+step:0
+ const desiredSpeed=input.brake?0:magnitude*(shielding?1.48:input.sprint?5.5:3.75)
+ let ux=magnitude>.05?input.x/magnitude:p.fx,uz=magnitude>.05?input.z/magnitude:p.fz
+ const vx=p.vx,vz=p.vz,speed=Math.hypot(vx,vz)
+ const gapX=ball.x-p.x,gapZ=ball.z-p.z,gap=Math.hypot(gapX,gapZ)
+ const ballSpeed=Math.hypot(ball.vx,ball.vz)
+ const pathX=ballSpeed>.55?ball.vx/ballSpeed:p.fx,pathZ=ballSpeed>.55?ball.vz/ballSpeed:p.fz
+ const cross=ux*pathZ-uz*pathX,alongPath=ux*pathX+uz*pathZ
+ const sideChange=desiredSpeed>.25&&gap<.81&&time-(events.at(-1)?.time??-10)<.92&&
+    !collect&&!recovery&&alongPath>-.49&&Math.abs(cross)>.35
+ const fake=shoulder.update(step,magnitude,ux,uz,p.fx,p.fz,
+  !input.sprint&&!input.brake&&speed>.65&&gap<.69&&!recovery&&!collect&&time-(events.at(-1)?.time??-10)<.84)
+ // Keep the approach axis through a short sequence, even as the pelvis turns.
+ neutral=desiredSpeed<.1?neutral+step:0
+ if(time-lastCut>.74){axisX=p.fx;axisZ=p.fz;inside=0}
+ const across=ux*axisZ-uz*axisX
+ if(desiredSpeed>.2&&Math.abs(across)>.35&&gap<.85&&(sideChange||inside)){
+  const next=across>0?-1:1
+  if(next!==inside){lastCut=time;inside=next}
+ }
+ const transfer=inside&&time-lastCut<.47&&Math.abs(across)>.29&&across*inside<0&&desiredSpeed>.15?inside:0
+ const intent=sideChange?cross:0
+ const sharp=sideChange&&!input.sprint?smoothstep(1-alongPath,.14,.95):0
+ let targetSpeed=desiredSpeed,moveX=ux,moveZ=uz
+ // A short preparation step, not a displacement or a force on the ball.
+ // If a reachable ball is about to be overrun, shorten the stride during gathering.
+ if(desiredSpeed>0&&gap<.9&&gap>.20){
+  // When the stick changes direction near the ball, finish the current step
+  // towards it before planting. The stored stick direction still controls the kick.
+  const approachX=gapX/gap,approachZ=gapZ/gap
+  const difference=ux*approachX+uz*approachZ
+  const gather=(plan&&!plan.hit?.88:Math.max(0, .86-difference)*.85)
+  if(difference>-.35 && (speed>.3||plan)){
+   const mx=ux*(1-gather)+approachX*gather,mz=uz*(1-gather)+approachZ*gather
+   const len=Math.max(.001,Math.hypot(mx,mz))
+   // Only the root's intended velocity is corrected.
+   moveX=mx/len;moveZ=mz/len
+  }
+ }
+ if(desiredSpeed>0&&gap<.65&&gapX*ux+gapZ*uz>-.12){
+  const closing=(vx-ball.vx)*ux+(vz-ball.vz)*uz
+  if(closing>1.3 && gap<.47)targetSpeed=Math.min(targetSpeed,Math.max(1.0,ball.vx*ux+ball.vz*uz+.9))
+ }
+ // Catch the rolling ball before a cut. The stick specifies the exit angle.
+ recovery=Math.max(0,recovery-step)
+ const dot=(gapX*ux+gapZ*uz)/Math.max(.01,gap)
+ const recent=time-(events.at(-1)?.time??-10)<1.1
+ if(!recovery&&!collect&&desiredSpeed>.15&&dot<-.32&&gap<1.01&&
+    (recent||gap<.55)&&gapX*p.fx+gapZ*p.fz>0){
+  entrySpeed=speed;collect=.85
+  if(plan&&!plan.hit)plan=null
+ }
+ if(collect){
+  collect=Math.max(0,collect-step)
+  if(desiredSpeed<.1||dot>.45||gap>1.3)collect=0
+  else{
+   moveX=gapX/Math.max(.03,gap);moveZ=gapZ/Math.max(.03,gap)
+   const rolling=Math.max(0,ball.vx*moveX+ball.vz*moveZ)
+   targetSpeed=clamp(rolling+(gap-.38)*6,0,Math.max(2.4,speed+.45))
+  }
+ }
+ if(sideChange&&!collect){
+  // Take a short step towards the moving ball before pushing off across the old path.
+  const approach=Math.max(.12,gap)
+  moveX=gapX/approach;moveZ=gapZ/approach
+  targetSpeed=clamp(ballSpeed+(gap-.33)*4,.65,Math.max(1.25,desiredSpeed*1.08))
+  if(plan?.hit&&!plan.pivot&&plan.hold>.09)plan=null
+  if(!plan)cooldown=0
+ }
+ // Reversing the stick during the previous pivot must not send the torso
+ // away from a ball still travelling on the previous line.
+ const replant=recent&&desiredSpeed>.15&&gap<1.04&&gap>.22&&
+   (dot<-.2||alongPath<-.5)&&!collect&&time-events.at(-1)!.time>.08
+ if(replant){
+  const approach=Math.max(.15,gap)
+  moveX=gapX/approach;moveZ=gapZ/approach
+  targetSpeed=clamp(ballSpeed+(gap-.32)*5,.35,Math.min(4.6,desiredSpeed+.95))
+  if(recovery<.26)recovery=0
+ }
+ if(sharp&&!collect&&!replant){
+  // Load the supporting leg, keeping forward momentum until the foot arrives.
+  targetSpeed*=1-sharp*.12
+ }
+ if(recovery)targetSpeed=Math.min(targetSpeed,Math.max(0,(.31-recovery)*10))
+ let ax=moveX*targetSpeed-vx,az=moveZ*targetSpeed-vz
+ const acc=Math.hypot(ax,az),cap=(recovery>.27?24:replant?18:collect?15:desiredSpeed===0?16:shoulder.exit?12:9.8+sharp*1.6)*step
+ if(acc>cap){ax*=cap/acc;az*=cap/acc}
+ p.vx+=ax;p.vz+=az
+ p.x=clamp(p.x+p.vx*step,-15.55,15.55)
+ p.z=clamp(p.z+p.vz*step,-7.72,7.72)
+ if(Math.abs(p.x)>=15.55)p.vx=0
+ if(Math.abs(p.z)>=7.72)p.vz=0
+ if(trainingDuel&&duel){
+  const before=duel.result
+  const touch=duel.tick(p,ball,chest.getWorldPosition(center).z-p.z,shielding)
+  if(touch){
+   body.applyImpulse({x:body.mass()*(touch.x-ball.vx),y:0,z:body.mass()*(touch.z-ball.vz)},true)
+   syncBall();plan=null;collect=recovery=0;cooldown=.14
+  }
+  if(before!==duel.result){$('tip').textContent=duel.result;messageUntil=time+1}
+  if(messageUntil&&time>messageUntil){messageUntil=0;$('tip').textContent=duel.carrying?'Récupère le ballon au pied.':'Garde le ballon et passe ton adversaire.'}
+ }
+ const v=Math.hypot(p.vx,p.vz)
+ if(v>.12){
+  // Body orientation follows velocity; direction of the next touch follows intention.
+  p.fx=p.vx/v;p.fz=p.vz/v
+ }
+ if(recovery){
+  const angle=exitSide*.7*smoothstep(recovery,.18,.39)
+  p.fx=ux*Math.cos(angle)-uz*Math.sin(angle);p.fz=uz*Math.cos(angle)+ux*Math.sin(angle)
+ }
+ const rootYaw=actor.root.rotation.y
+ const dx=ball.x-p.x,dz=ball.z-p.z
+ const forward=dx*Math.sin(rootYaw)+dz*Math.cos(rootYaw)
+ const lateral=dx*Math.cos(rootYaw)-dz*Math.sin(rootYaw)
+ const stopping=desiredSpeed<.10
+ const dist=Math.hypot(dx,dz)
+ const speedBall=Math.hypot(ball.vx,ball.vz)
+ const decel=recovery?2.65:clamp(speedBall*1.6,2.1,4.7)
+ if(rival?.carrying&&(rival.lock>0||dist>.37)){plan=null;collect=0}
+ if((!rival?.carrying||(!rival.lock&&dist<=.37))&&!plan&&recovery<.17&&cooldown===0&&ball.y<.24){
+  const along=dx*ux+dz*uz,closing=(p.vx-ball.vx)*ux+(p.vz-ball.vz)*uz
+  const reach=sideChange&&magnitude<.59?.635:sideChange?.55-.032*sharp:(speedBall<.2?.47:.34)+.031*v+(recent&&dot<.8?.115:0)
+  const acceptable=collect?dist<(entrySpeed>1.8?.435:.55):stopping?(input.brake||shielding||neutral>.13)&&dist<.56&&(speedBall>.15||shielding&&shieldTime<.2||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
+   (sideChange||along>-.1||dist<.39) && (sideChange||dist<.35||closing>.15||speedBall<.5)
+  if(acceptable){
+   const cut=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
+   // Reach across the body only if the ball is close to the preferred boot.
+   const weak=lateral*preferred<-.125 || (!sideChange&&Math.abs(lateral)<.12 && cut*preferred<-.68)
+   const side:Side=transfer||(weak?(preferred===1?-1:1):preferred)
+   const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
+   const hook=collect&&!transfer&&entrySpeed>1.8&&turn*side>-.38
+   const surface:Surface=stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'
+   const spec=bootSurface(side,surface)
+   plan={cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
+  }
+ }
+ let ct:ContactTarget|undefined
+ if(plan){
+  plan.age+=step
+  if(plan.hit){
+   plan.hold+=step
+   const sole=plan.surface==='sole'
+   if(sole&&recovery>.28){plan.point.set(ball.x,ball.y,ball.z)}else if(sole&&stopping&&dist<.48&&speedBall<.12&&plan.hold<.65){
+    plan.point.set(ball.x,ball.y,ball.z)
+   }else if(!sole){
+    // Visible follow-through in the direction of the strike; fixed world contact then release.
+    const follow=plan.pivot?1.9:v+.32
+    plan.point.x+=plan.dirX*follow*step;plan.point.z+=plan.dirZ*follow*step
+   }
+   const release=sole&&stopping?.55:sole&&recovery?.075:plan.cut?.045:.025
+   const weight=1-smoothstep(plan.hold,release,release+.115)
+   if(weight<=0){plan=null;cooldown=.035}
+   else ct={sweep:plan.hit?-smoothstep(plan.hold,0,.115):1-smoothstep(plan.age,0,.083),cut:plan.cut,pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
+  }else{
+   if(stopping&&plan.surface!=='sole' || !collect&&!stopping&&plan.surface==='sole'){plan=null}
+   else {
+    if(!stopping&&!collect){
+     if(plan.dirX*ux+plan.dirZ*uz<-.35){
+      plan.age=step;plan.cut=cross
+     }
+     plan.dirX=ux;plan.dirZ=uz
+     const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
+     if(plan.age<.075){
+      if(intent)plan.cut=intent
+      if(transfer)plan.side=transfer
+      plan.surface=transfer?'inside':Math.abs(turn)>.27?(turn*plan.side>0?'outside':'inside'):'laces'
+      plan.yaw=bootSurface(plan.side,plan.surface).yaw
+     }
+    }
+    const prep=smoothstep(plan.age,0,plan.cut?.098:.083)
+    // Only predict during preparation; at impact aim at the actual ball.
+    const lead=(1-prep)*.035
+    const weight=prep*(1-smoothstep(plan.age,.21,.30))
+    ct={sweep:plan.hit?-smoothstep(plan.hold,0,.115):1-smoothstep(plan.age,0,.083),cut:plan.cut,pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:ball.x+ball.vx*lead,y:ball.y,z:ball.z+ball.vz*lead,yaw:plan.yaw}
+   }
+  }
+ }
+ if(plan&&!plan.hit&&plan.pivot&&!collect){plan=null;ct=undefined}
+ if(plan&&!plan.hit&&plan.age>.25){plan=null;failed++}
+ actor.root.position.set(p.x,0,p.z)
+ actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,training:true,intent,fake,sharp})
+ snap=false;actor.root.updateMatrixWorld(true)
+ let struck=false
+ if(plan&&!plan.hit&&ct&&ct.weight>.90){
+  const {pad:local,normal:axis}=bootSurface(plan.side,plan.surface)
+  const foot=actor.root.getObjectByName(plan.side===1?'left_foot':'right_foot')!
+  pad.copy(local).applyMatrix4(foot.matrixWorld)
+  normal.copy(axis).transformDirection(foot.matrixWorld)
+  offset.set(ball.x,ball.y,ball.z).sub(pad)
+  const error=Math.abs(offset.length()-radius),alignment=offset.clone().normalize().dot(normal)
+  // Contact verified from the final rendered skeleton, not from a guessed root offset.
+  if(error<=.013&&alignment>.86){
+   let tvx=0,tvz=0
+   if(collect&&plan.pivot){
+    // Roll under the sole. Allow for the torso continuing forward while braking.
+    const pull=clamp(2.85-v*v/22,1.35,2.85)*clamp((time-(events.at(-1)?.time??-1))/.4,.74,1)
+    exitSide=plan.surface==='outside'?plan.side:0
+    tvx=ux*pull+exitSide*Math.cos(rootYaw)*.35;tvz=uz*pull-exitSide*Math.sin(rootYaw)*.35
+    collect=0;recovery=.39
+   }else if(plan.surface!=='sole'){
+    const assist=plan.surface==='inside'?.07:plan.cut?.13-.07*sharp:.3
+    const dir=new T.Vector3(plan.dirX,0,plan.dirZ).multiplyScalar(1-assist).addScaledVector(normal,assist)
+    // Keep a straight touch on the strong side without accumulating lateral drift.
+    const lane=lateral*preferred
+    const straight=plan.surface==='laces'&&Math.abs(plan.dirX*Math.cos(rootYaw)-plan.dirZ*Math.sin(rootYaw))<.14
+    // Open the contact slightly from a central ball, then cushion back from the outside.
+    const aim=straight?(lane<.082?.134:.042):.085
+    const travel=Math.max(.65,v*.49)
+    dir.addScaledVector(new T.Vector3(Math.cos(rootYaw),0,-Math.sin(rootYaw)),clamp((preferred*aim-lateral)/travel,-.13,.13)).normalize()
+    const base=Math.max(v,Math.min(desiredSpeed,v+.88))
+    const strength=Math.abs(plan.cut)
+    const push=smoothstep(base,3.85,5.45)
+    const stride=.73+.18*base+.355*push-.035*(1-smoothstep(base,1.5,2.35))-.075*smoothstep(base,1.6,2.45)*(1-smoothstep(base,2.75,3.55))
+    const releaseSpeed=base+Math.min(base*.64+.17,stride)-strength*(.26+.14*base+.32*push)
+    const cushion=1-strength*.21*smoothstep(.42-(time-(events.at(-1)?.time??-1)),0,.24)
+    // Short exit off the planted foot. Sprint still commits to a longer roll.
+    const short=plan.cut&&!input.sprint?smoothstep(strength,.47,.94)*smoothstep(v,1,2.4):0
+    const pace=Math.min(releaseSpeed*cushion,short?Math.max(1.45,v+.68-.47*short):Infinity)
+    tvx=dir.x*pace;tvz=dir.z*pace
+   }
+   if(shielding&&rival){
+    const away=offset.set(p.x-rival.defender.x,0,p.z-rival.defender.z).normalize()
+    const exposed=dx*away.x+dz*away.z
+    const load=clamp((.36-exposed)*2.7,0,1.35)
+    tvx=tvx*.52+away.x*load;tvz=tvz*.52+away.z*load
+   }
+   if(rival?.carrying){rival.reclaim();$('tip').textContent=rival.result;messageUntil=time+1}
+   const mass=body.mass()
+   const dvx=tvx-ball.vx,dvz=tvz-ball.vz
+   body.applyImpulse({x:mass*dvx,y:0,z:mass*dvz},true)
+   plan.hit=true;plan.hold=0;plan.point.set(ball.x,ball.y,ball.z)
+   struck=true
+   events.push({pivot:plan.pivot,time,side:plan.side,surface:plan.surface,error,alignment,gap:dist,speed:v,deltaV:Math.hypot(dvx,dvz)})
+   $('touch').textContent=label[plan.surface]+' · '+(plan.side===1?'G':'D')
+  }else if(plan.age>=.21){failed++;plan=null;cooldown=.045}
+ }
+ // No positional assistance or ball tracking forces: the sphere rolls and rebounds independently.
+ const bvel=body.linvel()
+ const rolling=Math.hypot(bvel.x,bvel.z)
+ if(!struck&&ball.y<radius+.035&&rolling>.015){
+  const impulse=-body.mass()*Math.min(rolling,step*decel)/rolling
+  body.applyImpulse({x:bvel.x*impulse,y:0,z:bvel.z*impulse},true);freeSteps++
+ }
+ syncBall()
+ peakGap=Math.max(peakGap,Math.hypot(ball.x-p.x,ball.z-p.z))
+ lastGap=Math.hypot(ball.x-p.x,ball.z-p.z)
+}
+let duel:Duel|undefined,trainingDuel=false
+const marker=shadows[0].clone();marker.visible=false;scene.add(marker)
+let detailView=false
+let previousBall=new T.Vector3(),ballReady=false
+function render(dt:number,alpha=1){
+ const p=actor.root.position
+ ballMesh.position.set(ball.x,ball.y,ball.z).lerp(previous,1-alpha)
+ center.copy(ballMesh.position)
+ if(!ballReady||dt>=1){previousBall.copy(center);ballReady=true}
+ const dx=center.x-previousBall.x,dz=center.z-previousBall.z
+ const displacement=Math.hypot(dx,dz)
+ if(displacement>.00001&&displacement<1)ballMesh.rotateOnWorldAxis(offset.set(dz,0,-dx).normalize(),displacement/radius)
+ previousBall.copy(center)
+ marker.visible=trainingDuel
+ if(duel)marker.position.set(duel.defender.x,.006,duel.defender.z)
+ shadows[0].position.set(p.x,.006,p.z)
+ shadows[1].position.set(center.x,.009,center.z)
+ actor.feet.forEach((f,i)=>{shadows[i+2].position.set(f.x,.012,f.z);shadows[i+2].material.opacity=clamp(1-f.y*2,0,1)})
+ const targetX=p.x+(trainingDuel?(duel!.actor.root.position.x-p.x)*.5:0)+clamp(ball.x-p.x,-1,1)*.075, targetZ=p.z+(trainingDuel?(duel!.actor.root.position.z-p.z)*.5:0)+clamp(ball.z-p.z,-1,1)*.075
+ focus.x=T.MathUtils.damp(focus.x,targetX,10,dt)
+ focus.z=T.MathUtils.damp(focus.z,targetZ,10,dt)
+ const factor=Math.max(1,.77/cam.aspect)
+ const wanted=Math.max((wide?7:detailView?2.12:2.86)*factor,trainingDuel?Math.max((Math.abs(duel!.defender.x-p.x)+1.6)/(.78*cam.aspect),(Math.abs(duel!.defender.z-p.z)+1.5)*2):0)
+ viewDistance=viewDistance?T.MathUtils.damp(viewDistance,wanted,7,dt):wanted
+ const distance=viewDistance
+ eye.set(focus.x,(wide?2.1:detailView?1.18:1.55)+distance*.44,focus.z+distance)
+ cam.position.copy(eye);cam.lookAt(focus.x,wide?.72:detailView?.85:1.00,focus.z);renderer.render(scene,cam)
+ const v=Math.hypot(player.vx,player.vz)
+ const gapText=lastGap.toFixed(2).replace('.',',')+' m'
+ if($('gap').textContent!==gapText)$('gap').textContent=gapText
+ const pace=shielding?'Protection':v<.1?'Arrêt':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
+ if($('pace').textContent!==pace)$('pace').textContent=pace
+}
+let chest:T.Object3D
+async function start(){
+ await R.init();await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true)])
+ actor=createActor(0,{skin:2,hair:2,number:10,training:true})
+ scene.add(actor.root);poses.push(poseBuffer(actor.root));chest=actor.root.getObjectByName("chest")!
+ world=new R.World({x:0,y:-9.81,z:0});world.timestep=step
+ const wall=(x:number,y:number,z:number,a:number,b:number,c:number)=>{
+  world.createCollider(R.ColliderDesc.cuboid(a,b,c).setTranslation(x,y,z).setRestitution(.62).setFriction(.08))
+ }
+ wall(0,-.12,0,16.3,.12,8.4)
+ for(const s of [-1,1]){wall(0,.8,s*8.15,16.2,.8,.05);wall(s*16.05,.8,0,.05,.8,8.2)}
+ body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0,radius,0).setCcdEnabled(true).setCanSleep(false))
+ world.createCollider(R.ColliderDesc.ball(radius).setMass(.43).setRestitution(.48).setFriction(.05),body)
+ reset();$('loading').hidden=true
+ $('reset').onclick=reset
+ $('duel').onclick=()=>{
+  if(!duel){duel=new Duel(player);scene.add(duel.actor.root);poses.push(poseBuffer(duel.actor.root))}
+  trainingDuel=!trainingDuel;wide=trainingDuel;detailView=false
+  $('duel').textContent=trainingDuel?'Solo':'1 contre 1'
+  $('camera').textContent=wide?'Vue large':'Vue proche'
+  reset()
+ }
+ $('foot').onclick=()=>{preferred=preferred===1?-1:1;$('foot').textContent='Pied fort : '+(preferred===1?'gauche':'droit')}
+ $('camera').onclick=()=>{if(trainingDuel)wide=!wide
+  else if(wide)wide=false
+  else if(detailView){detailView=false;wide=true}
+  else detailView=true
+  $('camera').textContent=wide?'Vue large':detailView?'Vue appuis':'Vue proche'}
+ $('slow').onclick=()=>{slow=!slow;$('slow').textContent=slow?'0,5×':'1×'}
+ if(practice){
+  Object.assign(window,{__lab:{
+   reset,series:(frames:number,input:Input)=>Array.from({length:frames},()=>{
+    tick(input)
+    return {t:time,gap:lastGap,z:ball.z-player.z,v:Math.hypot(ball.vx,ball.vz),count:events.length}
+   }),advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
+   snapshot,view:()=>render(step)
+  }})
+  return
+ }
+ let prev=performance.now(),accum=0,elapsed=0,frames=0
+ function animate(now:number){
+  const real=clamp((now-prev)/1000,0,.1);prev=now
+  accum+=real*(slow?.5:1);const input=controls.sample()
+  while(accum>=step){
+   if(accum<step*2){previous.set(ball.x,ball.y,ball.z);for(const pose of poses)pose.save()}
+   tick(input);accum-=step
+  }
+  const alpha=accum/step
+  for(const pose of poses)pose.display(alpha)
+  render(real,alpha)
+  for(const pose of poses)pose.restore()
+  elapsed+=real;frames++
+  if(elapsed>2){const fps=frames/elapsed;if(fps<42&&scale>.57){scale*=.85;resize()}elapsed=frames=0}
+  requestAnimationFrame(animate)
+ }
+ requestAnimationFrame(animate)
+}
+function snapshot(){return {shielding,duel:trainingDuel&&duel?{steals:duel.steals,beaten:duel.beaten,recoveries:duel.recoveries,carrying:duel.carrying,d:{...duel.defender}}:null,feints:shoulder.count,shoulder:shoulder.side,result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hit:plan.hit}:null}}
+start().catch(e=>{$('loading').textContent='Impossible de charger le laboratoire. Recharge la page.';console.error(e)})

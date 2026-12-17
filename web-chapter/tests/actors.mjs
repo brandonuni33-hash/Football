@@ -10,7 +10,7 @@ const body=scene.getObjectByName('Quartier')
 assert(body.isSkinnedMesh)
 assert.equal(body.skeleton.bones.length,17)
 assert.equal(scene.children.filter(o=>o.isSkinnedMesh).length,7)
-assert.equal(animations.length,14)
+assert.equal(animations.length,19)
 const mixer=new AnimationMixer(scene)
 const v=new Vector3()
 for(const clip of animations) {

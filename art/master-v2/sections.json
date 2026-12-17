@@ -1,0 +1,67 @@
+{
+  "A01": {
+    "épaules": {
+      "y_m": 1.37,
+      "largeur_mm": 526.2
+    },
+    "poitrine": {
+      "y_m": 1.28,
+      "largeur_mm": 334.2
+    },
+    "cou": {
+      "y_m": 1.49,
+      "largeur_mm": 111.2
+    },
+    "biceps": {
+      "y_m": 1.21,
+      "largeur_mm": 90.9
+    },
+    "avant-bras": {
+      "y_m": 1.135,
+      "largeur_mm": 93.6
+    },
+    "cuisse": {
+      "y_m": 0.654,
+      "largeur_mm": 127.2
+    },
+    "mollet habillé": {
+      "y_m": 0.407,
+      "largeur_mm": 123.2
+    }
+  },
+  "V2": {
+    "épaules": {
+      "y_m": 1.37,
+      "largeur_mm": 496.0
+    },
+    "poitrine": {
+      "y_m": 1.28,
+      "largeur_mm": 312.3
+    },
+    "cou": {
+      "y_m": 1.49,
+      "largeur_mm": 95.0
+    },
+    "biceps": {
+      "y_m": 1.21,
+      "largeur_mm": 75.9
+    },
+    "avant-bras": {
+      "y_m": 1.135,
+      "largeur_mm": 83.3
+    },
+    "cuisse": {
+      "y_m": 0.654,
+      "largeur_mm": 117.1
+    },
+    "mollet habillé": {
+      "y_m": 0.407,
+      "largeur_mm": 116.9
+    }
+  },
+  "A01_chin_cap_RGB": [
+    0,
+    0,
+    0
+  ]
+}

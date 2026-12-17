@@ -1,0 +1,283 @@
+{
+  "within": {
+    "01 • Portrait": {
+      "edges_open": 112,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "15 • Bras et mains": {
+      "edges_open": 96,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "21 • Jambes": {
+      "edges_open": 168,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "04 • Cils -1": {
+      "edges_open": 12,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "04 • Cils 1": {
+      "edges_open": 12,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "03 • Œil D": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "03 • Œil G": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "08 • Dégradé": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "09 • Boucles": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 15161,
+      "near_zero_area": 0
+    },
+    "09 • Nuances": {
+      "edges_open": 8700,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 9831,
+      "near_zero_area": 0
+    },
+    "11 • Maillot": {
+      "edges_open": 176,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "12 • Bord côte": {
+      "edges_open": 176,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "13 • Surpiqûres": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 111,
+      "near_zero_area": 0
+    },
+    "16 • Manche D": {
+      "edges_open": 88,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "17 • Passepoil": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "22 • Chaussettes D": {
+      "edges_open": 84,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "23 • Short D": {
+      "edges_open": 108,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "16 • Manche G": {
+      "edges_open": 88,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "22 • Chaussettes G": {
+      "edges_open": 84,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "23 • Short G": {
+      "edges_open": 108,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "23 • Short": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "24 • Empeigne D": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "25 • Semelle D": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "26 • Crampons D": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "27 • Coutures D": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "28 • Marquage D": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "29 • Lacets D": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 1713,
+      "near_zero_area": 0
+    },
+    "24 • Empeigne G": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "25 • Semelle G": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "26 • Crampons G": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "27 • Coutures G": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "28 • Marquage G": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 0,
+      "near_zero_area": 0
+    },
+    "29 • Lacets G": {
+      "edges_open": 0,
+      "nonmanifold_internal": 0,
+      "flipped": 0,
+      "overlapping_tri_pairs": 1673,
+      "near_zero_area": 0
+    }
+  },
+  "between": {
+    "01 • Portrait × 04 • Cils -1": 635,
+    "01 • Portrait × 04 • Cils 1": 635,
+    "01 • Portrait × 03 • Œil D": 1087,
+    "01 • Portrait × 03 • Œil G": 1087,
+    "01 • Portrait × 08 • Dégradé": 329,
+    "01 • Portrait × 09 • Boucles": 4666,
+    "01 • Portrait × 09 • Nuances": 2701,
+    "01 • Portrait × 12 • Bord côte": 214,
+    "04 • Cils -1 × 03 • Œil D": 26,
+    "04 • Cils 1 × 03 • Œil G": 26,
+    "08 • Dégradé × 09 • Boucles": 7587,
+    "08 • Dégradé × 09 • Nuances": 4067,
+    "09 • Boucles × 09 • Nuances": 33065,
+    "11 • Maillot × 12 • Bord côte": 9,
+    "11 • Maillot × 13 • Surpiqûres": 570,
+    "11 • Maillot × 16 • Manche D": 229,
+    "11 • Maillot × 17 • Passepoil": 669,
+    "11 • Maillot × 23 • Short D": 143,
+    "11 • Maillot × 16 • Manche G": 232,
+    "11 • Maillot × 23 • Short G": 131,
+    "12 • Bord côte × 13 • Surpiqûres": 344,
+    "12 • Bord côte × 17 • Passepoil": 124,
+    "13 • Surpiqûres × 17 • Passepoil": 298,
+    "13 • Surpiqûres × 23 • Short D": 83,
+    "13 • Surpiqûres × 23 • Short G": 82,
+    "16 • Manche D × 17 • Passepoil": 252,
+    "17 • Passepoil × 23 • Short D": 486,
+    "17 • Passepoil × 16 • Manche G": 215,
+    "17 • Passepoil × 23 • Short G": 506,
+    "22 • Chaussettes D × 24 • Empeigne D": 174,
+    "23 • Short D × 23 • Short G": 93,
+    "23 • Short D × 23 • Short": 254,
+    "22 • Chaussettes G × 24 • Empeigne G": 174,
+    "23 • Short G × 23 • Short": 254,
+    "24 • Empeigne D × 25 • Semelle D": 571,
+    "24 • Empeigne D × 26 • Crampons D": 237,
+    "24 • Empeigne D × 27 • Coutures D": 153,
+    "24 • Empeigne D × 28 • Marquage D": 188,
+    "24 • Empeigne D × 29 • Lacets D": 237,
+    "25 • Semelle D × 26 • Crampons D": 405,
+    "24 • Empeigne G × 25 • Semelle G": 595,
+    "24 • Empeigne G × 26 • Crampons G": 238,
+    "24 • Empeigne G × 27 • Coutures G": 153,
+    "24 • Empeigne G × 28 • Marquage G": 188,
+    "24 • Empeigne G × 29 • Lacets G": 202,
+    "25 • Semelle G × 26 • Crampons G": 407
+  }
+}

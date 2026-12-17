@@ -1,0 +1,42 @@
+[
+  {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "result": {
+      "tris": 267262,
+      "canvas": [
+        390,
+        844
+      ],
+      "ms": 5016.499999999998,
+      "frames": 42,
+      "raf": 8.3723711751221,
+      "p95_ms": 233.29999999999927,
+      "max_ms": 250.09999999999854,
+      "meter": "267 262 triangles · 7.2 i/s (rAF)"
+    },
+    "errors": []
+  },
+  {
+    "viewport": {
+      "width": 844,
+      "height": 390
+    },
+    "result": {
+      "tris": 267262,
+      "canvas": [
+        844,
+        390
+      ],
+      "ms": 5283.1,
+      "frames": 32,
+      "raf": 6.057049838163199,
+      "p95_ms": 283.2999999999993,
+      "max_ms": 350,
+      "meter": "267 262 triangles · 4.3 i/s (rAF)"
+    },
+    "errors": []
+  }
+]

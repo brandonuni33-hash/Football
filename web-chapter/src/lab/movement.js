@@ -69,8 +69,12 @@ export function movePlayer(state, player, input, dt) {
   const targetVy = move.y * movementFeel.maxSpeed * move.magnitude * speedScale;
   const acceleration = (move.magnitude > 0 ? movementFeel.acceleration : movementFeel.deceleration)
     * footworkAccelerationScale(player, move);
-  player.vx = approach(player.vx, targetVx, acceleration * dt);
-  player.vy = approach(player.vy, targetVy, acceleration * dt);
+  // One acceleration budget in the pitch plane, even diagonally.
+  const dvx=targetVx-player.vx, dvy=targetVy-player.vy;
+  const pace=clamp(Math.hypot(player.vx,player.vy)/movementFeel.maxSpeed,0,1);
+  const fraction=Math.min(1, acceleration*dt*(1.09-.18*pace)/Math.max(.001,Math.hypot(dvx,dvy)));
+  player.vx+=dvx*fraction;
+  player.vy+=dvy*fraction;
   player.x = clamp(player.x + player.vx * dt, fieldBounds.minX, fieldBounds.maxX);
   player.y = clamp(player.y + player.vy * dt, fieldBounds.minY, fieldBounds.maxY);
 
@@ -83,16 +87,22 @@ export function movePlayer(state, player, input, dt) {
     player.facingX = face.x;
     player.facingY = face.y;
   } else if (move.magnitude > 0.08) {
-    player.facingX = move.x;
-    player.facingY = move.y;
+    const angle=Math.atan2(player.facingY,player.facingX);
+    const diff=Math.atan2(move.y,move.x)-angle;
+    const limit=dt*(22-11*pace);
+    const next=angle+clamp(Math.atan2(Math.sin(diff),Math.cos(diff)),-limit,limit);
+    player.facingX=Math.cos(next);
+    player.facingY=Math.sin(next);
   }
 
   const right = normalize(input.controlX, input.controlY);
   if (right.magnitude > 0.08) {
+    if(!player.receptionIntentMagnitude || right.x*player.receptionIntentX+right.y*player.receptionIntentY<.8)
+      player.intentAt=state.elapsed;
     player.receptionIntentX = right.x;
     player.receptionIntentY = right.y;
     player.receptionIntentMagnitude = right.magnitude;
-  } else if (player.receptionRemaining <= 0 && !awaitingPass) {
+  } else {
     player.receptionIntentMagnitude = 0;
   }
 
@@ -142,6 +152,15 @@ export function interceptOrReceive(state) {
   const receiver = selectRecoveryCandidate(candidates, state.ball);
   if (!receiver) return;
   const intended = state.ball.targetId === receiver.id;
+  const incoming=normalize(state.ball.vx,state.ball.vy);
+  const arrivalSpeed=Math.hypot(state.ball.vx,state.ball.vy);
+  const prepared=receiver.receptionIntentMagnitude>.08?clamp((state.elapsed-(receiver.intentAt??state.elapsed))/.13,0,1):0;
+  const nearest=Math.min(...state.players.filter(p=>p.team!==receiver.team).map(p=>distance(p,receiver)));
+  const traffic=clamp((65-nearest)/43,0,1);
+  const backwards=Math.max(0,incoming.x*receiver.facingX+incoming.y*receiver.facingY);
+  const redirect=receiver.receptionIntentMagnitude>.08?Math.max(0,-incoming.x*receiver.receptionIntentX-incoming.y*receiver.receptionIntentY):0;
+  const risk=clamp((arrivalSpeed-235)/380+traffic*.4+backwards*.18+
+    Math.hypot(receiver.vx,receiver.vy)/520+redirect*.19-prepared*.28,0,1);
   const impact = { x: state.ball.x, y: state.ball.y };
   givePossession(state, receiver.id, intended ? "reception" : "interception");
   if (intended && (receiver.receptionIntentMagnitude ?? 0) > 0.08) {
@@ -153,7 +172,7 @@ export function interceptOrReceive(state) {
     receiver.facingY = receiver.receptionIntentY;
     receiver.orientedTouchX = receiver.receptionIntentX;
     receiver.orientedTouchY = receiver.receptionIntentY;
-    receiver.orientedTouchDistance = profile.distance;
+    receiver.orientedTouchDistance = profile.distance*(.89+.44*risk);
     receiver.orientedTouchDuration = profile.duration;
     receiver.orientedTouchRemaining = profile.duration;
     receiver.orientedTouchReleasePending = false;
@@ -170,6 +189,11 @@ export function interceptOrReceive(state) {
     receiver.facingY = receiver.controlY;
     state.lastEvent = "protected_reception";
   }
+  // Retain a portion of the incoming momentum on difficult receptions.
+  receiver.cushionX=incoming.x*arrivalSpeed*risk*.32;
+  receiver.cushionY=incoming.y*arrivalSpeed*risk*.32;
+  state.ball.vx+=receiver.cushionX;
+  state.ball.vy+=receiver.cushionY;
   Object.assign(state.ball, impact);
   return receiver;
 }

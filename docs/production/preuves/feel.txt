@@ -1,0 +1,21 @@
+using deprecated parameters for the initialization function; pass a single object instead
+pace 0.34 samples 32 distance 0.516 reverse ms 83.333
+pace 0.75 samples 32 distance 0.627 reverse ms 183.333
+pace 1 samples 2 distance 1.222 reverse ms 333.333
+touch false false target cm 125.984 residual vx 45.408
+touch false true target cm 111.602 residual vx 15.84
+pass false 0 velocity 168.392 268.959
+pass false 150 velocity 165.278 270.909
+duel -1 tackle_missed
+duel 1 tackle_won
+touch true false target cm 144.619 residual vx 83.719
+touch true true target cm 130.236 residual vx 54.151
+pass true 0 velocity 160.492 256.342
+pass true 150 velocity 152.989 261.04
+duel -1 tackle_missed
+duel 1 tackle_won
+press [ '3-0', '3-0', '3-0' ]
+team [ '3-1', '2-0', '3-1' ]
+tempo [ '3-0', '3-0', '3-0' ]
+sprint [ '0-3', '0-3', '0-3' ]
+shield [ '3-0', '3-0', '3-0' ]

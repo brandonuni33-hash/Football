@@ -303,7 +303,7 @@ function containPressureIntent(state, player, owner) {
   if (gap <= RULES.tackleRange && canUseDefensiveBrake(state, player, owner)) {
     const tackle = evaluateTackle(state, player, owner, 0.28);
     player.aiTackleEvaluation = { score: Math.round(tackle.score * 10) / 10, gap: Math.round(tackle.gap), shouldTackle: tackle.shouldTackle };
-    if (tackle.shouldTackle && player.recoveryRemaining <= 0) intent.tacklePressed = true;
+    if (tackle.shouldTackle && distance(player,state.ball)<33 && player.recoveryRemaining <= 0) intent.tacklePressed = true;
   }
   return intent;
 }
@@ -323,7 +323,7 @@ function pressPressureIntent(state, player, owner, target) {
   const aggression = 0.42 + (player.id.length % 5) * 0.07;
   const tackle = evaluateTackle(state, player, owner, aggression);
   player.aiTackleEvaluation = { score: Math.round(tackle.score * 10) / 10, gap: Math.round(tackle.gap), shouldTackle: tackle.shouldTackle };
-  if (tackle.shouldTackle && player.recoveryRemaining <= 0) intent.tacklePressed = true;
+  if (tackle.shouldTackle && distance(player,state.ball)<33 && player.recoveryRemaining <= 0) intent.tacklePressed = true;
   return intent;
 }
 

@@ -1,0 +1,29 @@
+{
+  p: 12.340998291860648,
+  b: 12.191285133361816,
+  lost: 0.7166666666666672,
+  end: 13.70000000000026,
+  duel: {
+    steals: 1,
+    beaten: 0,
+    recoveries: 1,
+    carrying: false,
+    d: {
+      id: 3,
+      name: 'Nassim',
+      team: 1,
+      x: 12.84898494998245,
+      z: -3.3894731878891706,
+      vx: -3.4475256580371765,
+      vz: -0.13064010553936414,
+      fx: -0.9992764606520622,
+      fz: -0.038033606017408385,
+      keeper: false,
+      action: 'idle',
+      actionTime: 0,
+      hasBall: false,
+      calling: false
+    }
+  },
+  updates: 1
+} []

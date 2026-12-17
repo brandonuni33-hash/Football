@@ -1,0 +1,16 @@
+{
+  "triangles": 235110,
+  "materials": 16,
+  "images": [
+    "Pores",
+    "Complexion",
+    "Gloss",
+    "Fibre",
+    "Duvet",
+    "Atlas"
+  ],
+  "pieces": 33,
+  "min_z": 0.0,
+  "max_z": 1.7699999809265137,
+  "sha256": "a2249d408e27e6963be05bcfb0548bf4f280795cd41d58ac0d38def63418f5ca"
+}

@@ -37,7 +37,8 @@ function passOptions(state, carrier) {
       const safety = nearestOpponent(state, carrier)?.gap < 56;
       const backPenalty = !safety && lane.progress < 15 ? 29 : 0;
       const rushed = !manualRequest && state.elapsed - state.possessionChangedAt < .36 ? 22 : 0;
-      const score = lane.score + callBoost + orientation * 5 - backPenalty - rushed;
+      const outlet=safety&&!lane.blocked&&lane.receiverSpace>42?16:0;
+      const score = lane.score + outlet + callBoost + orientation * 5 - backPenalty - rushed;
       return {
         type: "pass",
         targetId: receiver.id,
@@ -52,12 +53,13 @@ function passOptions(state, carrier) {
 
 function carryScores(state, carrier) {
   const pressure = nearestOpponent(state, carrier)?.gap ?? 240;
+  const pinned = (carrier.y<72||carrier.y>468||carrier.x<68||carrier.x>932) && pressure<54;
   const progressRoom = clamp(pressure, 0, 180);
   const advance = 35 + progressRoom * 0.22 - (carrier.supportState === SUPPORT_STATE.RECOVERING ? 40 : 0);
-  const dribble = 30 + clamp(90 - pressure, 0, 90) * 0.14 + (carrier.balance ?? 65) * 0.08;
+  const dribble = (pinned?48:30) + clamp(90 - pressure, 0, 90) * 0.14 + (carrier.balance ?? 65) * 0.08;
   const hold = 28 + clamp(72 - pressure, 0, 72) * 0.28;
   const temporize = 31 + clamp(105 - pressure, 0, 105) * 0.18;
-  const protect = 24 + clamp(76 - pressure, 0, 76) * 0.58 + (carrier.balance ?? 65) * 0.08;
+  const protect = (pinned?2:24) + clamp(76 - pressure, 0, 76) * 0.58 + (carrier.balance ?? 65) * 0.08;
   return [
     { type: "advance", score: advance, reason: "space-ahead" },
     { type: "dribble", score: dribble, reason: "engage-duel" },

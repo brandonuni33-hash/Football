@@ -1,0 +1,66 @@
+{
+  "V43": {
+    "arm_1040_width_depth": [
+      53.73,
+      55.89
+    ],
+    "arm_1110_width_depth": [
+      74.66,
+      72.51
+    ],
+    "arm_1170_width_depth": [
+      69.26,
+      74.94
+    ],
+    "arm_1200_width_depth": [
+      69.93,
+      72.54
+    ],
+    "arm_1210_width_depth": [
+      70.87,
+      75.92
+    ],
+    "head_1548_width": 90.68,
+    "head_1560_width": 98.36,
+    "head_1594_width": 143.54,
+    "head_1622_width": 164.49,
+    "four_digit_areas_mm2_at_856": [
+      162.02,
+      180.86,
+      139.72,
+      58.47
+    ]
+  },
+  "V42": {
+    "arm_1040_width_depth": [
+      57.95,
+      63.06
+    ],
+    "arm_1110_width_depth": [
+      77.51,
+      76.05
+    ],
+    "arm_1170_width_depth": [
+      83.6,
+      88.13
+    ],
+    "arm_1200_width_depth": [
+      90.04,
+      93.71
+    ],
+    "arm_1210_width_depth": [
+      90.8,
+      96.76
+    ],
+    "head_1548_width": 94.47,
+    "head_1560_width": 108.67,
+    "head_1594_width": 158.48,
+    "head_1622_width": 174.54,
+    "four_digit_areas_mm2_at_856": [
+      94.83,
+      106.11,
+      81.66,
+      38.03
+    ]
+  }
+}

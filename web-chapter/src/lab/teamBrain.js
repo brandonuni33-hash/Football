@@ -49,6 +49,12 @@ function attackLaneAssignments(state, team, owner) {
 
 function attackTarget(state, player, role, owner, laneY) {
   const direction = teamDirection(player.team);
+  // Slide within the assigned lane to open a passing angle.
+  const probe={x:owner.x+direction*(role===ATTACK_ROLE.SUPPORT?-98:145),y:laneY};
+  if(evaluatePassingLane(state,owner,probe).blocked){
+    const high={...probe,y:laneY+38},low={...probe,y:laneY-38};
+    laneY=evaluatePassingLane(state,owner,high).score>evaluatePassingLane(state,owner,low).score?high.y:low.y;
+  }
   if (role === ATTACK_ROLE.SUPPORT) {
     return {
       x: clamp(owner.x - direction * 98, FIELD.inset + 55, FIELD.width - FIELD.inset - 55),

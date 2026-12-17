@@ -75,15 +75,15 @@ function create(step:number){
  `<label>Enfance<select name="child">${opts(['Europe','Afrique'],p.child)}</select></label><p>${escape(p.first)} ${escape(p.last)} · 14 ans<br>${p.height} cm &nbsp; / &nbsp; ${p.weight} kg &nbsp; / &nbsp; ${p.position} &nbsp; / &nbsp; ${p.foot}<br>${[p.country,p.other].filter(Boolean).join(' · ')}</p>`]
  page('create',`<form><div class="eyebrow">14 ans &nbsp; / &nbsp; 0${step+1} — 05</div>
  <h2>${titles[step]}</h2>${form[step]}<div id="issue"></div><footer><button type="button" id="prev" aria-label="Retour">←</button><button class="cta">${step===4?'Mes souvenirs':'Suivant'} &nbsp; →</button></footer></form>`)
- void showHero(p).catch(error)
+ void showHero(p,step===1).catch(error)
  on('#prev',()=>step?create(step-1):home())
  for(const k of ['skin','tint'] as const)ui.querySelectorAll<HTMLElement>('[data-'+k+']').forEach(el=>el.onclick=()=>{
   p[k]=Number(el.dataset[k]);el.parentElement!.querySelector('.active')?.classList.remove('active');el.classList.add('active')
-  void showHero(p).catch(error)
+  void showHero(p,true).catch(error)
  })
  $('form').oninput=e=>{
   const el=e.target as HTMLInputElement
-  if(el.name==='hair'){p.hair=cuts.indexOf(el.value);void showHero(p).catch(error)}
+  if(el.name==='hair'){p.hair=cuts.indexOf(el.value);void showHero(p,true).catch(error)}
   else if(el.name==='height'||el.name==='weight'){p[el.name]=+el.value;el.parentElement!.querySelector('output')!.value=el.value;void showHero(p).catch(error)}
   else if(el.name in p)Object.assign(p,{[el.name]:el.value})
  }
@@ -134,7 +134,7 @@ async function kickOff(intro=false){
  pad?.dispose();pad=undefined;game?.dispose();game=undefined
  page('center','<article><div class="eyebrow">Le city</div><h2>Entrée sur le terrain…</h2></article>')
  try{
- const [m]=await Promise.all([createMatch(player.first||'Toi'),stadium(player)])
+ const [m]=await Promise.all([createMatch(player.first||'Toi',player.foot==='Gauche'),stadium(player)])
  game=m;renderMatch(m,0,true)
  if(intro){
   travel=0

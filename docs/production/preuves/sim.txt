@@ -1,0 +1,17 @@
+Team Brain: three lanes, three matchups, one recoverer. Contact separation OK.
+using deprecated parameters for the initialization function; pass a single object instead
+pass OK
+shoot OK
+shield OK
+feint OK
+oriented OK
+onetouch OK
+call OK
+sprint OK
+pace OK
+{"mode":"idle","score":[0,3],"seconds":125.52,"events":{"pass":42,"touch":53,"tackle":24,"interception":24,"shoot":15,"save":9,"goal":3,"restart":2,"end":1},"minDistance":0.755,"stats":{"goals":0,"assists":0,"passes":0,"shots":0,"tackles":0,"interceptions":1,"touches":8}}
+{"mode":"forward","score":[0,3],"seconds":178.28,"events":{"pass":57,"touch":60,"interception":43,"tackle":35,"save":11,"shoot":11,"goal":3,"restart":2,"end":1},"minDistance":0.751,"stats":{"goals":0,"assists":0,"passes":0,"shots":0,"tackles":0,"interceptions":0,"touches":1}}
+{"mode":"press","score":[3,0],"seconds":126.22,"events":{"pass":35,"touch":55,"tackle":70,"shoot":11,"goal":3,"restart":2,"interception":26,"call":19,"save":8,"end":1},"minDistance":0.718,"stats":{"goals":3,"assists":0,"passes":0,"shots":7,"tackles":13,"interceptions":3,"touches":13}}
+{"mode":"team","score":[3,0],"seconds":88.52,"events":{"pass":42,"touch":55,"tackle":41,"interception":20,"call":26,"shoot":9,"save":3,"goal":3,"restart":2,"end":1},"minDistance":0.75,"stats":{"goals":1,"assists":0,"passes":15,"shots":7,"tackles":6,"interceptions":3,"touches":24}}
+{"mode":"longshots","score":[3,0],"seconds":128.55,"events":{"pass":27,"touch":53,"tackle":65,"shoot":24,"goal":3,"restart":2,"interception":30,"call":24,"save":13,"end":1},"minDistance":0.745,"stats":{"goals":2,"assists":0,"passes":0,"shots":18,"tackles":7,"interceptions":6,"touches":24}}
+Longest stationary possession 5.166666666666667

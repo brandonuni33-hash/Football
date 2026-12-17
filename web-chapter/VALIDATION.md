@@ -1,3 +1,5 @@
+> Ce rapport concerne la V1. Voir aussi les bilans [V2](V2.md) et [V3](V3.md).
+
 # Tests du chapitre 01 · 16 décembre 2026
 
 [Jeu public](https://street-to-pro-city.vercel.app/) · [Galerie des captures Playwright](images/) · [Guide des commandes](COMMANDES.md)
