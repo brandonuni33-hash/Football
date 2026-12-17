@@ -1,0 +1,60 @@
+# Dribble Lab : première touche orientée, V2
+
+La production publique actuelle est la référence A : branche contact-lab, commit
+`80f5d7aac7ea08f074c3691d5525bd57925d0102`. Le bundle principal et le runtime
+Rapier compilés localement ont les mêmes SHA-1 que ceux du déploiement public.
+La V2 est isolée sur une branche dédiée. Aucun changement dans le chapitre ou la carrière.
+
+## Jouer
+
+- Ouvrir le lab en paysage. **Contrôle orienté** ouvre l'atelier dans le même terrain.
+- **Lancer la passe**, puis doser le joystick avant le contact. Neutre : amorti ;
+  inclinaison légère : court ; pleine inclinaison : projeté. Les seuils de première
+  touche reprennent le modèle historique 0,42 / 0,76, distinct de la future courbe de course.
+- Le joystick est exprimé dans les axes de la caméra du lab. Tenir vers le côté ou en
+  retrait pour changer la direction de sortie. **Protéger** à deux pouces garde le ballon
+  plus proche. **1 contre 1** réutilise le défenseur actif.
+- Les réglages permettent de changer l'origine, la vitesse / le rebond, le temps de
+  préparation et la projection. **Conduite d'origine** applique le chemin historique au
+  même service programmé, pour comparaison A/B. Fermer l'atelier rétablit le lab de conduite.
+- Clavier : flèches ou déplacement existant, F pour protéger, C pour freiner.
+  Aucun ajout de geste automatique quand on bouge le joystick en conduite libre.
+
+## Architecture / intégration Astra
+
+La première touche du prototype historique (paliers court, moyen, long, pression et stabilité
+de l'intention) est adaptée aux mètres et secondes du terrain 3D dans `src/oriented-touch.ts`.
+Ce module calcule une vitesse de sortie. Il ne possède aucune autorité sur le joueur ou le
+ballon. Le laboratoire prépare le pied déjà animé ; l'impulsion Rapier n'est appliquée
+qu'après le contrôle géométrique existant du pied, avec une limite de portée et de hauteur.
+Aucun accrochage/placement du ballon pendant le jeu. Le service peut replacer le ballon
+uniquement au départ d'un essai.
+
+Paramètres d'entrée pour Astra : direction/magnitude, durée d'intention stable, orientation
+par rapport au service, vitesse incidente, pression, équilibre, pied. La capacité technique
+est une constante de laboratoire et l'équilibre une première approximation à partir du mouvement.
+Brancher les capacités effectives et les vrais appuis d'Astra quand leurs contrats seront stables.
+Pas de modification de son moteur. Les enchaînements passe/frappe en première intention,
+la personnalisation complète du pad et le match libre sont des versions suivantes, non livrées ici.
+
+## Vérification et déploiement
+
+```sh
+npm ci
+npm run build
+node tests/dribble-lab.mjs
+node tests/oriented-touch.mjs
+node tests/dribble-mobile-ux.mjs
+```
+
+- 23 scénarios de conduite comparés à la référence : mêmes états de simulation et mêmes cycles de roulement.
+- 12 réceptions avec géométrie de contact vérifiée ; émulation Chromium paysage.
+- Test multitouch navigateur : joystick et protection simultanés, puis annulation des deux
+  commandes. Vérification du panneau, du duel et de l'A/B.
+- Aucun test sur un iPhone physique. Les mesures d'affichage en Chromium avec WebGL logiciel
+  ne sont pas un benchmark mobile. La fréquence d'affichage physique, le confort sur plusieurs
+  minutes, la latence bout en bout et les gestes accidentels exigent une session réelle.
+
+Contenu statique précompilé. Tests et réglages locaux avant lancement. Réutiliser les fichiers
+identiques par SHA-1 ; créer une seule prévisualisation Vercel du projet existant après validation.
+Ne pas promouvoir la prévisualisation ni modifier les domaines de production.

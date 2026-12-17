@@ -17,3 +17,25 @@
 #lab-pad .stp-keys span:nth-child(7){display:inline-block}
 #lab-pad .stp-buttons button[data-act=shield]{right:1.26em;width:1.1em;height:1.1em}
 #lab-pad .stp-buttons button[data-act=shield] span{font-size:clamp(10px,.2em,13px)}
+#receive[aria-pressed=true]{background:#ffcb49;color:#161c26;border-color:#ffcb49}
+#receive-panel{position:absolute;top:calc(env(safe-area-inset-top) + 52px);right:calc(env(safe-area-inset-right) + 14px);max-width:230px;display:grid;grid-template-columns:auto auto;gap:6px;align-items:start;z-index:4;font-size:12px}
+#receive-panel[hidden]{display:none}
+#receive-panel button,#receive-panel summary{border:1px solid #ffffff55;border-radius:10px;padding:8px 10px;background:#172334ee;color:white;font:inherit;cursor:pointer;touch-action:manipulation;white-space:nowrap;min-height:34px}
+#receive-panel button{background:#ffcb49;color:#151c27}
+#receive-panel button:disabled{opacity:.7}
+#receive-settings[open]{background:#172334f7;border-radius:10px;display:grid;gap:7px;padding:3px 6px 6px}
+#receive-settings label{display:grid;gap:3px;padding:0 6px}
+#receive-settings select{min-height:24px;color:#102030;max-width:140px}
+#receive-settings input{width:125px;touch-action:pan-x}
+#receive-result{grid-column:1/-1;justify-self:start;background:#172334dd;border-radius:8px;padding:5px 9px;white-space:nowrap}
+@media (max-aspect-ratio:3/2){#receive-panel{top:calc(env(safe-area-inset-top) + 137px);right:8px}.telemetry{left:10px;transform:none;gap:9px}}
+@media (max-height:430px) and (min-aspect-ratio:3/2){#receive-settings[open]{max-height:calc(100dvh - 116px);overflow-y:auto;touch-action:pan-y}#receive-settings[open] label{touch-action:pan-y}}
+@media (min-aspect-ratio:3/2){
+ #receive-settings[open]{grid-template-columns:repeat(2,minmax(103px,1fr));position:absolute;right:0;top:0;width:min(280px,38vw);box-shadow:0 6px 26px #0a101866;overflow:visible}
+ #receive-settings[open] summary{grid-column:1/-1}
+ #receive-settings[open] label{min-width:0}
+ #receive-settings[open] label:nth-last-child(1){grid-column:auto}
+ #receive-settings[open] select,#receive-settings[open] input{width:100%;max-width:100%}
+ #receive-settings[open] + #receive-result{visibility:hidden}
+}
+@media (min-aspect-ratio:3/2){#receive-panel:has(#receive-settings[open]) #feed{visibility:hidden}}
