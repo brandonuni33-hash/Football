@@ -32,3 +32,7 @@ Seuils de travail proposés sur iPhone 13 Safari en mode cible, après chauffe. 
 
 ## Master Character A.01
 Les [mesures et contrôles](../../art/master-v1/README.md) concernent un modèle statique sur Chromium à rendu logiciel. Le contrôle 360° et les vues tactiles sont indépendants du jeu. Aucune qualification de locomotion, de contact ou de charge à 22 joueurs.
+
+### Master Character V2 · 17 décembre 2026
+
+[Rapport et preuves](../../art/master-v2/README.md). Relecture Blender, inspection GLB et contrôle de géométrie. Le déploiement public a servi les deux exports corrects. Trois formats Chromium avec interactions tactiles simulées, contrôle du pincement et de la rotation. Les rappels navigateur sous SwiftShader ne permettent aucune conclusion sur le débit de Safari. Aucun match modifié ou testé dans cette passe.

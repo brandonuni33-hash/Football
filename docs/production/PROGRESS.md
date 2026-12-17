@@ -19,3 +19,7 @@ Aucun code, déploiement, schéma ou historique modifié par cette branche docum
 ## Master Character V1 · A.01
 
 [Revue de modélisation](../../art/master-v1/README.md) dans une branche artistique isolée. Maillage source, atlas et export statique testés dans Blender et Three.js. Décision artistique attendue. Aucune modification du chapitre ou du laboratoire de duel. Les étapes B à D n'ont pas démarré.
+
+## Master Character V2 · 17 décembre 2026
+
+[Revue de la V2](../../art/master-v2/README.md) et [atelier séparé](https://stp-atelier-master-v2.vercel.app/). Morphologie, tête, cheveux, matériaux et tenue repris depuis A01. Comparaison publique contrôlée sous Chromium. Étape artistique ouverte. Le chapitre et le duel conservent leurs joueurs actuels.

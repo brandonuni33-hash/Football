@@ -22,3 +22,9 @@ Ordre proposé pour la prochaine mission après accord. Figer les SHA et reprodu
 - B après validation artistique — contrôler les jonctions cou, manches, bassin, les boucles faciales et les mains en flexion extrême. Relever les points d'appui des chaussures et les comparer aux volumes historiques.
 - C après déformations — vérifier le transfert de poids et l'instant de contact sur vidéo et trajectoires physiques.
 - D après validation du mouvement — réduire la densité des boucles de cheveux, regrouper les matériaux et mesurer les niveaux de détail sur 22 acteurs. Maintenir le modèle actuel comme référence.
+
+### Master Character V2 · Revue artistique
+
+- Décider sur [la silhouette et le portrait](../../art/master-v2/README.md). Examiner la nuque, les yeux fixes, les fibrettes et les superpositions de tenue.
+- Après accord, préparer séparément la topologie de déformation et les niveaux indicatifs de 50 000, 20 000, 8 000 et 2 500 triangles.
+- Mesurer sur Safari physique les temps d’image, la mémoire et la stabilité thermique avant tout arbitrage mobile à 22 joueurs.

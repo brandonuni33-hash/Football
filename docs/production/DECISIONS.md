@@ -14,3 +14,7 @@ Pour chaque arbitrage, ajouter date, auteur, périmètre, réponse, preuve, SHA 
 
 ### A.01 · En attente de validation créative
 La planche de référence 18–20 ans guide le gabarit adulte de 1,77 m. Le héros du prologue reste à 14 ans. Confirmer l'identité, les volumes et la tenue avant d'investir dans les déformations. Cette décision n'autorise aucun remplacement en jeu.
+
+### V2 · 17 décembre 2026 · Proposition artistique
+
+Maintenir A01 et V2 côte à côte. Réserver la V2 haute définition à la [revue du joueur](../../art/master-v2/README.md). L’accord sur les proportions, le regard, la coiffure et les raccords précède tout rigging. Aucune fusion ou substitution autorisée par cet essai.
