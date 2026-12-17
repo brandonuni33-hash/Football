@@ -5,12 +5,13 @@ import type { Input, Match } from './sim'
 type Shot = 'pass' | 'shoot'
 type Hold = 'sprint' | 'shield' | 'brake'
 type Button = Shot | Hold | 'call' | 'tackle' | 'feint'
-type Mode = 'attack' | 'support' | 'defend' | 'free'
+type Mode = 'training' | 'attack' | 'support' | 'defend' | 'free'
 const labels: Record<Button, string> = {
   pass:'Passe', shoot:'Tir', call:'Appel', tackle:'Tacle', feint:'Feinte',
   shield:'Protéger', brake:'Freiner', sprint:'Sprint',
 }
 const layouts: Record<Mode, (Button | null)[]> = {
+  training:['sprint',null,null,'brake',null],
   attack: ['sprint','pass','shoot','shield','feint'],
   support:['sprint','call',null,'shield',null],
   defend: ['sprint',null,'tackle','brake',null],
@@ -44,7 +45,7 @@ export class Controls {
   private aimPointer?: number
   private readonly el: HTMLElement
 
-  constructor(el: HTMLElement) {
+  constructor(el: HTMLElement, training=false) {
     this.el = el
     el.classList.add('stp-pad')
     el.classList.toggle('has-touch', touchscreen())
@@ -62,7 +63,7 @@ export class Controls {
     this.buttons = Array.from(el.querySelectorAll('button'))
     this.bindStick(el.querySelector<HTMLElement>('.stp-stick')!)
     for (const btn of this.buttons) this.bindButton(btn)
-    this.layout('support')
+    this.layout(training?'training':'support')
     window.addEventListener('keydown', this.key)
     window.addEventListener('keyup', this.key)
     window.addEventListener('blur', this.reset)

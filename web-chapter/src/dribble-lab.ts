@@ -1,0 +1,272 @@
+import * as T from 'three'
+import R from '@dimforge/rapier3d-compat'
+import {createActor,loadActors} from './actors'
+import {buildCity} from './city'
+import {Controls} from './controls'
+import {BALL_RADIUS as radius,bootSurface,type ContactTarget,type Side,type Surface} from './contact-target'
+import type {Input,Player} from './sim'
+import './dribble-lab.css'
+const step=1/60, {clamp,smoothstep}=T.MathUtils
+const $=(id:string)=>document.getElementById(id)!
+const canvas=$('lab-world') as HTMLCanvasElement
+const controls=new Controls($('lab-pad'),true)
+const player:Player={id:0,name:'Toi',team:0,x:0,z:0,vx:0,vz:0,fx:1,fz:0,keeper:false,action:'idle',actionTime:0,hasBall:false,calling:false}
+const ball={x:0,y:radius,z:0,vx:0,vy:0,vz:0}
+const scene=new T.Scene()
+const cam=new T.PerspectiveCamera(42,1,.05,180)
+const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+renderer.outputColorSpace=T.SRGBColorSpace
+const mobile=matchMedia('(pointer:coarse)').matches
+let scale=1,wide=false,slow=false,preferred:Side=-1
+function resize(){
+ const w=canvas.clientWidth,h=canvas.clientHeight
+ renderer.setPixelRatio(scale*Math.min(devicePixelRatio,mobile?1.35:1.75,Math.sqrt(1500000/(w*h))))
+ renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()
+}
+window.addEventListener('resize',resize);resize()
+function texture(size:number,draw:(g:CanvasRenderingContext2D)=>void){
+ const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d')!)
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
+}
+const ballMesh=new T.Mesh(new T.SphereGeometry(radius,32,24),new T.MeshStandardMaterial({roughness:.65,map:texture(256,g=>{
+ g.fillStyle='#fffcde';g.fillRect(0,0,256,256);g.fillStyle='#162238'
+ for(let j=0;j<4;j++)for(let i=0;i<6;i++){
+  g.beginPath();for(let k=0;k<5;k++)g.lineTo((i+j%2*.5)*51.2+16*Math.cos(k*1.257),(j+.5)*64+19*Math.sin(k*1.257));g.fill()
+ }
+})}))
+scene.add(ballMesh)
+const shadowMap=texture(64,g=>{const gr=g.createRadialGradient(32,32,1,32,32,32);gr.addColorStop(0,'#100d17b0');gr.addColorStop(1,'#100d1700');g.fillStyle=gr;g.fillRect(0,0,64,64)})
+const shadows=[1.25,.43,.33,.33].map((s,i)=>{
+ const m=new T.Mesh(new T.PlaneGeometry(s,i===0?.8:s),new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}))
+ m.rotation.x=-Math.PI/2;scene.add(m);return m
+})
+type Plan={side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
+type Hit={time:number,side:Side,surface:Surface,error:number,alignment:number,gap:number,speed:number,deltaV:number}
+const events:Hit[]=[]
+let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
+let plan:Plan|null=null,lastSide:Side=1,time=0,cooldown=0,snap=true,failed=0
+let lastGap=0,peakGap=0,positionUpdates=0,freeSteps=0
+const center=new T.Vector3(),pad=new T.Vector3(),normal=new T.Vector3(),offset=new T.Vector3()
+const focus=new T.Vector3(),eye=new T.Vector3()
+const practice=new URLSearchParams(location.search).has('test')
+const label:Record<Surface,string>={laces:'Cou-de-pied',inside:'Intérieur',outside:'Extérieur',sole:'Semelle'}
+function syncBall(){
+ const b=body.translation(),v=body.linvel()
+ ball.x=b.x;ball.y=b.y;ball.z=b.z;ball.vx=v.x;ball.vy=v.y;ball.vz=v.z
+}
+function reset(){
+ controls.reset();plan=null;time=cooldown=failed=peakGap=positionUpdates=freeSteps=0;events.length=0
+ lastGap=.43;lastSide=preferred===1?-1:1
+ Object.assign(player,{x:-9,z:0,vx:0,vz:0,fx:1,fz:0,action:'idle',actionTime:0})
+ body.setTranslation({x:-8.57,y:radius+.001,z:.045},true)
+ body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true)
+ body.setRotation({x:0,y:0,z:0,w:1},true);positionUpdates++
+ syncBall();snap=true
+ actor.root.position.set(player.x,0,player.z)
+ actor.update(step,0,'idle',0,0,{player,ball,snap:true,quality:2});actor.root.updateMatrixWorld(true)
+ focus.set(player.x,.75,player.z)
+ $('touch').textContent='—'
+ render(1)
+}
+function tick(input:Input){
+ time+=step;cooldown=Math.max(0,cooldown-step)
+ const p=player
+ const magnitude=clamp(Math.hypot(input.x,input.z),0,1)
+ const desiredSpeed=input.brake?0:magnitude*(input.sprint?5.5:3.75)
+ let ux=magnitude>.05?input.x/magnitude:p.fx,uz=magnitude>.05?input.z/magnitude:p.fz
+ const vx=p.vx,vz=p.vz,speed=Math.hypot(vx,vz)
+ const gapX=ball.x-p.x,gapZ=ball.z-p.z,gap=Math.hypot(gapX,gapZ)
+ let targetSpeed=desiredSpeed,moveX=ux,moveZ=uz
+ // A short preparation step, not a displacement or a force on the ball.
+ // If a reachable ball is about to be overrun, shorten the stride during gathering.
+ if(desiredSpeed>0&&gap<.9&&gap>.20){
+  // When the stick changes direction near the ball, finish the current step
+  // towards it before planting. The stored stick direction still controls the kick.
+  const approachX=gapX/gap,approachZ=gapZ/gap
+  const difference=ux*approachX+uz*approachZ
+  const gather=(plan&&!plan.hit?.88:Math.max(0, .86-difference)*.85)
+  if(difference>-.35 && (speed>.3||plan)){
+   const mx=ux*(1-gather)+approachX*gather,mz=uz*(1-gather)+approachZ*gather
+   const len=Math.max(.001,Math.hypot(mx,mz))
+   // Only the root's intended velocity is corrected.
+   moveX=mx/len;moveZ=mz/len
+  }
+ }
+ if(desiredSpeed>0&&gap<.65&&gapX*ux+gapZ*uz>-.12){
+  const closing=(vx-ball.vx)*ux+(vz-ball.vz)*uz
+  if(closing>1.3 && gap<.47)targetSpeed=Math.min(targetSpeed,Math.max(1.0,ball.vx*ux+ball.vz*uz+.9))
+ }
+ let ax=moveX*targetSpeed-vx,az=moveZ*targetSpeed-vz
+ const acc=Math.hypot(ax,az),cap=(desiredSpeed===0?16:9.8)*step
+ if(acc>cap){ax*=cap/acc;az*=cap/acc}
+ p.vx+=ax;p.vz+=az
+ p.x=clamp(p.x+p.vx*step,-15.55,15.55)
+ p.z=clamp(p.z+p.vz*step,-7.72,7.72)
+ if(Math.abs(p.x)>=15.55)p.vx=0
+ if(Math.abs(p.z)>=7.72)p.vz=0
+ const v=Math.hypot(p.vx,p.vz)
+ if(v>.12){
+  // Body orientation follows velocity; direction of the next touch follows intention.
+  p.fx=p.vx/v;p.fz=p.vz/v
+ }
+ const rootYaw=actor.root.rotation.y
+ const dx=ball.x-p.x,dz=ball.z-p.z
+ const forward=dx*Math.sin(rootYaw)+dz*Math.cos(rootYaw)
+ const lateral=dx*Math.cos(rootYaw)-dz*Math.sin(rootYaw)
+ const stopping=desiredSpeed<.10
+ const dist=Math.hypot(dx,dz)
+ const speedBall=Math.hypot(ball.vx,ball.vz)
+ const decel=2.65
+ if(!plan&&cooldown===0&&ball.y<.24){
+  const along=dx*ux+dz*uz,closing=(p.vx-ball.vx)*ux+(p.vz-ball.vz)*uz
+  const reach=.42+.045*v
+  const acceptable=stopping?dist<.56&&(speedBall>.15||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
+   (along>-.1||dist<.39) && (dist<.35||closing>.15||speedBall<.5)
+  if(acceptable){
+   const side:Side=Math.abs(lateral)>.18?(lateral>0?1:-1):(lastSide===1?-1:1)
+   const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
+   const surface:Surface=stopping?'sole':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'
+   const spec=bootSurface(side,surface)
+   plan={side,surface,age:0,hold:0,hit:false,yaw:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
+  }
+ }
+ let ct:ContactTarget|undefined
+ if(plan){
+  plan.age+=step
+  if(plan.hit){
+   plan.hold+=step
+   const sole=plan.surface==='sole'
+   if(sole&&stopping&&dist<.48&&speedBall<.12&&plan.hold<.65){
+    plan.point.set(ball.x,ball.y,ball.z)
+   }else if(!sole){
+    // Visible follow-through in the direction of the strike; fixed world contact then release.
+    const follow=.5+Math.min(1.7,v*.55)
+    plan.point.x+=plan.dirX*follow*step;plan.point.z+=plan.dirZ*follow*step
+   }
+   const release=sole&&stopping?.55:.025
+   const weight=1-smoothstep(plan.hold,release,release+.115)
+   if(weight<=0){plan=null;cooldown=.035}
+   else ct={side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
+  }else{
+   if(stopping&&plan.surface!=='sole' || !stopping&&plan.surface==='sole'){plan=null}
+   else {
+    if(!stopping){
+     plan.dirX=ux;plan.dirZ=uz
+     const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
+     if(plan.age<.075){
+      plan.surface=Math.abs(turn)>.27?(turn*plan.side>0?'outside':'inside'):'laces'
+      plan.yaw=bootSurface(plan.side,plan.surface).yaw
+     }
+    }
+    const prep=smoothstep(plan.age,0, .083)
+    // Only predict during preparation; at impact aim at the actual ball.
+    const lead=(1-prep)*.06
+    const weight=prep*(1-smoothstep(plan.age,.21,.30))
+    ct={side:plan.side,surface:plan.surface,weight,x:ball.x+ball.vx*lead,y:ball.y,z:ball.z+ball.vz*lead,yaw:plan.yaw}
+   }
+  }
+ }
+ actor.root.position.set(p.x,0,p.z)
+ actor.update(step,v,v>.1?'run':'idle',0,0,{player:p,ball,snap,quality:2,contact:ct})
+ snap=false;actor.root.updateMatrixWorld(true)
+ let struck=false
+ if(plan&&!plan.hit&&ct&&ct.weight>.90){
+  const {pad:local,normal:axis}=bootSurface(plan.side,plan.surface)
+  const foot=actor.root.getObjectByName(plan.side===1?'left_foot':'right_foot')!
+  pad.copy(local).applyMatrix4(foot.matrixWorld)
+  normal.copy(axis).transformDirection(foot.matrixWorld)
+  offset.set(ball.x,ball.y,ball.z).sub(pad)
+  const error=Math.abs(offset.length()-radius),alignment=offset.clone().normalize().dot(normal)
+  // Contact verified from the final rendered skeleton, not from a guessed root offset.
+  if(error<=.013&&alignment>.86){
+   let tvx=0,tvz=0
+   if(plan.surface!=='sole'){
+    const dir=new T.Vector3(plan.dirX,0,plan.dirZ).multiplyScalar(.7).addScaledVector(normal,.3)
+    // A small alternating outward component gives each boot space for the next touch.
+    dir.addScaledVector(new T.Vector3(Math.cos(rootYaw),0,-Math.sin(rootYaw)),-plan.side*.033).normalize()
+    const base=Math.max(v,Math.min(desiredSpeed,v+.55))
+    const releaseSpeed=base+.47+.12*base
+    tvx=dir.x*releaseSpeed;tvz=dir.z*releaseSpeed
+   }
+   const mass=body.mass()
+   const dvx=tvx-ball.vx,dvz=tvz-ball.vz
+   body.applyImpulse({x:mass*dvx,y:0,z:mass*dvz},true)
+   plan.hit=true;plan.hold=0;plan.point.set(ball.x,ball.y,ball.z)
+   lastSide=plan.side;struck=true
+   events.push({time,side:plan.side,surface:plan.surface,error,alignment,gap:dist,speed:v,deltaV:Math.hypot(dvx,dvz)})
+   $('touch').textContent=label[plan.surface]+' · '+(plan.side===1?'G':'D')
+  }else if(plan.age>=.21){failed++;plan=null;cooldown=.045}
+ }
+ // No positional assistance or ball tracking forces: the sphere rolls and rebounds independently.
+ const bvel=body.linvel()
+ const rolling=Math.hypot(bvel.x,bvel.z)
+ if(!struck&&ball.y<radius+.035&&rolling>.015){
+  const impulse=-body.mass()*Math.min(rolling,step*decel)/rolling
+  body.applyImpulse({x:bvel.x*impulse,y:0,z:bvel.z*impulse},true);freeSteps++
+ }
+ world.step();syncBall()
+ peakGap=Math.max(peakGap,Math.hypot(ball.x-p.x,ball.z-p.z))
+ lastGap=Math.hypot(ball.x-p.x,ball.z-p.z)
+}
+let previousBall=new T.Vector3(),ballReady=false
+function render(dt:number){
+ const p=player
+ ballMesh.position.set(ball.x,ball.y,ball.z)
+ center.copy(ballMesh.position)
+ if(!ballReady||dt>=1){previousBall.copy(center);ballReady=true}
+ const dx=center.x-previousBall.x,dz=center.z-previousBall.z
+ const displacement=Math.hypot(dx,dz)
+ if(displacement>.00001&&displacement<1)ballMesh.rotateOnWorldAxis(offset.set(dz,0,-dx).normalize(),displacement/radius)
+ previousBall.copy(center)
+ shadows[0].position.set(p.x,.006,p.z)
+ shadows[1].position.set(ball.x,.009,ball.z)
+ actor.feet.forEach((f,i)=>{shadows[i+2].position.set(f.x,.012,f.z);shadows[i+2].material.opacity=clamp(1-f.y*2,0,1)})
+ const targetX=p.x+clamp(ball.x-p.x,-1,1)*.27, targetZ=p.z+clamp(ball.z-p.z,-1,1)*.27
+ focus.x=T.MathUtils.damp(focus.x,targetX,10,dt)
+ focus.z=T.MathUtils.damp(focus.z,targetZ,10,dt)
+ const factor=Math.max(1,.77/cam.aspect)
+ const distance=(wide?7:3.25)*factor
+ eye.set(focus.x,2.1+distance*.44,focus.z+distance)
+ cam.position.copy(eye);cam.lookAt(focus.x,.72,focus.z);renderer.render(scene,cam)
+ const v=Math.hypot(p.vx,p.vz)
+ $('gap').textContent=lastGap.toFixed(2).replace('.',',')+' m'
+ $('pace').textContent=v<.1?'Arrêt':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
+}
+async function start(){
+ await R.init();await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors()])
+ actor=createActor(0,{skin:2,hair:2,number:10})
+ scene.add(actor.root)
+ world=new R.World({x:0,y:-9.81,z:0});world.timestep=step
+ const wall=(x:number,y:number,z:number,a:number,b:number,c:number)=>{
+  world.createCollider(R.ColliderDesc.cuboid(a,b,c).setTranslation(x,y,z).setRestitution(.62).setFriction(.08))
+ }
+ wall(0,-.12,0,16.3,.12,8.4)
+ for(const s of [-1,1]){wall(0,.8,s*8.15,16.2,.8,.05);wall(s*16.05,.8,0,.05,.8,8.2)}
+ body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0,radius,0).setCcdEnabled(true).setCanSleep(false))
+ world.createCollider(R.ColliderDesc.ball(radius).setMass(.43).setRestitution(.48).setFriction(.05),body)
+ reset();$('loading').hidden=true
+ $('reset').onclick=reset
+ $('foot').onclick=()=>{preferred=preferred===1?-1:1;lastSide=preferred===1?-1:1;$('foot').textContent='Pied fort : '+(preferred===1?'gauche':'droit')}
+ $('camera').onclick=()=>{wide=!wide;$('camera').textContent=wide?'Vue large':'Vue proche'}
+ $('slow').onclick=()=>{slow=!slow;$('slow').textContent=slow?'0,5×':'1×'}
+ if(practice){
+  Object.assign(window,{__lab:{
+   reset,advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
+   snapshot,view:()=>render(step)
+  }})
+  return
+ }
+ let prev=performance.now(),accum=0,elapsed=0,frames=0
+ function animate(now:number){
+  const real=clamp((now-prev)/1000,0,.1);prev=now
+  accum+=real*(slow?.5:1);const input=controls.sample()
+  while(accum>=step){tick(input);accum-=step}
+  render(real)
+  elapsed+=real;frames++
+  if(elapsed>2){const fps=frames/elapsed;if(fps<42&&scale>.57){scale*=.85;resize()}elapsed=frames=0}
+  requestAnimationFrame(animate)
+ }
+ requestAnimationFrame(animate)
+}
+function snapshot(){return {p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hit:plan.hit}:null}}
+start().catch(e=>{$('loading').textContent='Impossible de charger le laboratoire. Recharge la page.';console.error(e)})

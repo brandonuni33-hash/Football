@@ -1,4 +1,5 @@
 import {Group, Object3D, Vector3, Quaternion, MathUtils} from 'three'
+import {bootSurface,BALL_RADIUS} from './contact-target'
 import type {MotionInput} from './motion'
 const {clamp,smoothstep}=MathUtils
 const up = new Vector3(0,1,0), down=new Vector3(0,-1,0)
@@ -82,7 +83,17 @@ export class SupportLeg {
    footQ.slerp(aim,load)
   }else this.planted=false
   const boot=input.boot
-  if(boot&&boot.side*input.mirror===side&&input.ball&&!strike&&!receive&&!touch&&action!=='feint'&&boot.age<.14){
+  const precise=input.contact
+  if(precise && precise.side===side && precise.weight>0){
+   const {pad,normal}=bootSurface(precise.side,precise.surface)
+   aim.setFromAxisAngle(up,precise.yaw)
+   ankle.set(precise.x,precise.y,precise.z).applyMatrix4(input.inverse)
+   ankle.sub(offset.copy(normal).applyQuaternion(aim).multiplyScalar(BALL_RADIUS))
+   ankle.sub(offset.copy(pad).applyQuaternion(aim))
+   target.lerp(ankle,precise.weight)
+   footQ.slerp(aim,precise.weight)
+   if(precise.weight>.2)this.locked=false
+  }else if(boot&&boot.side*input.mirror===side&&input.ball&&!strike&&!receive&&!touch&&action!=='feint'&&boot.age<.14){
    const b=input.ball
    ankle.set(b.x,b.y,b.z).applyMatrix4(input.inverse)
    const range=Math.hypot(ankle.x,ankle.z)

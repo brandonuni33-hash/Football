@@ -1,0 +1,56 @@
+import {createServer} from 'vite'
+import {chromium} from 'playwright'
+import binary from '@sparticuz/chromium'
+import {mkdirSync,writeFileSync} from 'node:fs'
+const server=await createServer({server:{port:0,host:'127.0.0.1'},logLevel:'error'})
+await server.listen()
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM || await binary.executablePath(),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+const errors=[]
+try{
+const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
+page.on('pageerror',e=>errors.push(String(e)))
+page.on('console',e=>{if(e.type()==='error')errors.push(e.text())})
+await page.goto(server.resolvedUrls.local[0]+'lab.html?test')
+await page.waitForFunction(()=>window.__lab)
+const snapshots=await page.evaluate(()=>{
+ const l=window.__lab,tests={}
+ function sample(name,segments){
+   l.reset()
+   const trace=[]
+   for(const [frames,input] of segments){
+    for(let i=0;i<frames;i+=12){const s=l.advance(Math.min(frames-i,12),input);trace.push({time:+s.time.toFixed(2),gap:+s.gap.toFixed(2),vx:+s.p.vx.toFixed(1),bx:+s.ball.vx.toFixed(1),hits:s.contacts.length,plan:s.plan})}
+   }
+   tests[name]={...l.snapshot(),trace}
+ }
+ sample('walk',[[300,{x:.38,z:0}]])
+ sample('jog',[[300,{x:.7,z:0}]])
+ sample('run',[[240,{x:1,z:0}]])
+ sample('sprint',[[216,{x:1,z:0,sprint:true}]])
+ sample('turn',[[90,{x:.65,z:0}],[96,{x:.4,z:.55}],[90,{x:.65,z:-.35}]])
+ sample('outside',[[16,{x:.5,z:0}],[96,{x:.38,z:.6}],[90,{x:.48,z:-.65}]])
+ sample('stop',[[96,{x:.45,z:0}],[40,{x:0,z:0,brake:true}],[60,{x:.45,z:0}]])
+ return tests
+})
+mkdirSync('captures/lab',{recursive:true})
+writeFileSync('captures/lab/results.json',JSON.stringify({snapshots,errors},null,2))
+for(const [k,s] of Object.entries(snapshots))console.log(k,JSON.stringify({gap:s.gap,peakGap:s.peakGap,fail:s.failed,contacts:s.contacts.map(h=>[+h.time.toFixed(2),h.side,h.surface,+h.error.toFixed(4)]),trace:s.trace.map(a=>[a.time,a.gap,a.vx,a.bx,a.hits])}))
+await page.evaluate(()=>{window.__lab.reset();window.__lab.advance(6,{x:.7,z:0})})
+await page.screenshot({path:'captures/lab/mobile.png'})
+console.log('errors',errors)
+const assert=(condition,msg)=>{if(!condition)throw Error(msg)}
+for(const k of ['walk','jog','run','sprint']){
+ const s=snapshots[k]
+ assert(s.contacts.length>=6,k+' cadence')
+ assert(s.contacts.some(h=>h.side===1)&&s.contacts.some(h=>h.side===-1),k+' alternating feet')
+ assert(s.positionUpdates===1,k+' no positional resets during play')
+ assert(s.contacts.every(h=>h.error<=.013&&h.alignment>.86),k+' verified contacts')
+ assert(s.freeSteps>s.contacts.length*8,k+' free roll')
+}
+assert(snapshots.sprint.peakGap<1.15,'sprint gap')
+assert(snapshots.walk.peakGap<snapshots.run.peakGap,'pace-dependent control')
+assert(snapshots.turn.contacts.some(h=>h.surface==='inside'),'inside turn')
+assert(snapshots.outside.contacts.some(h=>h.surface==='outside'),'outside turn')
+assert(snapshots.stop.contacts.some(h=>h.surface==='sole'),'sole stop')
+assert(errors.length===0,'JS errors')
+console.log('All contact assertions passed')
+}finally{await browser.close();await server.close()}
