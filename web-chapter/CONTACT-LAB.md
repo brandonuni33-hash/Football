@@ -35,3 +35,15 @@ En course en ligne droite, sur quatre intervalles complets entre touches après 
 - Ralentissement physique du roulement explicitement réglé, pas modèle de friction anatomique complet. Pas encore de réception aérienne, de tacle, de passe ou d'IA dans le lab.
 - Les validations de navigateur sont émulations Chromium, pas un iPhone physique ni une mesure des 60 FPS. Le ressenti au pouce doit être validé avant toute intégration dans le match.
 - La livraison statique Vercel utilise `npm run build`, puis copie `dist/lab.html` vers `dist/index.html` pour ce projet distinct uniquement. Le code historique conserve sa propre entrée.
+
+## Conduite latérale
+Test avec `node tests/slalom.mjs` en Chromium tactile. Sept combinaisons d'amplitude et de fréquence, chacune avec six changements de côté. Même séquence sur cf89b61 puis sur cette version. Réponse réussie si la vitesse latérale du ballon en fin de fenêtre dépasse 0,2 m/s dans le sens demandé. Les fenêtres durent entre 18 et 44 pas à 60 Hz. Résultat de 39/42 puis 42/42. La médiane entre l'inversion et la première touche enregistrée dans la fenêtre passe de 150 ms (39 touches mesurables) à 83 ms (42). Maximum observé de 667 puis 267 ms. Ce délai de simulation ne mesure pas la latence tactile réelle.
+
+Le joueur raccourcit le pas d'approche et ajuste la largeur de l'appui selon sa vitesse. La cheville d'appui est ancrée temporairement dans le repère du terrain. Le bassin descend et se déplace latéralement, le buste prépare la sortie et les bras équilibrent le geste. Le contact adoucit la poussée sur les angles marqués. Les captures montrent encore des superpositions de jambes selon la caméra. Le test ne mesure pas le réalisme perçu, le glissement sur toutes les foulées ni les duels.
+
+[Avant](tests/results/slalom-before.json) · [Après](tests/results/slalom-after.json) · [Huit poses en jeu](tests/results/slalom.jpg)
+
+Références visuelles étudiées hors jeu, sans réutilisation des images dans le projet
+- https://www.tudn.com/futbol/la-liga/rafa-marquez-presencio-el-gol-maradoniano-de-messi-fotos
+- https://scoutedftbl.com/content/images/2025/04/Virgili_Dribli.png
+- https://commons.nmu.edu/isbs/vol35/iss1/61/

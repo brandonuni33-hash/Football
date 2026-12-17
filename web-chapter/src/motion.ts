@@ -15,7 +15,7 @@ const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
 export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
-export type Frame={player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type Frame={intent?:number,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -41,7 +41,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
  const localBall=new Vector3()
  const target:Record<string,number>={}
  let phase=(.16+index*.287)%1,elapsed=index*.87,velocity=0,previous=0
- let yawRate=0,bank=0,drive=0,focus=0,state='idle',age=0,lastX=0,lastZ=0,ready=false
+ let lean=0,yawRate=0,bank=0,drive=0,focus=0,state='idle',age=0,lastX=0,lastZ=0,ready=false
  const mirror=Math.sign(model.scale.x)
  function update(dt:number,speed:number,request='idle',_turn=0,actionTime=0,frame?:Frame){
   dt=clamp(dt,0,.1)
@@ -164,6 +164,21 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
    hips.position.y-=.051*load
    hips.position.x-=frame.contact.side*.042*load
    chest.rotateZ(frame.contact.side*.066*load)
+  }
+  if(frame?.training){
+   const c=frame.contact
+   const cut=c?.cut||frame.intent||0
+   const pressure=c?.cut?c.weight:0
+   if(teleport)lean=0
+   lean=damp(lean,cut,cut?17:9,dt)
+   const load=Math.abs(lean)*.032+pressure*.028
+   hips.position.y-=load
+   hips.position.x+=lean*.047
+   spine.rotateZ(-lean*.155)
+   chest.rotateY(lean*.22)
+   neck.rotateY(lean*.14)
+   arms[0].rotateZ(Math.max(0,-lean)*.37+load*2)
+   arms[1].rotateZ(-Math.max(0,lean)*.37-load*2)
   }
   let gaze=0
   if(info.ball){

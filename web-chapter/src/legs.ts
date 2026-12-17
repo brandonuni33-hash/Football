@@ -18,6 +18,7 @@ export class SupportLeg {
  private anchor=new Vector3()
  private locked=false
  private plant=new Vector3()
+ private plantYaw=new Quaternion()
  private planted=false
  private A:number
  private B:number
@@ -49,15 +50,20 @@ export class SupportLeg {
   const stationary=!running&&gesture<.25
   const grounded=!!input.ball&&(stationary||((running&&t<stance)&&gesture<.56))
   let pin=stationary?1:1-smoothstep(t,stance*.60,stance)
-  const support=input.training&&input.contact&&input.contact.side!==side&&(input.contact.pivot||input.contact.surface==='sole')
+  const support=input.training&&input.contact&&input.contact.side!==side&&(input.contact.pivot||input.contact.surface==='sole'||!!input.contact.cut)
   if(support){
    if(!this.planted){
-    this.plant.set(side*.15,.081,.10).applyMatrix4(model.matrixWorld)
+    const cut=input.contact!.cut
+    const width=cut?.19+.068*(1-smoothstep(input.forward,1.3,4)):.15
+    this.plant.set(side*width,.081,cut?clamp(.065*input.forward,.06,.24):.10).applyMatrix4(model.matrixWorld)
+    this.plantYaw.setFromRotationMatrix(model.matrixWorld)
     this.planted=true
    }
    ankle.copy(this.plant).applyMatrix4(input.inverse)
    const load=input.contact!.weight*(1-smoothstep(ankle.length(),.32,.56))
-   target.lerp(ankle,load);footQ.slerp(fixedFoot.identity(),load)
+   const grip=input.contact!.cut?smoothstep(load,.04,.69):load
+   fixedFoot.setFromRotationMatrix(input.inverse).multiply(this.plantYaw)
+   target.lerp(ankle,grip);footQ.slerp(fixedFoot,grip)
    this.locked=false
   }else if(grounded&&end.y<.16){
    if(!this.locked){

@@ -40,7 +40,7 @@ const shadows=[1.25,.43,.33,.33].map((s,i)=>{
  const m=new T.Mesh(new T.PlaneGeometry(s,i===0?.8:s),new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}))
  m.rotation.x=-Math.PI/2;scene.add(m);return m
 })
-type Plan={pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
+type Plan={cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
 type Hit={pivot:boolean,time:number,side:Side,surface:Surface,error:number,alignment:number,gap:number,speed:number,deltaV:number}
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
@@ -78,6 +78,12 @@ function tick(input:Input){
  let ux=magnitude>.05?input.x/magnitude:p.fx,uz=magnitude>.05?input.z/magnitude:p.fz
  const vx=p.vx,vz=p.vz,speed=Math.hypot(vx,vz)
  const gapX=ball.x-p.x,gapZ=ball.z-p.z,gap=Math.hypot(gapX,gapZ)
+ const ballSpeed=Math.hypot(ball.vx,ball.vz)
+ const pathX=ballSpeed>.55?ball.vx/ballSpeed:p.fx,pathZ=ballSpeed>.55?ball.vz/ballSpeed:p.fz
+ const cross=ux*pathZ-uz*pathX,alongPath=ux*pathX+uz*pathZ
+ const sideChange=desiredSpeed>.25&&gap<.81&&time-(events.at(-1)?.time??-10)<.92&&
+    !collect&&!recovery&&alongPath>-.49&&Math.abs(cross)>.35
+ const intent=sideChange?cross:0
  let targetSpeed=desiredSpeed,moveX=ux,moveZ=uz
  // A short preparation step, not a displacement or a force on the ball.
  // If a reachable ball is about to be overrun, shorten the stride during gathering.
@@ -116,6 +122,14 @@ function tick(input:Input){
    targetSpeed=clamp(rolling+(gap-.38)*6,0,Math.max(2.4,speed+.45))
   }
  }
+ if(sideChange&&!collect){
+  // Take a short step towards the moving ball before pushing off across the old path.
+  const approach=Math.max(.12,gap)
+  moveX=gapX/approach;moveZ=gapZ/approach
+  targetSpeed=clamp(ballSpeed+(gap-.33)*4,.65,Math.max(1.25,desiredSpeed*1.08))
+  if(plan?.hit&&!plan.pivot&&plan.hold>.09)plan=null
+  if(!plan)cooldown=0
+ }
  if(recovery)targetSpeed=Math.min(targetSpeed,Math.max(0,(.31-recovery)*10))
  let ax=moveX*targetSpeed-vx,az=moveZ*targetSpeed-vz
  const acc=Math.hypot(ax,az),cap=(recovery>.27?24:collect?15:desiredSpeed===0?16:9.8)*step
@@ -144,19 +158,19 @@ function tick(input:Input){
  const decel=recovery?2.65:clamp(speedBall*1.6,2.1,4.7)
  if(!plan&&recovery<.17&&cooldown===0&&ball.y<.24){
   const along=dx*ux+dz*uz,closing=(p.vx-ball.vx)*ux+(p.vz-ball.vz)*uz
-  const reach=(speedBall<.2?.47:.34)+.031*v+(recent&&dot<.8?.115:0)
+  const reach=sideChange?.55:(speedBall<.2?.47:.34)+.031*v+(recent&&dot<.8?.115:0)
   const acceptable=collect?dist<(entrySpeed>1.8?.435:.55):stopping?dist<.56&&(speedBall>.15||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
-   (along>-.1||dist<.39) && (dist<.35||closing>.15||speedBall<.5)
+   (sideChange||along>-.1||dist<.39) && (sideChange||dist<.35||closing>.15||speedBall<.5)
   if(acceptable){
    const cut=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
    // Reach across the body only if the ball is close to the preferred boot.
-   const weak=lateral*preferred<-.125 || (Math.abs(lateral)<.12 && cut*preferred<-.68)
+   const weak=lateral*preferred<-.125 || (!sideChange&&Math.abs(lateral)<.12 && cut*preferred<-.68)
    const side:Side=weak?(preferred===1?-1:1):preferred
    const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
    const hook=collect&&entrySpeed>1.8&&turn*side>-.38
    const surface:Surface=hook?'outside':collect||stopping?'sole':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'
    const spec=bootSurface(side,surface)
-   plan={pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
+   plan={cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
   }
  }
  let ct:ContactTarget|undefined
@@ -172,10 +186,10 @@ function tick(input:Input){
     const follow=plan.pivot?1.9:v+.32
     plan.point.x+=plan.dirX*follow*step;plan.point.z+=plan.dirZ*follow*step
    }
-   const release=sole&&stopping?.55:sole&&recovery?.075:.025
+   const release=sole&&stopping?.55:sole&&recovery?.075:plan.cut?.045:.025
    const weight=1-smoothstep(plan.hold,release,release+.115)
    if(weight<=0){plan=null;cooldown=.035}
-   else ct={pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
+   else ct={cut:plan.cut,pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
   }else{
    if(stopping&&plan.surface!=='sole' || !collect&&!stopping&&plan.surface==='sole'){plan=null}
    else {
@@ -183,21 +197,22 @@ function tick(input:Input){
      plan.dirX=ux;plan.dirZ=uz
      const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
      if(plan.age<.075){
+      if(intent)plan.cut=intent
       plan.surface=Math.abs(turn)>.27?(turn*plan.side>0?'outside':'inside'):'laces'
       plan.yaw=bootSurface(plan.side,plan.surface).yaw
      }
     }
-    const prep=smoothstep(plan.age,0, .083)
+    const prep=smoothstep(plan.age,0,plan.cut?.098:.083)
     // Only predict during preparation; at impact aim at the actual ball.
     const lead=(1-prep)*.035
     const weight=prep*(1-smoothstep(plan.age,.21,.30))
-    ct={pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:ball.x+ball.vx*lead,y:ball.y,z:ball.z+ball.vz*lead,yaw:plan.yaw}
+    ct={cut:plan.cut,pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:ball.x+ball.vx*lead,y:ball.y,z:ball.z+ball.vz*lead,yaw:plan.yaw}
    }
   }
  }
  if(plan&&!plan.hit&&plan.age>.25){plan=null;failed++}
  actor.root.position.set(p.x,0,p.z)
- actor.update(step,v,v>.1?'run':'idle',0,0,{player:p,ball,snap,quality:2,contact:ct,training:true})
+ actor.update(step,v,v>.1?'run':'idle',0,0,{player:p,ball,snap,quality:2,contact:ct,training:true,intent})
  snap=false;actor.root.updateMatrixWorld(true)
  let struck=false
  if(plan&&!plan.hit&&ct&&ct.weight>.90){
@@ -217,7 +232,8 @@ function tick(input:Input){
     tvx=ux*pull+exitSide*Math.cos(rootYaw)*.35;tvz=uz*pull-exitSide*Math.sin(rootYaw)*.35
     collect=0;recovery=.39
    }else if(plan.surface!=='sole'){
-    const dir=new T.Vector3(plan.dirX,0,plan.dirZ).multiplyScalar(.7).addScaledVector(normal,.3)
+    const assist=plan.cut?.13:.3
+    const dir=new T.Vector3(plan.dirX,0,plan.dirZ).multiplyScalar(1-assist).addScaledVector(normal,assist)
     // Keep a straight touch on the strong side without accumulating lateral drift.
     const lane=lateral*preferred
     const straight=plan.surface==='laces'&&Math.abs(plan.dirX*Math.cos(rootYaw)-plan.dirZ*Math.sin(rootYaw))<.14
@@ -226,7 +242,8 @@ function tick(input:Input){
     const travel=Math.max(.65,v*.49)
     dir.addScaledVector(new T.Vector3(Math.cos(rootYaw),0,-Math.sin(rootYaw)),clamp((preferred*aim-lateral)/travel,-.13,.13)).normalize()
     const base=Math.max(v,Math.min(desiredSpeed,v+.88))
-    const releaseSpeed=base+Math.min(base*.64+.17,.72+.18*base)
+    const strength=Math.abs(plan.cut)
+    const releaseSpeed=base+Math.min(base*.64+.17,.72+.18*base)-strength*(.26+.14*base)
     tvx=dir.x*releaseSpeed;tvz=dir.z*releaseSpeed
    }
    const mass=body.mass()
