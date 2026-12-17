@@ -14,7 +14,14 @@ export function environment(raw){
  const segment=(a,d,r,color,mat='steel')=>{let v=new T.Vector3(...a),w=new T.Vector3(...d),q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),w.clone().sub(v).normalize()),e=new T.Euler().setFromQuaternion(q);c(mat,color,...v.lerp(w,.5).toArray(),r,Math.hypot(...a.map((x,i)=>x-d[i])),r,e.y,e.x,e.z);};
  const stripe=()=>{const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;const ctx=cv.getContext('2d');const colors={grass:['#426b38','#527a41'],synthetic:['#346c48','#38734c'],asphalt:['#56636b','#59666c'],gravel:['#927b61','#8b755e']};const [base,alt]=colors[p.surface]??colors.grass;for(let i=0;i<12;i++){ctx.fillStyle=i%2?base:alt;ctx.fillRect(Math.floor(i*1024/12),0,87,1024);} let seed=7112;for(let i=0;i<145000;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;ctx.fillStyle=(seed&1)?'#bfd08b20':'#131e141e';ctx.fillRect(seed%1024,(seed>>>16)%1024,1+(seed%3===0),1);} const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;return tex;};
  const land=p.setting==='rural'?'#56594c':'#656967', apron=p.surface==='asphalt'?'#696d70':'#687865';
- b('stone',land,0,-.55,0,p.length+1800,1,p.width+1800);b('stone',apron,0,-.13,0,p.length+gap*2+3,.25,p.width+gap*2+3);
+ const border=gap+1.5, spread=315;
+ // Non-overlapping terrain rings: no large background triangle traverses the pitch.
+ for(const side of [-1,1]){
+  b('stone',apron,side*(X+border/2),-.105,0,border,.18,p.width+border*2);
+  b('stone',apron,0,-.105,side*(Z+border/2),p.length,.18,border);
+  b('stone',land,side*(X+border+spread/2),-.135,0,spread,.18,p.width+(border+spread)*2);
+  b('stone',land,0,-.135,side*(Z+border+spread/2),p.length+border*2,.18,spread);
+ }
  const lawn=new T.Mesh(new T.PlaneGeometry(p.length,p.width),new T.MeshStandardMaterial({map:stripe(),roughness:.99}));lawn.rotation.x=-Math.PI/2;lawn.position.y=.008;root.add(lawn);
  const white='#edeedc', line=(x,z,w,d)=>b('paint',white,x,.023,z,w,.017,d), contract=pitchContract(p);
  const rad=Math.min(p.width*.17,9.15), large=contract.format==='11v11';

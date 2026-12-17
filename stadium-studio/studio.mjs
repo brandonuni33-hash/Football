@@ -15,7 +15,7 @@ const presets=[...catalog.map(p=>p.id==='city'?{...p,width:16.2,name:'City origi
  {id:'europe',name:'Arène des Brumes',length:105,width:68,tiers:2,rows:23,roof:'wave',gap:6,form:'rounded',surface:'grass',color:'#396886'},
  {id:'international',name:'Arena Horizon',length:105,width:68,tiers:3,rows:21,roof:'ring',gap:8,form:'oval',surface:'grass',color:'#734862'}];
 for(const p of presets)$('preset').add(new Option(p.name,p.id));
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(49,1,.08,1400);
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(49,1,.36,1300);
 let renderer;
 try{renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'default'});}
 catch{
