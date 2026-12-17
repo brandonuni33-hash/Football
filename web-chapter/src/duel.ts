@@ -19,10 +19,10 @@ export class Duel {
   this.actor.root.position.set(d.x,0,0)
   this.actor.update(1/60,0,'idle',0,0,{player:d,ball,snap:true,quality:2})
  }
- tick(p:Player,b:Ball){
+ tick(p:Player,b:Ball,bodyShift:number){
   const d=this.defender,dt=1/60
   // Perceive only the visible approach and the rolling ball, never the stick.
-  this.history.push({x:b.x+.11*b.vx,z:.65*b.z+.35*p.z+.10*b.vz+.11*p.vz})
+  this.history.push({x:b.x+.11*b.vx,z:.65*b.z+.35*p.z+.10*b.vz+.11*p.vz+MathUtils.clamp(bodyShift,-.18,.18)*1.2})
   const seen=this.history.length>8?this.history.shift()!:this.history[0]
   const dx=seen.x-d.x,dz=seen.z-d.z,r=Math.hypot(dx,dz)
   this.cooldown-=dt

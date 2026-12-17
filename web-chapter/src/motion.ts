@@ -15,7 +15,7 @@ const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
 export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
-export type Frame={intent?:number,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type Frame={fake?:number,sharp?:number,intent?:number,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -41,7 +41,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
  const localBall=new Vector3()
  const target:Record<string,number>={}
  let phase=(.16+index*.287)%1,elapsed=index*.87,velocity=0,previous=0
- let lean=0,yawRate=0,bank=0,drive=0,focus=0,state='idle',age=0,lastX=0,lastZ=0,ready=false
+ let shoulders=0,bracing=0,lean=0,yawRate=0,bank=0,drive=0,focus=0,state='idle',age=0,lastX=0,lastZ=0,ready=false
  const mirror=Math.sign(model.scale.x)
  function update(dt:number,speed:number,request='idle',_turn=0,actionTime=0,frame?:Frame){
   dt=clamp(dt,0,.1)
@@ -169,7 +169,15 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
    const c=frame.contact
    const cut=frame.intent||c?.cut||0
    const pressure=c?.cut?c.weight:0
-   if(teleport)lean=0
+   if(teleport)lean=shoulders=bracing=0
+   shoulders=damp(shoulders,frame.fake||0,23,dt)
+   bracing=damp(bracing,frame.sharp||0,frame.sharp?21:10,dt)
+   hips.position.y-=bracing*.036+Math.abs(shoulders)*.026
+   hips.position.x+=shoulders*.048
+   spine.rotateZ(-shoulders*.21)
+   chest.rotateY(shoulders*.21)
+   chest.rotateZ(-shoulders*.085)
+   neck.rotateZ(shoulders*.14)
    lean=damp(lean,cut,cut?17:9,dt)
    const load=Math.abs(lean)*.032+pressure*.028
    hips.position.y-=load
