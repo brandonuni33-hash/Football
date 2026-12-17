@@ -31,3 +31,7 @@ Aucun code, déploiement, schéma ou historique modifié par cette branche docum
 ## Essai artistique V3 · 17 décembre 2026
 
 [Atelier MakeHuman](../../art/master-v3/README.md) issu de HM08 avec tenue et coiffure V2.1. Évaluation de la base anatomique en cours. Aucun remplacement en jeu ni lancement du rigging.
+
+## 17 décembre 2026 · Portrait V3.1
+
+[Revue du visage et des mains](../../art/master-v31/README.md) sur HM08, avec portrait original intégré à l’atelier. En attente de direction artistique. V3, rig et gameplay inchangés.
