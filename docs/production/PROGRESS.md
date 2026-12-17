@@ -23,3 +23,7 @@ Aucun code, déploiement, schéma ou historique modifié par cette branche docum
 ## Master Character V2 · 17 décembre 2026
 
 [Revue de la V2](../../art/master-v2/README.md) et [atelier séparé](https://stp-atelier-master-v2.vercel.app/). Morphologie, tête, cheveux, matériaux et tenue repris depuis A01. Comparaison publique contrôlée sous Chromium. Étape artistique ouverte. Le chapitre et le duel conservent leurs joueurs actuels.
+
+## Revue V2.1 · 17 décembre 2026
+
+[Révision ciblée](../../art/master-v21/README.md) après retour sur la tête, les oreilles, les épaules et les mains. Sources sur branche dédiée et atelier comparatif indépendant. Accord artistique encore attendu. Aucune promotion dans le chapitre ou le duel.

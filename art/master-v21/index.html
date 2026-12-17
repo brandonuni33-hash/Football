@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eaeae7"><title>STP · Atelier du joueur V2.1</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{--ink:#131618;--hi:#d4fc5e;--pad:clamp(10px,2.4vw,36px);margin:0;color:var(--ink);background:radial-gradient(ellipse at 45% 36%,#f8f8f6,#dcddd9 78%,#c9ccc9);font:500 13px system-ui;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+[hidden],body.clean header,body.clean footer,body.clean #zoom,body.clean #info{display:none!important}
+body.clean{display:block;padding:0}
+header,footer,nav,#info,#photo nav,#bar,.line{display:flex;align-items:center}
+header,footer{padding:16px var(--pad);justify-content:space-between;gap:6px;flex-wrap:wrap}
+b{font:italic 1000 21px Arial;letter-spacing:-1.2px}small,.tag{font:bold 10px ui-monospace,monospace;letter-spacing:1.3px}
+#brand{display:flex;align-items:center;gap:15px}#brand small{border-left:1px solid #939692;padding:4px 0 4px 15px}
+button,a,select{cursor:pointer;background:none;color:inherit;font:620 13px system-ui;border:none;border-radius:26px;padding:10px 15px;touch-action:manipulation;white-space:nowrap;letter-spacing:-.2px}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #568713}button:hover,select:hover{background:#80808022}
+nav{background:#ffffffa8;padding:3px;gap:1px;border-radius:30px}
+button.on{color:white;background:var(--ink)}
+nav.dark{background:var(--ink);color:white}nav.dark .on{background:var(--hi);color:var(--ink)}
+#bar{gap:6px}#details{background:#ffffffc9}
+main{position:relative;display:flex;min-width:0;min-height:0;height:100%}#scene{flex:1;position:relative;min-width:0;min-height:0}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#msg{position:absolute;top:50%;width:100%;text-align:center;pointer-events:none}
+#info{position:absolute;bottom:2px;left:var(--pad);gap:8px;pointer-events:none;color:#474b49;font:11px ui-monospace,monospace}
+#info::before{content:'';width:7px;height:7px;border-radius:50%;background:#608620}
+#zoom{position:absolute;right:var(--pad);bottom:5px;flex-direction:column}#zoom button{font:500 22px system-ui;padding:4px;width:37px;height:37px}
+#slider{position:absolute;inset:0;pointer-events:none;--p:50%}#slider::before{content:'';position:absolute;left:var(--p);top:0;bottom:0;width:1px;background:white;box-shadow:0 0 3px #0005}
+#slider b{position:absolute;left:var(--p);bottom:10%;transform:translateX(-50%);background:var(--ink);color:var(--hi);border-radius:25px;padding:9px 16px;font:600 16px system-ui;white-space:nowrap}
+#slider input{position:absolute;left:0;bottom:calc(10% - 4px);width:100%;height:48px;pointer-events:auto;margin:0;opacity:0;cursor:ew-resize;touch-action:none}
+.tag{position:absolute;top:2%;left:var(--pad);background:#fff9;border-radius:24px;padding:7px 12px}.tag+span{left:auto;right:var(--pad);background:var(--hi)}
+#photo{display:grid;grid-template-rows:1fr auto;width:46%;border-right:1px solid #0002;min-height:0;min-width:0;padding:0 10px}
+#photo nav{justify-self:center}#refarea{display:flex;align-items:center;justify-content:center;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+#refarea img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+#refarea.zoomed{display:block}#refarea.zoomed img{height:auto;min-width:980px;cursor:zoom-out}
+#photo a{font-size:11px}
+aside{position:absolute;top:0;right:var(--pad);background:#fefefc;box-shadow:0 8px 36px #272a3022;padding:16px 19px;border-radius:20px;max-height:100%;overflow:auto;width:min(350px,94%);font-size:12px}
+aside h3{font-size:15px;margin:9px 0}aside h4{margin:18px 0 5px}aside button{font-size:12px;padding:7px 9px}
+.line{justify-content:space-between;gap:4px}.line span:last-child{font-family:monospace}aside .line{padding:4px 0;border-bottom:1px solid #0001}
+summary{cursor:pointer;margin:9px 0}aside p{color:#5d615b;line-height:1.45}
+#opts{gap:5px}#angle{max-width:130px}
+@media(min-width:1000px){header,footer{padding-block:21px}}
+@media(max-width:980px){#brand small{display:none}header,footer{padding-block:10px}button,a,select{font-size:12px;padding:9px 10px}b{font-size:18px}}
+@media(max-width:760px){header,footer{justify-content:center}#brand{justify-content:space-between;width:100%}#brand small{display:block;padding:0;border:0}footer{gap:5px}
+#info{font-size:10px;background:#ffffffc0;border-radius:20px;padding:5px 8px;bottom:0}#zoom{right:4px}#zoom button{width:32px;height:34px}
+#bar{gap:4px}button,a,select{font-size:11px;padding:10px 9px}
+main:has(#photo:not([hidden])){flex-direction:column}#photo{height:42%;width:100%;border:0;border-bottom:1px solid #0002;padding-bottom:3px}#photo button,#photo a{padding:5px 9px}}
+@media(max-width:365px){button,select{padding:9px 6px;font-size:10px}#brand b{font-size:15px}}
+@media(max-height:500px) and (orientation:landscape){header,footer{padding-block:3px;justify-content:space-between}#brand{width:auto}#brand small{display:none}button,select{padding:8px;font-size:11px}body:not(.clean) main{flex-direction:row!important}#photo{height:auto;width:45%;border:0}#info{font-size:10px}#zoom button{width:29px;height:30px}footer{justify-content:center}}
+#details.on{color:var(--hi);background:#131618}
+#panel{position:relative;right:auto;align-self:stretch;flex-shrink:0;margin-right:var(--pad)}
+#refarea.crop{overflow:hidden;position:relative}
+#refarea.crop img{object-fit:fill;position:absolute;max-width:none;max-height:none;cursor:default}
+#photo nav{max-width:100%}
+@media(min-width:761px) and (max-width:1040px){footer{justify-content:center}#panel{width:285px}}
+@media(max-width:760px) and (orientation:portrait){
+ main{flex-direction:column}#panel{width:calc(100% - 24px);margin:3px 12px 0;height:41%;padding:5px 16px}
+ #panel h3,#panel h4{margin:4px 0}
+ footer{padding-top:7px;column-gap:4px}#opts button,#opts select,#look button{padding-inline:7px}
+}
+@media(orientation:landscape) and (max-height:500px){#panel{width:42%;max-width:295px}#photo nav>*{padding-inline:6px}}
+@media(max-width:405px){#cam button{padding-inline:6px}}@media(max-height:500px){footer button,footer select{padding-inline:5px}}
+</style></head>
+<body>
+<header><div id="brand"><b>STREET TO PRO</b><small>CHARACTER LAB &nbsp; / &nbsp; V2.1</small></div>
+<div id="bar"><nav id="version" class="dark"><button>A01</button><button class="on">V2.1</button><button>Comparer</button><button>Référence</button></nav>
+<button id="details" aria-expanded="false">Inspecter</button></div></header>
+<main>
+<section id="photo" hidden><div id="refarea"><img alt="Référence originale de Street to Pro" id="refpic"></div><nav id="refs"><button class="on">Planche</button><button>En pied</button><button>Visage 2D</button><a target="_blank" rel="noopener" id="original">Agrandir ↗</a></nav></section>
+<div id="scene">
+<div id="msg">Ouverture de l’atelier…</div>
+<div id="slider" hidden><span class="tag">A01</span><span class="tag">V2.1</span><b>‹ &nbsp; ›</b><input type="range" min="0" max="100" value="50" aria-label="Séparation A01 et V2.1"></div>
+<nav id="zoom"><button title="Zoom avant" aria-label="Zoom avant">+</button><button title="Zoom arrière" aria-label="Zoom arrière">−</button></nav>
+<div id="info"></div>
+</div>
+<aside id="panel" hidden><div class="line"><h3>Inspection 3D</h3><button id="close" aria-label="Fermer">✕</button></div><div id="metrics"></div></aside>
+</main>
+<footer>
+<nav id="cam" class="dark"><button class="on">Joueur</button><button>Visage</button><button>Cheveux</button><button>Main</button><button>Appuis</button><button>Buste</button></nav>
+<nav id="opts"><select id="angle" aria-label="Angle de vue"><option>Face</option><option>Trois quarts</option><option>Profil</option><option>Dos</option><option>Dessous</option><option>Dessus</option><option disabled>Libre</option></select><button title="Basculer en projection orthographique" id="ortho">Ortho</button><button id="spin">360°</button></nav>
+<nav id="look"><button class="on">Tenue</button><button>Argile</button><button>Maillage</button></nav>
+</footer>
+<script type="module" src="./viewer.js"></script></body></html>

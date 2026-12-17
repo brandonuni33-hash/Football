@@ -36,3 +36,7 @@ Les [mesures et contrôles](../../art/master-v1/README.md) concernent un modèle
 ### Master Character V2 · 17 décembre 2026
 
 [Rapport et preuves](../../art/master-v2/README.md). Relecture Blender, inspection GLB et contrôle de géométrie. Le déploiement public a servi les deux exports corrects. Trois formats Chromium avec interactions tactiles simulées, contrôle du pincement et de la rotation. Les rappels navigateur sous SwiftShader ne permettent aucune conclusion sur le débit de Safari. Aucun match modifié ou testé dans cette passe.
+
+### Revue V2.1
+
+[Géométrie](../../art/master-v21/diagnosis.json) et [test du site](../../art/master-v21/public-test.json). Comparaison orthographique et gestes tactiles simulés sous Chromium. Pas de test de jeu ni de mesure Safari physique dans cette passe.
