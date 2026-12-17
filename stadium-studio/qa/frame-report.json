@@ -1,0 +1,638 @@
+{
+  "elapsedMs": 220125,
+  "metrics": [
+    {
+      "view": "desktop",
+      "id": "city",
+      "sample": {
+        "rafMedianMs": 16.699999999999932,
+        "rafP95Ms": 16.700000000000045,
+        "stats": "City original · Les Bleuets\n32 × 16.2 m · 3v3\n8 appels de rendu · 19 098 triangles affichés\n~60 i/s pendant le mouvement · 76 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 8,
+          "triangles": 19098
+        },
+        "loadMs": 76,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "amateur",
+      "sample": {
+        "rafMedianMs": 16.699999999999818,
+        "rafP95Ms": 16.699999999999818,
+        "stats": "Terrain municipal\n100 × 64 m · 11v11\nJauge indicative : ~474 places géométriques\n12 appels de rendu · 13 622 triangles affichés\nCadence mesurée pendant la navigation · 230 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 12,
+          "triangles": 13622
+        },
+        "loadMs": 230,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "academy",
+      "sample": {
+        "rafMedianMs": 16.699999999999818,
+        "rafP95Ms": 16.800000000000182,
+        "stats": "Centre de formation\n105 × 68 m · 11v11\nJauge indicative : ~875 places géométriques\n13 appels de rendu · 17 570 triangles affichés\n~60 i/s pendant le mouvement · 127 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 17570
+        },
+        "loadMs": 127,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "regional",
+      "sample": {
+        "rafMedianMs": 16.69999999999891,
+        "rafP95Ms": 16.80000000000109,
+        "stats": "Stade régional\n105 × 68 m · 11v11\nJauge indicative : ~4 498 places géométriques\n13 appels de rendu · 52 566 triangles affichés\n~4 i/s pendant le mouvement · 279 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 52566
+        },
+        "loadMs": 279,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "compact",
+      "sample": {
+        "rafMedianMs": 16.69999999999709,
+        "rafP95Ms": 16.799999999999272,
+        "stats": "Stade compact\n105 × 68 m · 11v11\nJauge indicative : ~10 995 places géométriques\n13 appels de rendu · 113 118 triangles affichés\nCadence mesurée pendant la navigation · 4713 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 113118
+        },
+        "loadMs": 4713,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "munich",
+      "sample": {
+        "rafMedianMs": 16.700000000000728,
+        "rafP95Ms": 16.799999999999272,
+        "stats": "Allianz Arena — étude\n105 × 68 m · 11v11\nJauge indicative : ~26 988 places géométriques\n14 appels de rendu · 281 262 triangles affichés\n~60 i/s pendant le mouvement · 4678 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 14,
+          "triangles": 281262
+        },
+        "loadMs": 4678,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "milan",
+      "sample": {
+        "rafMedianMs": 16.69999999999709,
+        "rafP95Ms": 16.700000000004366,
+        "stats": "San Siro — étude\n105 × 68 m · 11v11\nJauge indicative : ~29 987 places géométriques\n13 appels de rendu · 283 286 triangles affichés\nCadence mesurée pendant la navigation · 3090 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 283286
+        },
+        "loadMs": 3090,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "barcelona",
+      "sample": {
+        "rafMedianMs": 16.69999999999709,
+        "rafP95Ms": 16.799999999995634,
+        "stats": "Camp Nou — étude historique\n105 × 68 m · 11v11\nJauge indicative : ~35 984 places géométriques\n13 appels de rendu · 334 326 triangles affichés\nCadence mesurée pendant la navigation · 5527 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 334326
+        },
+        "loadMs": 5527,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "london",
+      "sample": {
+        "rafMedianMs": 16.69999999999709,
+        "rafP95Ms": 33.30000000000291,
+        "stats": "Wembley — étude\n105 × 68 m · 11v11\nJauge indicative : ~34 485 places géométriques\n13 appels de rendu · 334 518 triangles affichés\nCadence mesurée pendant la navigation · 5943 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 334518
+        },
+        "loadMs": 5943,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "dortmund",
+      "sample": {
+        "rafMedianMs": 16.69999999999709,
+        "rafP95Ms": 16.70000000001164,
+        "stats": "Dortmund — étude\n105 × 68 m · 11v11\nJauge indicative : ~29 987 places géométriques\n13 appels de rendu · 296 022 triangles affichés\nCadence mesurée pendant la navigation · 6049 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 296022
+        },
+        "loadMs": 6049,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "madrid",
+      "sample": {
+        "rafMedianMs": 16.69999999999709,
+        "rafP95Ms": 16.69999999999709,
+        "stats": "Bernabéu — étude\n105 × 68 m · 11v11\nJauge indicative : ~32 985 places géométriques\n13 appels de rendu · 324 846 triangles affichés\nCadence mesurée pendant la navigation · 6821 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 324846
+        },
+        "loadMs": 6821,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "marseille",
+      "sample": {
+        "rafMedianMs": 16.69999999999709,
+        "rafP95Ms": 16.69999999999709,
+        "stats": "Vélodrome — étude\n105 × 68 m · 11v11\nJauge indicative : ~24 989 places géométriques\n13 appels de rendu · 255 366 triangles affichés\nCadence mesurée pendant la navigation · 6259 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 255366
+        },
+        "loadMs": 6259,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "paris",
+      "sample": {
+        "rafMedianMs": 16.69999999999709,
+        "rafP95Ms": 16.80000000000291,
+        "stats": "Parc des Princes — étude\n105 × 68 m · 11v11\nJauge indicative : ~21 990 places géométriques\n13 appels de rendu · 209 622 triangles affichés\nCadence mesurée pendant la navigation · 5938 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 209622
+        },
+        "loadMs": 5938,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "bordeaux",
+      "sample": {
+        "rafMedianMs": 16.69999999999709,
+        "rafP95Ms": 16.80000000000291,
+        "stats": "Stade de Bordeaux — étude\n105 × 68 m · 11v11\nJauge indicative : ~19 991 places géométriques\n13 appels de rendu · 192 902 triangles affichés\nCadence mesurée pendant la navigation · 8623 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 192902
+        },
+        "loadMs": 8623,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "lisbon",
+      "sample": {
+        "rafMedianMs": 16.699999999982538,
+        "rafP95Ms": 16.70000000001164,
+        "stats": "Estádio da Luz — étude\n105 × 68 m · 11v11\nJauge indicative : ~24 989 places géométriques\n13 appels de rendu · 251 910 triangles affichés\nCadence mesurée pendant la navigation · 6743 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 251910
+        },
+        "loadMs": 6743,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "buenosaires",
+      "sample": {
+        "rafMedianMs": 16.699999999982538,
+        "rafP95Ms": 16.800000000017462,
+        "stats": "La Bombonera — étude\n105 × 68 m · 11v11\nJauge indicative : ~34 485 places géométriques\n13 appels de rendu · 269 238 triangles affichés\nCadence mesurée pendant la navigation · 4872 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 269238
+        },
+        "loadMs": 4872,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "street",
+      "sample": {
+        "rafMedianMs": 16.699999999982538,
+        "rafP95Ms": 16.70000000001164,
+        "stats": "Rue des Forges\n29 × 17 m · 3v3\n12 appels de rendu · 9 910 triangles affichés\nCadence mesurée pendant la navigation · 4554 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 12,
+          "triangles": 9910
+        },
+        "loadMs": 4554,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "gravel",
+      "sample": {
+        "rafMedianMs": 16.699999999982538,
+        "rafP95Ms": 16.70000000001164,
+        "stats": "Le Stabilisé des Pins\n55 × 34 m · 5v5\n11 appels de rendu · 12 906 triangles affichés\nCadence mesurée pendant la navigation · 486 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 11,
+          "triangles": 12906
+        },
+        "loadMs": 486,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "synthetic",
+      "sample": {
+        "rafMedianMs": 16.699999999982538,
+        "rafP95Ms": 16.70000000001164,
+        "stats": "Terrain des Docks\n64 × 42 m · 7v7\n12 appels de rendu · 15 142 triangles affichés\nCadence mesurée pendant la navigation · 4567 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 12,
+          "triangles": 15142
+        },
+        "loadMs": 4567,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "complex",
+      "sample": {
+        "rafMedianMs": 16.699999999982538,
+        "rafP95Ms": 16.800000000017462,
+        "stats": "Complexe des Rives\n90 × 58 m · 11v11\nJauge indicative : ~428 places géométriques\n12 appels de rendu · 10 766 triangles affichés\nCadence mesurée pendant la navigation · 4233 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 12,
+          "triangles": 10766
+        },
+        "loadMs": 4233,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "semipro",
+      "sample": {
+        "rafMedianMs": 16.699999999982538,
+        "rafP95Ms": 16.800000000017462,
+        "stats": "Stade des Fonderies\n101 × 65 m · 11v11\nJauge indicative : ~2 398 places géométriques\n13 appels de rendu · 33 606 triangles affichés\nCadence mesurée pendant la navigation · 2839 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 33606
+        },
+        "loadMs": 2839,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "division2",
+      "sample": {
+        "rafMedianMs": 16.699999999982538,
+        "rafP95Ms": 16.800000000017462,
+        "stats": "Stade du Canal\n104 × 66 m · 11v11\nJauge indicative : ~8 840 places géométriques\n13 appels de rendu · 88 110 triangles affichés\nCadence mesurée pendant la navigation · 3456 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 88110
+        },
+        "loadMs": 3456,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "division1",
+      "sample": {
+        "rafMedianMs": 16.699999999982538,
+        "rafP95Ms": 16.70000000001164,
+        "stats": "Parc des Falaises\n105 × 68 m · 11v11\nJauge indicative : ~20 991 places géométriques\n13 appels de rendu · 222 150 triangles affichés\nCadence mesurée pendant la navigation · 3811 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 222150
+        },
+        "loadMs": 3811,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "europe",
+      "sample": {
+        "rafMedianMs": 16.699999999982538,
+        "rafP95Ms": 16.70000000001164,
+        "stats": "Arène des Brumes\n105 × 68 m · 11v11\nJauge indicative : ~22 990 places géométriques\n13 appels de rendu · 236 742 triangles affichés\nCadence mesurée pendant la navigation · 352 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 236742
+        },
+        "loadMs": 352,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "id": "international",
+      "sample": {
+        "rafMedianMs": 16.699999999982538,
+        "rafP95Ms": 16.800000000017462,
+        "stats": "Arena Horizon\n105 × 68 m · 11v11\nJauge indicative : ~31 486 places géométriques\n13 appels de rendu · 332 142 triangles affichés\nCadence mesurée pendant la navigation · 4242 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 13,
+          "triangles": 332142
+        },
+        "loadMs": 4242,
+        "size": [
+          755,
+          660
+        ]
+      }
+    }
+  ],
+  "files": [],
+  "tests": [
+    {
+      "name": "desktop: WebGL 2 context and canvas",
+      "passed": true
+    },
+    {
+      "name": "desktop: preset selector populated",
+      "passed": true
+    },
+    {
+      "name": "desktop: city",
+      "passed": true
+    },
+    {
+      "name": "desktop: amateur",
+      "passed": true
+    },
+    {
+      "name": "desktop: academy",
+      "passed": true
+    },
+    {
+      "name": "desktop: regional",
+      "passed": true
+    },
+    {
+      "name": "desktop: compact",
+      "passed": true
+    },
+    {
+      "name": "desktop: munich",
+      "passed": true
+    },
+    {
+      "name": "desktop: milan",
+      "passed": true
+    },
+    {
+      "name": "desktop: barcelona",
+      "passed": true
+    },
+    {
+      "name": "desktop: london",
+      "passed": true
+    },
+    {
+      "name": "desktop: dortmund",
+      "passed": true
+    },
+    {
+      "name": "desktop: madrid",
+      "passed": true
+    },
+    {
+      "name": "desktop: marseille",
+      "passed": true
+    },
+    {
+      "name": "desktop: paris",
+      "passed": true
+    },
+    {
+      "name": "desktop: bordeaux",
+      "passed": true
+    },
+    {
+      "name": "desktop: lisbon",
+      "passed": true
+    },
+    {
+      "name": "desktop: buenosaires",
+      "passed": true
+    },
+    {
+      "name": "desktop: street",
+      "passed": true
+    },
+    {
+      "name": "desktop: gravel",
+      "passed": true
+    },
+    {
+      "name": "desktop: synthetic",
+      "passed": true
+    },
+    {
+      "name": "desktop: complex",
+      "passed": true
+    },
+    {
+      "name": "desktop: semipro",
+      "passed": true
+    },
+    {
+      "name": "desktop: division2",
+      "passed": true
+    },
+    {
+      "name": "desktop: division1",
+      "passed": true
+    },
+    {
+      "name": "desktop: europe",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

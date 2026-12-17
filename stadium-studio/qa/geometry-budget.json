@@ -1,0 +1,451 @@
+{
+  "method": "Actual Three.js production scene geometry generated and counted offline by Node, including off-screen far meshes, excluding inactive near-seat blocks; not WebGL frame draw calls or FPS.",
+  "sourceSha256": {
+    "studio.mjs": "95a8e39bc35ab98e2927929be27a9893b9f6021f865393d1caaaa0b97d5fce55",
+    "catalog.mjs": "c66114d13f7d176b705c312b7f8f923b5bde6bbfaedc2854230339969c0c9373",
+    "production.mjs": "ff472aff00a653567cddae317da23ad5a281c9fa76ed74e978fd6ab80f6616d0",
+    "grounds-art.mjs": "961d67a8d5f2b0216ad4a141531af6ccfbdcafc8b2b5824f024bb680dcf5f4f5",
+    "arena-art.mjs": "df6ee8fc293057b4d4abb8d7d115b02d8e990232eba891ad06b8e6ab5d578e73",
+    "arena-exterior.mjs": "35a284f57398107cfbf316ea94601e522db78bbdbcd0befd21af3278e7c3a1fd",
+    "arena-seating.mjs": "25eff040b6c53f8e70709f1adb201feecd13272bb94da7e53e34eee6d69d2605",
+    "arena-seat-model.mjs": "8be129e30bb619d4899e2b7f5832899adba22f4e3f71f28949c1cb0df0c668c2"
+  },
+  "presetCount": 25,
+  "excluded": [
+    "city (original asset-based scene; use renderer instrumentation)"
+  ],
+  "rows": [
+    {
+      "id": "amateur",
+      "name": "Terrain municipal",
+      "details": {
+        "low": {
+          "geometryTriangles": 23884,
+          "meshBatches": 27
+        },
+        "medium": {
+          "geometryTriangles": 25732,
+          "meshBatches": 27
+        },
+        "high": {
+          "geometryTriangles": 36716,
+          "meshBatches": 27
+        }
+      }
+    },
+    {
+      "id": "academy",
+      "name": "Centre de formation",
+      "details": {
+        "low": {
+          "geometryTriangles": 24096,
+          "meshBatches": 28
+        },
+        "medium": {
+          "geometryTriangles": 28776,
+          "meshBatches": 28
+        },
+        "high": {
+          "geometryTriangles": 48328,
+          "meshBatches": 28
+        }
+      }
+    },
+    {
+      "id": "regional",
+      "name": "Stade régional",
+      "details": {
+        "low": {
+          "geometryTriangles": 45964,
+          "meshBatches": 27
+        },
+        "medium": {
+          "geometryTriangles": 64828,
+          "meshBatches": 27
+        },
+        "high": {
+          "geometryTriangles": 157772,
+          "meshBatches": 27
+        }
+      }
+    },
+    {
+      "id": "compact",
+      "name": "Stade compact",
+      "details": {
+        "low": {
+          "geometryTriangles": 71166,
+          "meshBatches": 13
+        },
+        "medium": {
+          "geometryTriangles": 113118,
+          "meshBatches": 13
+        },
+        "high": {
+          "geometryTriangles": 346518,
+          "meshBatches": 13
+        }
+      }
+    },
+    {
+      "id": "munich",
+      "name": "Allianz Arena — étude",
+      "details": {
+        "low": {
+          "geometryTriangles": 99698,
+          "meshBatches": 28
+        },
+        "medium": {
+          "geometryTriangles": 165030,
+          "meshBatches": 28
+        },
+        "high": {
+          "geometryTriangles": 215138,
+          "meshBatches": 28
+        }
+      }
+    },
+    {
+      "id": "milan",
+      "name": "San Siro — étude",
+      "details": {
+        "low": {
+          "geometryTriangles": 120470,
+          "meshBatches": 31
+        },
+        "medium": {
+          "geometryTriangles": 181134,
+          "meshBatches": 31
+        },
+        "high": {
+          "geometryTriangles": 218494,
+          "meshBatches": 31
+        }
+      }
+    },
+    {
+      "id": "barcelona",
+      "name": "Camp Nou — étude historique",
+      "details": {
+        "low": {
+          "geometryTriangles": 124298,
+          "meshBatches": 29
+        },
+        "medium": {
+          "geometryTriangles": 207136,
+          "meshBatches": 29
+        },
+        "high": {
+          "geometryTriangles": 269870,
+          "meshBatches": 29
+        }
+      }
+    },
+    {
+      "id": "london",
+      "name": "Wembley — étude",
+      "details": {
+        "low": {
+          "geometryTriangles": 123338,
+          "meshBatches": 31
+        },
+        "medium": {
+          "geometryTriangles": 205786,
+          "meshBatches": 31
+        },
+        "high": {
+          "geometryTriangles": 257578,
+          "meshBatches": 31
+        }
+      }
+    },
+    {
+      "id": "dortmund",
+      "name": "Dortmund — étude",
+      "details": {
+        "low": {
+          "geometryTriangles": 101216,
+          "meshBatches": 32
+        },
+        "medium": {
+          "geometryTriangles": 148090,
+          "meshBatches": 32
+        },
+        "high": {
+          "geometryTriangles": 176374,
+          "meshBatches": 32
+        }
+      }
+    },
+    {
+      "id": "madrid",
+      "name": "Bernabéu — étude",
+      "details": {
+        "low": {
+          "geometryTriangles": 119090,
+          "meshBatches": 28
+        },
+        "medium": {
+          "geometryTriangles": 190894,
+          "meshBatches": 28
+        },
+        "high": {
+          "geometryTriangles": 241530,
+          "meshBatches": 28
+        }
+      }
+    },
+    {
+      "id": "marseille",
+      "name": "Vélodrome — étude",
+      "details": {
+        "low": {
+          "geometryTriangles": 96974,
+          "meshBatches": 29
+        },
+        "medium": {
+          "geometryTriangles": 153418,
+          "meshBatches": 29
+        },
+        "high": {
+          "geometryTriangles": 201690,
+          "meshBatches": 29
+        }
+      }
+    },
+    {
+      "id": "paris",
+      "name": "Parc des Princes — étude",
+      "details": {
+        "low": {
+          "geometryTriangles": 87974,
+          "meshBatches": 29
+        },
+        "medium": {
+          "geometryTriangles": 144894,
+          "meshBatches": 29
+        },
+        "high": {
+          "geometryTriangles": 181886,
+          "meshBatches": 29
+        }
+      }
+    },
+    {
+      "id": "bordeaux",
+      "name": "Stade de Bordeaux — étude",
+      "details": {
+        "low": {
+          "geometryTriangles": 85970,
+          "meshBatches": 31
+        },
+        "medium": {
+          "geometryTriangles": 130878,
+          "meshBatches": 31
+        },
+        "high": {
+          "geometryTriangles": 165262,
+          "meshBatches": 31
+        }
+      }
+    },
+    {
+      "id": "lisbon",
+      "name": "Estádio da Luz — étude",
+      "details": {
+        "low": {
+          "geometryTriangles": 97346,
+          "meshBatches": 29
+        },
+        "medium": {
+          "geometryTriangles": 161766,
+          "meshBatches": 29
+        },
+        "high": {
+          "geometryTriangles": 209414,
+          "meshBatches": 29
+        }
+      }
+    },
+    {
+      "id": "buenosaires",
+      "name": "La Bombonera — étude",
+      "details": {
+        "low": {
+          "geometryTriangles": 102074,
+          "meshBatches": 29
+        },
+        "medium": {
+          "geometryTriangles": 141620,
+          "meshBatches": 29
+        },
+        "high": {
+          "geometryTriangles": 165048,
+          "meshBatches": 29
+        }
+      }
+    },
+    {
+      "id": "street",
+      "name": "Rue des Forges",
+      "details": {
+        "low": {
+          "geometryTriangles": 9742,
+          "meshBatches": 12
+        },
+        "medium": {
+          "geometryTriangles": 9910,
+          "meshBatches": 12
+        },
+        "high": {
+          "geometryTriangles": 10198,
+          "meshBatches": 12
+        }
+      }
+    },
+    {
+      "id": "gravel",
+      "name": "Le Stabilisé des Pins",
+      "details": {
+        "low": {
+          "geometryTriangles": 12738,
+          "meshBatches": 11
+        },
+        "medium": {
+          "geometryTriangles": 12906,
+          "meshBatches": 11
+        },
+        "high": {
+          "geometryTriangles": 13194,
+          "meshBatches": 11
+        }
+      }
+    },
+    {
+      "id": "synthetic",
+      "name": "Terrain des Docks",
+      "details": {
+        "low": {
+          "geometryTriangles": 14974,
+          "meshBatches": 12
+        },
+        "medium": {
+          "geometryTriangles": 15142,
+          "meshBatches": 12
+        },
+        "high": {
+          "geometryTriangles": 15430,
+          "meshBatches": 12
+        }
+      }
+    },
+    {
+      "id": "complex",
+      "name": "Complexe des Rives",
+      "details": {
+        "low": {
+          "geometryTriangles": 9014,
+          "meshBatches": 12
+        },
+        "medium": {
+          "geometryTriangles": 10766,
+          "meshBatches": 12
+        },
+        "high": {
+          "geometryTriangles": 20990,
+          "meshBatches": 12
+        }
+      }
+    },
+    {
+      "id": "semipro",
+      "name": "Stade des Fonderies",
+      "details": {
+        "low": {
+          "geometryTriangles": 23958,
+          "meshBatches": 13
+        },
+        "medium": {
+          "geometryTriangles": 33606,
+          "meshBatches": 13
+        },
+        "high": {
+          "geometryTriangles": 87630,
+          "meshBatches": 13
+        }
+      }
+    },
+    {
+      "id": "division2",
+      "name": "Stade du Canal",
+      "details": {
+        "low": {
+          "geometryTriangles": 54126,
+          "meshBatches": 13
+        },
+        "medium": {
+          "geometryTriangles": 88110,
+          "meshBatches": 13
+        },
+        "high": {
+          "geometryTriangles": 256614,
+          "meshBatches": 13
+        }
+      }
+    },
+    {
+      "id": "division1",
+      "name": "Parc des Falaises",
+      "details": {
+        "low": {
+          "geometryTriangles": 127206,
+          "meshBatches": 13
+        },
+        "medium": {
+          "geometryTriangles": 222150,
+          "meshBatches": 13
+        },
+        "high": {
+          "geometryTriangles": 653694,
+          "meshBatches": 13
+        }
+      }
+    },
+    {
+      "id": "europe",
+      "name": "Arène des Brumes",
+      "details": {
+        "low": {
+          "geometryTriangles": 138174,
+          "meshBatches": 13
+        },
+        "medium": {
+          "geometryTriangles": 236742,
+          "meshBatches": 13
+        },
+        "high": {
+          "geometryTriangles": 720606,
+          "meshBatches": 13
+        }
+      }
+    },
+    {
+      "id": "international",
+      "name": "Arena Horizon",
+      "details": {
+        "low": {
+          "geometryTriangles": 188358,
+          "meshBatches": 13
+        },
+        "medium": {
+          "geometryTriangles": 332142,
+          "meshBatches": 13
+        },
+        "high": {
+          "geometryTriangles": 982038,
+          "meshBatches": 13
+        }
+      }
+    }
+  ]
+}

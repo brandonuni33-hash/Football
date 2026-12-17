@@ -1,0 +1,133 @@
+{
+  "method": "Static production-preview WebGL 2 draw submission, desktop Linux, Chromium 158.0.8127.0 / ANGLE SwiftShader, 1041×790 canvas at DPR 1, default LOD per preset; continuous RAF stopped, no FPS inference.",
+  "build": "index-NHqi6iXN.js (release candidate before depth-fixed turf/apron geometry)",
+  "sha256": "cc06d0deaca0e344872df8205c83253a03c436a59ec4ec1dfb32035377d38906",
+  "successfulPresetCount": 25,
+  "rows": [
+    {
+      "id": "city",
+      "calls": 8,
+      "triangles": 19098
+    },
+    {
+      "id": "amateur",
+      "calls": 12,
+      "triangles": 13550
+    },
+    {
+      "id": "academy",
+      "calls": 13,
+      "triangles": 17498
+    },
+    {
+      "id": "regional",
+      "calls": 13,
+      "triangles": 52494
+    },
+    {
+      "id": "compact",
+      "calls": 13,
+      "triangles": 113046
+    },
+    {
+      "id": "munich",
+      "calls": 14,
+      "triangles": 281190
+    },
+    {
+      "id": "milan",
+      "calls": 13,
+      "triangles": 283214
+    },
+    {
+      "id": "barcelona",
+      "calls": 13,
+      "triangles": 334254
+    },
+    {
+      "id": "london",
+      "calls": 13,
+      "triangles": 334446
+    },
+    {
+      "id": "dortmund",
+      "calls": 13,
+      "triangles": 295950
+    },
+    {
+      "id": "madrid",
+      "calls": 13,
+      "triangles": 324774
+    },
+    {
+      "id": "marseille",
+      "calls": 13,
+      "triangles": 255294
+    },
+    {
+      "id": "paris",
+      "calls": 13,
+      "triangles": 209550
+    },
+    {
+      "id": "bordeaux",
+      "calls": 13,
+      "triangles": 192830
+    },
+    {
+      "id": "lisbon",
+      "calls": 13,
+      "triangles": 251838
+    },
+    {
+      "id": "buenosaires",
+      "calls": 13,
+      "triangles": 269166
+    },
+    {
+      "id": "street",
+      "calls": 12,
+      "triangles": 9838
+    },
+    {
+      "id": "gravel",
+      "calls": 11,
+      "triangles": 12834
+    },
+    {
+      "id": "synthetic",
+      "calls": 12,
+      "triangles": 15070
+    },
+    {
+      "id": "complex",
+      "calls": 12,
+      "triangles": 10694
+    },
+    {
+      "id": "semipro",
+      "calls": 13,
+      "triangles": 33534
+    },
+    {
+      "id": "division2",
+      "calls": 13,
+      "triangles": 88038
+    },
+    {
+      "id": "division1",
+      "calls": 13,
+      "triangles": 222078
+    },
+    {
+      "id": "europe",
+      "calls": 13,
+      "triangles": 236670
+    },
+    {
+      "id": "international",
+      "calls": 13,
+      "triangles": 332070
+    }
+  ]
+}

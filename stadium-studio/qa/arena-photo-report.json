@@ -1,0 +1,1047 @@
+{
+  "method": "WebGL2 Chromium/SwiftShader; captures canvas depuis le studio. Comparatifs de release + patch Dortmund isolé, sans prétention FPS ou terminal physique.",
+  "desktop": [
+    {
+      "id": "marseille",
+      "angle": "overview",
+      "render": {
+        "calls": 27,
+        "triangles": 29886
+      },
+      "loadMs": 236,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "marseille",
+      "angle": "pitch",
+      "render": {
+        "calls": 24,
+        "triangles": 29850
+      },
+      "loadMs": 236,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "marseille",
+      "angle": "gameplay",
+      "render": {
+        "calls": 24,
+        "triangles": 29850
+      },
+      "loadMs": 236,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "marseille",
+      "angle": "night",
+      "render": {
+        "calls": 24,
+        "triangles": 30258
+      },
+      "loadMs": 176,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "marseille",
+      "angle": "exterior",
+      "render": {
+        "calls": 27,
+        "triangles": 29886
+      },
+      "loadMs": 225,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "marseille",
+      "angle": "stand",
+      "render": {
+        "calls": 24,
+        "triangles": 29850
+      },
+      "loadMs": 225,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "bordeaux",
+      "angle": "overview",
+      "render": {
+        "calls": 30,
+        "triangles": 36982
+      },
+      "loadMs": 224,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "bordeaux",
+      "angle": "pitch",
+      "render": {
+        "calls": 27,
+        "triangles": 36946
+      },
+      "loadMs": 224,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "bordeaux",
+      "angle": "gameplay",
+      "render": {
+        "calls": 27,
+        "triangles": 36946
+      },
+      "loadMs": 224,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "bordeaux",
+      "angle": "night",
+      "render": {
+        "calls": 27,
+        "triangles": 37354
+      },
+      "loadMs": 200,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "bordeaux",
+      "angle": "exterior",
+      "render": {
+        "calls": 30,
+        "triangles": 36982
+      },
+      "loadMs": 242,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "bordeaux",
+      "angle": "stand",
+      "render": {
+        "calls": 27,
+        "triangles": 36946
+      },
+      "loadMs": 242,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "munich",
+      "angle": "overview",
+      "render": {
+        "calls": 27,
+        "triangles": 37886
+      },
+      "loadMs": 213,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "munich",
+      "angle": "pitch",
+      "render": {
+        "calls": 24,
+        "triangles": 37850
+      },
+      "loadMs": 213,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "munich",
+      "angle": "gameplay",
+      "render": {
+        "calls": 24,
+        "triangles": 37850
+      },
+      "loadMs": 213,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "munich",
+      "angle": "night",
+      "render": {
+        "calls": 25,
+        "triangles": 38306
+      },
+      "loadMs": 198,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "munich",
+      "angle": "exterior",
+      "render": {
+        "calls": 27,
+        "triangles": 37886
+      },
+      "loadMs": 179,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "munich",
+      "angle": "stand",
+      "render": {
+        "calls": 24,
+        "triangles": 37850
+      },
+      "loadMs": 179,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "milan",
+      "angle": "overview",
+      "render": {
+        "calls": 29,
+        "triangles": 57770
+      },
+      "loadMs": 161,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "milan",
+      "angle": "pitch",
+      "render": {
+        "calls": 26,
+        "triangles": 57734
+      },
+      "loadMs": 161,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "milan",
+      "angle": "gameplay",
+      "render": {
+        "calls": 26,
+        "triangles": 57734
+      },
+      "loadMs": 161,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "milan",
+      "angle": "night",
+      "render": {
+        "calls": 26,
+        "triangles": 58094
+      },
+      "loadMs": 256,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "milan",
+      "angle": "exterior",
+      "render": {
+        "calls": 29,
+        "triangles": 57770
+      },
+      "loadMs": 168,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "milan",
+      "angle": "stand",
+      "render": {
+        "calls": 26,
+        "triangles": 57734
+      },
+      "loadMs": 168,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "london",
+      "angle": "overview",
+      "render": {
+        "calls": 29,
+        "triangles": 37970
+      },
+      "loadMs": 274,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "london",
+      "angle": "pitch",
+      "render": {
+        "calls": 26,
+        "triangles": 37934
+      },
+      "loadMs": 274,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "london",
+      "angle": "gameplay",
+      "render": {
+        "calls": 26,
+        "triangles": 37934
+      },
+      "loadMs": 274,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "london",
+      "angle": "night",
+      "render": {
+        "calls": 26,
+        "triangles": 38390
+      },
+      "loadMs": 143,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "london",
+      "angle": "exterior",
+      "render": {
+        "calls": 29,
+        "triangles": 37970
+      },
+      "loadMs": 196,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "london",
+      "angle": "stand",
+      "render": {
+        "calls": 26,
+        "triangles": 37934
+      },
+      "loadMs": 196,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "madrid",
+      "angle": "overview",
+      "render": {
+        "calls": 27,
+        "triangles": 36774
+      },
+      "loadMs": 258,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "madrid",
+      "angle": "pitch",
+      "render": {
+        "calls": 24,
+        "triangles": 36738
+      },
+      "loadMs": 258,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "madrid",
+      "angle": "gameplay",
+      "render": {
+        "calls": 24,
+        "triangles": 36738
+      },
+      "loadMs": 258,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "madrid",
+      "angle": "night",
+      "render": {
+        "calls": 24,
+        "triangles": 37146
+      },
+      "loadMs": 182,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "madrid",
+      "angle": "exterior",
+      "render": {
+        "calls": 27,
+        "triangles": 36774
+      },
+      "loadMs": 179,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "madrid",
+      "angle": "stand",
+      "render": {
+        "calls": 24,
+        "triangles": 36738
+      },
+      "loadMs": 179,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "barcelona",
+      "angle": "overview",
+      "render": {
+        "calls": 27,
+        "triangles": 33596
+      },
+      "loadMs": 213,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "barcelona",
+      "angle": "pitch",
+      "render": {
+        "calls": 24,
+        "triangles": 33560
+      },
+      "loadMs": 213,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "barcelona",
+      "angle": "gameplay",
+      "render": {
+        "calls": 24,
+        "triangles": 33560
+      },
+      "loadMs": 213,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "barcelona",
+      "angle": "night",
+      "render": {
+        "calls": 24,
+        "triangles": 33632
+      },
+      "loadMs": 180,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "barcelona",
+      "angle": "exterior",
+      "render": {
+        "calls": 27,
+        "triangles": 33596
+      },
+      "loadMs": 177,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "barcelona",
+      "angle": "stand",
+      "render": {
+        "calls": 24,
+        "triangles": 33560
+      },
+      "loadMs": 177,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "paris",
+      "angle": "overview",
+      "render": {
+        "calls": 27,
+        "triangles": 31674
+      },
+      "loadMs": 200,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "paris",
+      "angle": "pitch",
+      "render": {
+        "calls": 24,
+        "triangles": 31638
+      },
+      "loadMs": 200,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "paris",
+      "angle": "gameplay",
+      "render": {
+        "calls": 24,
+        "triangles": 31638
+      },
+      "loadMs": 200,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "paris",
+      "angle": "night",
+      "render": {
+        "calls": 24,
+        "triangles": 32094
+      },
+      "loadMs": 272,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "paris",
+      "angle": "exterior",
+      "render": {
+        "calls": 27,
+        "triangles": 31674
+      },
+      "loadMs": 150,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "paris",
+      "angle": "stand",
+      "render": {
+        "calls": 24,
+        "triangles": 31638
+      },
+      "loadMs": 150,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "lisbon",
+      "angle": "overview",
+      "render": {
+        "calls": 27,
+        "triangles": 31698
+      },
+      "loadMs": 200,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "lisbon",
+      "angle": "pitch",
+      "render": {
+        "calls": 24,
+        "triangles": 31662
+      },
+      "loadMs": 200,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "lisbon",
+      "angle": "gameplay",
+      "render": {
+        "calls": 24,
+        "triangles": 31662
+      },
+      "loadMs": 200,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "lisbon",
+      "angle": "night",
+      "render": {
+        "calls": 24,
+        "triangles": 32118
+      },
+      "loadMs": 184,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "lisbon",
+      "angle": "exterior",
+      "render": {
+        "calls": 27,
+        "triangles": 31698
+      },
+      "loadMs": 197,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "lisbon",
+      "angle": "stand",
+      "render": {
+        "calls": 24,
+        "triangles": 31662
+      },
+      "loadMs": 197,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "buenosaires",
+      "angle": "overview",
+      "render": {
+        "calls": 27,
+        "triangles": 27572
+      },
+      "loadMs": 211,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "buenosaires",
+      "angle": "pitch",
+      "render": {
+        "calls": 24,
+        "triangles": 27536
+      },
+      "loadMs": 211,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "buenosaires",
+      "angle": "gameplay",
+      "render": {
+        "calls": 24,
+        "triangles": 27536
+      },
+      "loadMs": 211,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "buenosaires",
+      "angle": "night",
+      "render": {
+        "calls": 24,
+        "triangles": 27596
+      },
+      "loadMs": 210,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "buenosaires",
+      "angle": "exterior",
+      "render": {
+        "calls": 27,
+        "triangles": 27572
+      },
+      "loadMs": 300,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "buenosaires",
+      "angle": "stand",
+      "render": {
+        "calls": 24,
+        "triangles": 27536
+      },
+      "loadMs": 300,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "city",
+      "angle": "overview",
+      "render": {
+        "calls": 8,
+        "triangles": 19098
+      },
+      "loadMs": 57,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "city",
+      "angle": "gameplay",
+      "render": {
+        "calls": 8,
+        "triangles": 19098
+      },
+      "loadMs": 57,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "dortmund",
+      "angle": "overview",
+      "render": {
+        "calls": 30,
+        "triangles": 23142
+      },
+      "loadMs": 203,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "dortmund",
+      "angle": "pitch",
+      "render": {
+        "calls": 27,
+        "triangles": 23106
+      },
+      "loadMs": 203,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "dortmund",
+      "angle": "gameplay",
+      "render": {
+        "calls": 27,
+        "triangles": 23106
+      },
+      "loadMs": 203,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "dortmund",
+      "angle": "night",
+      "render": {
+        "calls": 27,
+        "triangles": 23466
+      },
+      "loadMs": 246,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "dortmund",
+      "angle": "exterior",
+      "render": {
+        "calls": 30,
+        "triangles": 23142
+      },
+      "loadMs": 246,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    },
+    {
+      "id": "dortmund",
+      "angle": "stand",
+      "render": {
+        "calls": 30,
+        "triangles": 23142
+      },
+      "loadMs": 246,
+      "size": [
+        755,
+        660
+      ],
+      "error": ""
+    }
+  ],
+  "mobileEmulation": [
+    {
+      "id": "marseille",
+      "angle": "gameplay",
+      "render": {
+        "calls": 24,
+        "triangles": 18002
+      },
+      "loadMs": 222,
+      "size": [
+        390,
+        430
+      ],
+      "error": ""
+    },
+    {
+      "id": "marseille",
+      "angle": "night",
+      "render": {
+        "calls": 24,
+        "triangles": 18290
+      },
+      "loadMs": 248,
+      "size": [
+        390,
+        430
+      ],
+      "error": ""
+    },
+    {
+      "id": "bordeaux",
+      "angle": "gameplay",
+      "render": {
+        "calls": 27,
+        "triangles": 22670
+      },
+      "loadMs": 262,
+      "size": [
+        390,
+        430
+      ],
+      "error": ""
+    },
+    {
+      "id": "bordeaux",
+      "angle": "night",
+      "render": {
+        "calls": 27,
+        "triangles": 22958
+      },
+      "loadMs": 218,
+      "size": [
+        390,
+        430
+      ],
+      "error": ""
+    },
+    {
+      "id": "dortmund",
+      "angle": "gameplay",
+      "render": {
+        "calls": 27,
+        "triangles": 14484
+      },
+      "loadMs": 173,
+      "size": [
+        390,
+        430
+      ],
+      "error": ""
+    },
+    {
+      "id": "dortmund",
+      "angle": "night",
+      "render": {
+        "calls": 27,
+        "triangles": 14772
+      },
+      "loadMs": 195,
+      "size": [
+        390,
+        430
+      ],
+      "error": ""
+    }
+  ],
+  "desktopScreenshots": 68,
+  "mobileScreenshots": 6,
+  "errors": [],
+  "mobileNote": "390 × 844, tactile et profil faible ; correction Dortmund vérifiée séparément"
+}
