@@ -1,16 +1,21 @@
-# STP Stadium Studio V1 — prototype isolé
+# STREET TO PRO · Stadium Studio V1
+Atelier Three.js autonome. L'exécution et le code de jeu du chapitre ne sont pas modifiés. Le branchement à un match, la validation artistique et les benchmarks sur téléphone restent distincts de cette démonstration.
 
-Install: `cd stadium-studio && npm install && npm test && npm run dev`. Build: `npm run build`.
-The branch starts from the 3D chapter. No existing gameplay file changed. The original city builder at web-chapter/src/city.ts remains authoritative; this studio uses a simplified independent city preset, not the original textured assets. Coordinates: X length, Y up, Z width; metres. JSON exports contain geometry descriptors, not GLB. The renderer batches all boxes into one instanced mesh; triangle counts are theoretical, not measured FPS.
+## Démarrer
+```sh
+npm ci
+npm test
+npm run dev
+npm run build
+npm run preview
+```
 
-## Research and fidelity
-All presets are schematic procedural studies, not exact reproductions. Capacities for generic venues are design targets. Real capacities are reference figures, not counted seats; null means unverified.
-- Allianz Arena: https://allianz-arena.com/en/arena/facts/general-information — 75,024 domestic, 105 × 68 m, three tiers; oval facade not yet implemented.
-- San Siro: https://sansirostadium.com/the-stadium/?lang=en — 75,817; corner towers, three tiers. Helical ramps and roof trusses pending.
-- Camp Nou: https://www.fcbarcelona.com/en/club/facilities/ — historical 99,354; redevelopment means this is not current capacity.
-- Wembley and Dortmund: https://www.architecturaldigest.com/gallery/most-architecturally-striking-soccer-stadiums — reference figures 90,000 and 80,667 respectively; latter is historical.
-- Other named presets are unverified design placeholders; no claim of architectural fidelity. No logos or licensed textures.
+- **City Les Bleuets** : décor du chapitre (base 32 × 16,2 m et cages 4,46 × 2 m), textures et citadine originales. Les dimensions/éléments structurels de cette variante sont verrouillés car les marquages et une partie des ombres sont dans la texture.
+- Le reste du catalogue combine des lieux fictifs pour la carrière et des études libres nommées pour le travail interne. Les valeurs d'un preset ne constituent pas une fiche d'un stade réel. Voir [références sourcées](REFERENCES.md). Noms, logos et architecture des études nommées ne sont pas préqualifiés pour la commercialisation.
+- Choisir une caméra, modifier les paramètres et figer une vue pour la comparer à un autre réglage. Sauvegarder restaure la dernière variante sur le navigateur courant. Graphisme Faible/Moyen/Élevé : densité des sièges, du public, résolution de rendu et courbes. Les ambiances de météo changent la luminosité et le brouillard ; ce ne sont pas des simulations physiques.
+- Export JSON version 2 : preset, unités, axes, format, limites, cages et points d'apparition. Il n'embarque pas de maillage collision : utiliser les limites/états documentés, pas la géométrie décorative comme source de vérité physique. Les profils 3v3/5v5/7v7/11v11 sont choisis selon la taille de l'aire, pas une homologation réglementaire.
+- GLB : export visuel, pas un format de sauvegarde du studio. Les instances utilisent EXT_mesh_gpu_instancing ; vérifier le support et les couleurs d'instances dans l'importeur cible. PNG : image de la caméra courante.
+- Les chiffres à l'écran correspondent aux triangles comptabilisés par le renderer, aux appels de rendu, à la cadence médiane du navigateur et au délai de génération + premier rendu. Ni les triangles réellement visibles après pixels masqués ni les performances d'un match complet ne sont déductibles de ces compteurs.
 
 ## Validation
-Geometry generation was executed for all 16 presets in a JavaScript runtime; all generated boxes had finite coordinates and positive dimensions. Browser rendering, screenshots, mobile performance and build remain unverified: dependency download unavailable in execution environment. Automated test file supplied, not executed via Node. No production merge.
-Next: visual review at pitch and aerial cameras, correct corner joins and tiers, add nets and markings, original city adapter, realistic roofs and materials, LOD, lighting and collision contract, GLB export. Do not integrate into gameplay before these gates.
+[Procédure de QA reproductible](qa/README.md) et [rapport de production](PRODUCTION-REPORT.md). La PR reste en brouillon. Une prévisualisation déployée n'est pas une validation finale.

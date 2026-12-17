@@ -17,7 +17,13 @@ const presets=[...catalog.map(p=>p.id==='city'?{...p,width:16.2,name:'City origi
 for(const p of presets)$('preset').add(new Option(p.name,p.id));
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(49,1,.08,1400);
 let renderer;
-try{renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});}catch(e){$('error').textContent='WebGL 2 indisponible sur cet appareil.';throw e;}
+try{renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'default'});}
+catch{
+ try {renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true,powerPreference:'low-power'});}
+ catch{$('error').textContent='WebGL 2 indisponible dans ce navigateur. Voici un aperçu du City.';$('fallback').hidden=false;document.querySelectorAll('aside input,aside select,aside button').forEach(e=>{e.disabled=true;});}
+}
+if(renderer) start();
+function start(){
 renderer.outputColorSpace=T.SRGBColorSpace; renderer.toneMapping=T.ACESFilmicToneMapping; $('view').prepend(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-.012;controls.minDistance=2;controls.maxDistance=650;
 const ambient=new T.HemisphereLight(0xdce9fa,0x6a6153,2),sun=new T.DirectionalLight(0xffefd6,3),fill=new T.DirectionalLight(0xc0ddff,.4);sun.position.set(-80,120,60);fill.position.set(45,30,-80);scene.add(ambient,sun,fill);
@@ -36,9 +42,10 @@ function lighting(){
 }
 function position(){
  if(!current)return;const p=current,X=p.length/2,Z=p.width/2,S=Math.max(p.length,p.width),mode=$('camera').value,g=p.gap,H=p.tiers*p.rows*.84*Math.tan(p.rake*Math.PI/180)*p.height;
+ const outer=g+p.tiers*(p.rows*.84+1.8)+5, framing=Math.max(1,1.1/camera.aspect);
  const C={
-  overview:[[S*(city?1.12:.96),S*(city?1.03:.91)+H,S*(city?1.10:1),],[0,Math.min(7,H*.1),0]],
-  exterior:[[X*.44,Math.max(2,H*.31),Z+g+p.rows*p.tiers*.84+Math.max(12,S*.26)],[0,Math.min(H*.55,18),0]],
+  overview:[[S*(city?1.12:1.04)*framing,(S*(city?1.03:.95)+H)*framing,S*(city?1.10:1.08)*framing],[0,Math.min(7,H*.1),0]],
+  exterior:[[(X+outer)*.88,Math.max(city?8:3,H*.46),Z+outer+Math.max(18,S*.50)*framing],[0,Math.min(H*.55,21),0]],
   pitch:[[-X*.58,1.75,Z*.8],[X*.32,1,0]],
   stand:[[X*.12,Math.max(3,3+H*.44),Z+g+Math.max(1.7,p.rows*.84*.52)],[0,1,0]],
   tunnel:[[0,1.59,Z+g+(p.tiers?2.45:.25)],[0,1.25,-1]],
@@ -95,3 +102,4 @@ $('restore').onclick=()=>{try{const entry=JSON.parse(localStorage.getItem('stp-s
 $('compare').onclick=()=>{if(!current)return;const a=$('compare-shot');if(!a.hidden){a.hidden=true;return;}renderer.render(scene,camera);a.src=renderer.domElement.toDataURL();a.alt='Vue figée : '+current.name;a.hidden=false;};
 Object.defineProperty(window,'__STP_STADIUM__',{value:{snapshot:()=>current&&{...data(),render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles},fpsSamplesMs:[...frames],renderer:renderer.getContext().getParameter(renderer.getContext().RENDERER),loadMs:Number($('view').dataset.loadMs),size:[renderer.domElement.width,renderer.domElement.height]}}});
 select();renderer.setAnimationLoop(time=>{if(last&&time-last<200){frames.push(time-last);if(frames.length>150)frames.shift();}last=time;controls.update();renderer.render(scene,camera);if(Math.floor(time/800)!==Math.floor((time-16)/800))showStats();});
+}
