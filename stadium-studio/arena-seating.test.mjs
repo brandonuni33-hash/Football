@@ -1,0 +1,26 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {catalog} from './catalog.mjs';
+import {environment,dispose,spec} from './production.mjs';
+import {updateArenaSeating} from './arena-seating.mjs';
+globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){},save(){},restore(){},translate(){},scale(){},createRadialGradient(){return {addColorStop(){}}}})})};
+test('near seats are generated on demand, capped and hidden at overview',()=>{
+ const p=spec({...catalog.find(p=>p.id==='bordeaux'),fill:0,detail:'low'});
+ const arena=environment(p);
+ const seats=arena.getObjectByName('Atlas des sièges lointains · lot consolidé');
+ assert.ok(seats.geometry.getAttribute('venueSeatVisible'));
+ assert.equal(arena.getObjectByName('Coques de siège 3D'),undefined);
+ const camera=new T.PerspectiveCamera(54,1.3,.25,1100);
+ camera.position.set(-p.length*.27,2.52,p.width/2+p.gap+1.83);
+ camera.lookAt(-p.length*.27+6.6,4.58,p.width/2+p.gap+8.9);
+ const near=updateArenaSeating(arena,camera);
+ assert.ok(near.near>0&&near.near<=5);
+ assert.ok(near.total>=near.near);
+ assert.ok(arena.getObjectByName('Coques de siège 3D')?.count>0);
+ assert.ok(seats.geometry.getAttribute('venueSeatVisible').array.some(n=>!n));
+ camera.position.set(700,300,700);camera.lookAt(0,0,0);
+ assert.equal(updateArenaSeating(arena,camera).near,0);
+ assert.ok(seats.geometry.getAttribute('venueSeatVisible').array.every(n=>n===1));
+ dispose(arena);
+});

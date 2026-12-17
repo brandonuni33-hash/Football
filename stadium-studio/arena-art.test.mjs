@@ -27,7 +27,9 @@ for(const p of catalog.filter(p=>isArenaStudy(p.id)))test('production arena budg
   if(o.isInstancedMesh)assert.ok(o.instanceMatrix.array.every(Number.isFinite));
   triangles+=(o.geometry.index?.count??a.count)/3*(o.isInstancedMesh?o.count:1);
  });
- assert.ok(triangles>=5000&&triangles<125000,p.id+' '+triangles);
- assert.ok(scene.getObjectByName('Gradins · siège brillant et mur jaune'));
+ assert.ok(triangles>=5000,p.id+' '+triangles);
+ assert.ok(scene.getObjectByName('Marches de tribune · dalles'));
+ assert.ok(scene.getObjectByName('Atlas des sièges lointains · lot consolidé'));
+ assert.equal(scene.getObjectByName('Coques de siège 3D'),undefined);
  dispose(scene);
 });

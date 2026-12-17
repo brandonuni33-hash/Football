@@ -23,3 +23,5 @@ npm run preview
 Dernière évolution : [passe artistique des premiers terrains](ART-NOTES.md), avec comparatif par rapport au City d'origine.
 
 [Études des onze enceintes réelles : sources photo et passe d'ambiance](ARENA-ART.md).
+
+[Sièges et tribunes : géométrie des gradins et détail à proximité](SEATING-ART.md).

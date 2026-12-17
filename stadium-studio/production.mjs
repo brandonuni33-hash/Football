@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {isArenaStudy,buildPhotoArena} from './arena-art.mjs';
+import {disposeArenaSeatCache} from './arena-seating.mjs';
 import {authoredGrounds, grassArt, matchNightPitch, localGroundArt} from './grounds-art.mjs';
 export const profiles={low:{rows:3,people:5,curve:18,dpr:1},medium:{rows:2,people:3,curve:32,dpr:1.35},high:{rows:1,people:2,curve:56,dpr:1.65}};
 export const spec=p=>({...p,stands:p.stands??(p.tiers?(p.roof==='side'?1:4):0),gap:p.gap??(p.tiers?6:1.5),rake:p.rake??(p.id==='dortmund'?34:28),height:p.height??1,setting:p.setting??(p.tiers?'urban':'district'),weather:p.weather??'clear',time:p.time??'day',detail:p.detail??'medium',fill:p.fill??0,material:p.material??'concrete',form:p.form??(p.roof==='oval'||p.roof==='shell'?'oval':p.roof==='wave'||p.roof==='ring'?'rounded':'straight')});
@@ -7,7 +8,7 @@ export function pitchContract(p,format=p.length<43?'3v3':p.length<60?'5v5':p.len
  const X=p.length/2,Z=p.width/2,gw=format==='11v11'?7.32:format==='7v7'?6:format==='5v5'?4:3,gh=format==='11v11'?2.44:2;
  return {units:'m',axis:{length:'x',height:'y',width:'z'},format,bounds:{min:[-X,0,-Z],max:[X,0,Z]},goals:[-1,1].map(s=>({position:[s*X,0,0],facing:[-s,0,0],width:gw,height:gh})),spawn:{kickoff:[0,0,0],teams:[-1,1].map(s=>[s*X*.35,0,0]),tunnel:[0,0,Z+(p.gap??1.5)]},collisions:{ground:{y:0},outOfPlay:'pitch bounds',enclosure:p.id==='city'?'original city cage; no physics mesh':'not generated'}};
 }
-export function dispose(root){const gs=new Set(),ms=new Set(),ts=new Set(); root.traverse(o=>{if(o.isInstancedMesh)o.dispose(); if(o.geometry)gs.add(o.geometry);if(o.material)for(const m of [].concat(o.material)){ms.add(m);if(m.map)ts.add(m.map);}});gs.forEach(o=>o.dispose());ms.forEach(o=>o.dispose());ts.forEach(o=>o.dispose());}
+export function dispose(root){disposeArenaSeatCache(root);const gs=new Set(),ms=new Set(),ts=new Set(); root.traverse(o=>{if(o.isInstancedMesh)o.dispose(); if(o.geometry)gs.add(o.geometry);if(o.material)for(const m of [].concat(o.material)){ms.add(m);if(m.map)ts.add(m.map);}});gs.forEach(o=>o.dispose());ms.forEach(o=>o.dispose());ts.forEach(o=>o.dispose());}
 export function environment(raw,artAssets={}){
  const p=spec(raw), profile=profiles[p.detail]||profiles.medium, root=new T.Group(), X=p.length/2,Z=p.width/2, gap=p.gap;
  const art=authoredGrounds.has(p.id),arena=isArenaStudy(p.id)&&p.tiers>0;

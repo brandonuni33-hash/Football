@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {addArenaExterior} from './arena-exterior.mjs';
+import {beginArenaSeating} from './arena-seating.mjs';
 
 // Visual studies, not survey drawings; exact dimensions remain editable in the studio.
 export const arenaLooks=Object.freeze({
@@ -88,10 +89,13 @@ export function buildPhotoArena(p){
  const d=arenaDimensions(p),look=arenaLooks[p.id],night=kNight(p),root=new T.Group();
  root.name='Étude architecturale · '+p.id;
  if(!d.tiers)return root;
+ const seating=beginArenaSeating(root,p,look);
  const {X,Z,bend,levels,out,top}=d,gap=Math.max(3.2,p.gap);
  const active=Array.from({length:8},(_,i)=>i).filter(i=>p.stands>=4||(i%2===0&&[0,4,2,6].slice(0,p.stands).includes(i)));
  const lightSteel=material(look.steel,{metalness:.31,roughness:.61});
- const stepsMat=material(look.wall,{roughness:.96});
+ const stepsMat=material('#949b9d',{roughness:.96});
+ const riserMat=material('#697479',{roughness:.98});
+ const lipMat=material('#b5bcb9',{roughness:.93});
  const aisleMat=material('#a9a9a1',{roughness:.96});
  const sideMat=material('#27363e',{roughness:.92});
  const deckBright=material('#b5bdbe');
@@ -103,7 +107,7 @@ export function buildPhotoArena(p){
  const bandMat=material(look.wall,{metalness:.25,roughness:.57});
  const glowMat=new T.MeshBasicMaterial({color:look.kind==='cushion'&&night?0xe93651:night?0xc2d7ee:0xe6e5dc,side:T.DoubleSide,toneMapped:!night});
  const roofLight=new T.MeshBasicMaterial({color:night?0xf4f5ff:0xf0f0ea,side:T.DoubleSide,toneMapped:false});
- const plat=makeStrips(),flag0=makeStrips(),flag1=makeStrips(),flag2=makeStrips(),seat=makeStrips(),seatMuted=makeStrips(),aisles=makeStrips(),wall=makeStrips(),back=makeStrips(),glaze=makeStrips(),decks=makeStrips(),roof=makeStrips(),roofUnder=makeStrips(),seams=makeStrips(),shell=makeStrips(),lightBands=makeStrips();
+ const plat=makeStrips(),risers=makeStrips(),lips=makeStrips(),portals=makeStrips(),flag0=makeStrips(),flag1=makeStrips(),flag2=makeStrips(),aisles=makeStrips(),wall=makeStrips(),back=makeStrips(),glaze=makeStrips(),decks=makeStrips(),roof=makeStrips(),roofUnder=makeStrips(),seams=makeStrips(),shell=makeStrips(),lightBands=makeStrips();
  const by=(band,t,o,y)=>{
   const offset=p.form==='straight'?.58:p.form==='oval'?1.12:1;
   const [x,z]=arenaSection(X+gap+o,Z+gap+o,Math.min(Z+gap+o-2,(bend+o*.62)*offset),band,t);
@@ -144,9 +148,9 @@ export function buildPhotoArena(p){
   const yellowWall=look.kind==='wall'&&band===2;
   const southRows=levels.reduce((sum,t)=>sum+t.rows,0);
   const localLevels=yellowWall?[{r0:0,h0:0,rows:southRows,d:out+2.7,rise:(top+2.55)/southRows}]:levels;
-  const facingSeats=look.kind==='wall'&&!yellowWall?seatMuted:seat;
+  const facingMaterial=look.kind==='wall'&&!yellowWall?seatMutedMat:seatMat;
   for(let i=0;i<n;i++){
-   const a=i/n,b=(i+1)/n,span=b-a, lane=band%2?.15:.12, at=(a+b)/2;
+   const a=i/n,b=(i+1)/n,span=b-a, lane=band%2?.19:.16;
    let A=a+span*lane*.5,B=b-span*lane*.5;
    const open=look.kind==='wall'&&band%2===1&&i===Math.floor(n/2);
    if(open)continue; // open steel corners and breaks in the German-style bowl
@@ -156,27 +160,69 @@ export function buildPhotoArena(p){
     const floor=L.h0+.5+sectionLift, rise=L.rise, r=L.r0, backwards=r+L.d+over;
     const cut=(i%4===1||i%5===3)&&L.rows>=9;
     const base=lowGate&&j===0&&i===Math.floor(n/2)?Math.min(3,L.rows-1):0;
-    const stepsPerStrip=p.detail==='low'?4:p.detail==='medium'?7:11;
-    const M=Math.ceil(L.rows/stepsPerStrip);
-    const shift=(band*.177+i*.119+j*.21)%1;
-    // Concrete horseshoe terraces: actual risers with a seat/crowd layer discontinuous at aisles.
-    for(let n0=0;n0<stepsPerStrip;n0++){
-     const rr=n0*M;if(rr>=L.rows)break;
-     const endR=Math.min(L.rows,rr+M), u0=rr/L.rows,u1=endR/L.rows;
-     const da=r+u0*(L.d+over), db=r+u1*(L.d+over), hy=floor+rr*rise, H=floor+endR*rise;
-     if(rr<base)continue;
-     // Smaller dark entrance slot cuts only part of the seating bank.
-     const portal=cut&&n0===Math.max(1,Math.floor(stepsPerStrip*.5)-1);
-     if(portal){
-      panel(wall,band,a,b,da,db,hy-.1,H-.1);
-      panel(facingSeats,band,A,lerp(A,B,.30),da,db,hy+.025,H+.03,[[0,u0],[.37,u0],[.37,u1],[0,u1]]);
-      panel(facingSeats,band,lerp(A,B,.69),B,da,db,hy+.025,H+.03,[[.42,u0],[.81,u0],[.81,u1],[.42,u1]]);
-     }else{
-      panel(facingSeats,band,A,B,da,db,hy+.025,H+.03,[[shift,u0],[1+shift,u0],[1+shift,u1],[shift,u1]]);
+    const rowDepth=(L.d+over)/L.rows;
+    const passRow=Math.max(3,Math.floor(L.rows*.44)-1);
+    const mouth0=lerp(A,B,.33),mouth1=lerp(A,B,.68);
+    const chunk=5, nominal=p.detail==='low'?5:4;
+    for(let startRow=0;startRow<L.rows;startRow+=chunk){
+     const rows=[];
+     const seatsFar=makeStrips();
+     for(let rr=startRow;rr<Math.min(L.rows,startRow+chunk);rr++){
+      const da=r+rr*rowDepth,db=da+rowDepth, hy=floor+rr*rise, next=hy+rise;
+      const isMouth=cut&&rr>=passRow&&rr<passRow+3;
+      const gaps=isMouth?[[A,mouth0],[mouth1,B]]:[[A,B]];
+      const structural=isMouth?[[a,mouth0],[mouth1,b]]:[[a,b]];
+      if(rr<base)continue;
+      for(const [u,v] of structural){
+       panel(plat,band,u,v,da,db,hy,hy);
+       panel(risers,band,u,v,da,da,rr?hy-rise:Math.max(0,hy-.46),hy);
+      }
+      if(isMouth){
+       // Recessed passage below the next intact row.
+       const tunnelY=floor+(passRow-1)*rise, end=r+(passRow+3)*rowDepth-.10;
+       panel(portals,band,mouth0,mouth1,da,db,tunnelY,tunnelY);
+       if(rr===passRow){
+        panel(portals,band,mouth0,mouth1,end,end,tunnelY,next+rise*2.35);
+        const s0=by(band,mouth0,da,tunnelY),s1=by(band,mouth0,db+rowDepth*1.93,tunnelY);
+        const t0=by(band,mouth1,da,tunnelY),t1=by(band,mouth1,db+rowDepth*1.93,tunnelY);
+        portals.face([s0,s1,[s1[0],next+rise*2,s1[2]],[s0[0],next+rise*2,s0[2]]]);
+        portals.face([t1,t0,[t0[0],next+rise*2,t0[2]],[t1[0],next+rise*2,t1[2]]]);
+        const header=next+rise*2.13;
+        panel(lips,band,mouth0,mouth1,da,da+.22,header,header);
+        tube(metal,by(band,mouth0,da,header),by(band,mouth1,da,header),.083,'#a5adac');
+       }
+      }
+      // Public circulation stairs separate from terrace rows: two treads per structural riser.
+      for(const [u,v] of [[a,A],[B,b]]){
+       const mid=da+rowDepth*.49, upper=hy+rise*.48;
+       panel(aisles,band,u,v,da,mid,hy+.019,hy+.019);
+       panel(aisles,band,u,v,mid,db,upper,upper);
+       panel(risers,band,u,v,mid,mid,hy+.019,upper);
+       if(rr%1===0){panel(lips,band,u,v,da,da+.058,hy+.032,hy+.032);panel(lips,band,u,v,mid,mid+.045,upper+.012,upper+.012);}
+      }
+      for(const [u,v] of gaps){
+       const left=by(band,u,da,hy),right=by(band,v,da,hy);
+       const nSeats=Math.max(1,Math.floor(Math.hypot(left[0]-right[0],left[2]-right[2])/.54));
+       const shift=((band*11+i*17+j*23)%74)/104;
+       const u1=shift+nSeats/104, v0=(rr%32)/32, v1=v0+1/32;
+       const df=da+rowDepth*.44,dt=da+rowDepth*.78;
+       panel(seatsFar,band,u,v,df,dt,hy+.16,hy+(p.fill>38?.81:.59),[[shift,v0],[u1,v0],[u1,v1],[shift,v1]]);
+       // Shadow side on an exposed concrete riser, beneath the foremost seat edge.
+       if(rr%nominal===0)panel(lips,band,u,v,da+.015,da+.044,hy+.009,hy+.009);
+      }
+      rows.push({rr,y:hy,da,db,ranges:gaps});
      }
-     panel(aisles,band,a,A,da,db,hy,H);
-     panel(aisles,band,B,b,da,db,hy,H);
-     if(n0===0)panel(plat,band,a,b,da,da,hy-.52,hy);
+     seating.add({rows,by,band,section:i,tier:j,far:seatsFar.mesh(facingMaterial,'Sièges lointains · rangées'),seatTint:look.kind==='wall'&&!yellowWall?new T.Color(p.color).multiplyScalar(.69).getHex():p.color});
+    }
+    // Continuous aisle railing only where a section is long enough to need a mid-aisle run.
+    if(L.rows>=7&&(i%2===0||p.detail!=='low')){
+     const edge=a+span*lane*.25,start=Math.min(L.rows-2,base+2);
+     for(let rr=start;rr<L.rows-1;rr+=4){
+      const end=Math.min(L.rows-1,rr+4),z0=r+(rr+.22)*rowDepth,z1=r+(end+.22)*rowDepth;
+      const p0=by(band,edge,z0,floor+rr*rise),p1=by(band,edge,z1,floor+end*rise);
+      tube(metal,p0,[p0[0],p0[1]+.90,p0[2]],.043,'#a9b5b7');
+      tube(metal,[p0[0],p0[1]+.90,p0[2]],[p1[0],p1[1]+.90,p1[2]],.046,'#b3bec0');
+     }
     }
     const hy=floor+L.rows*rise;
     panel(decks,band,a,b,backwards,backwards+1.5,hy,hy);
@@ -322,7 +368,7 @@ export function buildPhotoArena(p){
   }
  }
  const mesh=(part,mat,name)=>{const a=part.mesh(mat,name);if(a)root.add(a);};
- for(const [part,mat,name] of [[plat,stepsMat,'Contremarches et fondations'],[seat,seatMat,'Gradins · siège brillant et mur jaune'],[seatMuted,seatMutedMat,'Gradins · autres tribunes'],[aisles,aisleMat,'Allées et escaliers'],[wall,stepsMat,'Socle béton'],[back,sideMat,'Concourse sombre'],[glaze,exteriorMat,'Clairières et vitrages périphériques'],[decks,deckBright,'Niveaux et coursives'],[roof,shellMat,'Toit · peau extérieure'],[roofUnder,shadowMat,'Toit · sous-face'],[seams,lightSteel,'Bords et membranes'],[shell,shellMat,'Façades'],[lightBands,glowMat,'Membrane nocturne'],[flag0,material(look.cloth[0]),'Drapeaux · teinte A'],[flag1,material(look.cloth[1]),'Drapeaux · teinte B'],[flag2,material(look.cloth[2]),'Drapeaux · teinte C']])mesh(part,mat,name);
+ for(const [part,mat,name] of [[plat,stepsMat,'Marches de tribune · dalles'],[risers,riserMat,'Contremarches verticales'],[lips,lipMat,'Nez de marche'],[portals,sideMat,'Passages de tribune en retrait'],[aisles,aisleMat,'Allées et escaliers'],[wall,stepsMat,'Socle béton'],[back,sideMat,'Concourse sombre'],[glaze,exteriorMat,'Clairières et vitrages périphériques'],[decks,deckBright,'Niveaux et coursives'],[roof,shellMat,'Toit · peau extérieure'],[roofUnder,shadowMat,'Toit · sous-face'],[seams,lightSteel,'Bords et membranes'],[shell,shellMat,'Façades'],[lightBands,glowMat,'Membrane nocturne'],[flag0,material(look.cloth[0]),'Drapeaux · teinte A'],[flag1,material(look.cloth[1]),'Drapeaux · teinte B'],[flag2,material(look.cloth[2]),'Drapeaux · teinte C']])mesh(part,mat,name);
  const emit=(g,m,arr,name)=>{
   if(!arr.length)return;
   const x=new T.InstancedMesh(g,m,arr.length);x.name=name;
@@ -336,6 +382,7 @@ export function buildPhotoArena(p){
  for(const [x,y,z,w,h,dep] of [[-1.63,1.15,Z+gap+.8,.22,2.3,4.9],[1.63,1.15,Z+gap+.8,.22,2.3,4.9],[0,2.38,Z+gap+.8,3.38,.26,4.9]]){
   const m=new T.Mesh(tunnelGeo,tunnelTrim);m.position.set(x,y,z);m.scale.set(w,h,dep);root.add(m);
  }
+ seating.finish();
  if(p.stands===4)addArenaExterior(root,p,{...d,kind:look.kind,detail:p.detail});
  return root;
 }

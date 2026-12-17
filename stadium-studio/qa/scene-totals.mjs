@@ -7,7 +7,7 @@ import { environment, dispose, profiles } from '../production.mjs';
 
 // The studio's checked-in literal catalog extends the original preset collection.
 // Evaluate only that known declaration, not the DOM-dependent studio entry point.
-const sources=Object.fromEntries(await Promise.all(['studio.mjs','catalog.mjs','production.mjs','grounds-art.mjs','arena-art.mjs','arena-exterior.mjs'].map(async name=>[name,await readFile(new URL('../'+name,import.meta.url),'utf8')])));
+const sources=Object.fromEntries(await Promise.all(['studio.mjs','catalog.mjs','production.mjs','grounds-art.mjs','arena-art.mjs','arena-exterior.mjs','arena-seating.mjs','arena-seat-model.mjs'].map(async name=>[name,await readFile(new URL('../'+name,import.meta.url),'utf8')])));
 const src=sources['studio.mjs'];
 const sourceSha256=Object.fromEntries(Object.entries(sources).map(([name,value])=>[name,createHash('sha256').update(value).digest('hex')]));
 const declaration=src.match(/const presets=(\[[\s\S]+?\]);\nfor\(const p of presets\)/);
@@ -24,7 +24,7 @@ const rows=presets.filter(p=>p.id!=='city').map(p=>{
     const group=environment({...p,fill:['marseille','bordeaux','dortmund','munich','milan','london','madrid','barcelona','paris','lisbon','buenosaires'].includes(p.id)?78:0,detail},{tree:{width:1,height:1}});
     let geometryTriangles=0, meshBatches=0;
     group.traverse(o=>{
-      if(!o.isMesh)return;
+      if(!o.isMesh||o.parent?.visible===false)return;
       meshBatches++;
       geometryTriangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*
         (o.isInstancedMesh?o.count:1);
@@ -35,6 +35,6 @@ const rows=presets.filter(p=>p.id!=='city').map(p=>{
   return {id:p.id,name:p.name,details};
 });
 console.log(JSON.stringify({
-  method:'Actual Three.js production scene geometry generated and counted offline by Node, including off-screen mesh primitives and instances, not WebGL frame draw calls or FPS.',
+  method:'Actual Three.js production scene geometry generated and counted offline by Node, including off-screen far meshes, excluding inactive near-seat blocks; not WebGL frame draw calls or FPS.',
   sourceSha256,presetCount:presets.length,excluded:['city (original asset-based scene; use renderer instrumentation)'],rows
 },null,2));

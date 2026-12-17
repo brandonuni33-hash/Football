@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {catalog,validate} from './catalog.mjs';
 import {environment,spec,pitchContract,profiles,dispose} from './production.mjs';
 import {isArenaStudy,arenaDimensions} from './arena-art.mjs';
+import {updateArenaSeating} from './arena-seating.mjs';
 import {authoredGrounds,acquireGroundAssets,groundSky,tuneGroundSky} from './grounds-art.mjs';
 import {createOriginalCity,ORIGINAL_CITY} from './original-city.mjs';
 const $=id=>document.getElementById(id);
@@ -40,7 +41,12 @@ renderer.outputColorSpace=T.SRGBColorSpace; renderer.toneMapping=T.ACESFilmicTon
 const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-.012;controls.minDistance=2;controls.maxDistance=650;
 const ambient=new T.HemisphereLight(0xdce9fa,0x6a6153,2),sun=new T.DirectionalLight(0xffefd6,3),fill=new T.DirectionalLight(0xc0ddff,.4);sun.position.set(-80,120,60);fill.position.set(45,30,-80);scene.add(ambient,sun,fill);
 const framedSky=groundSky();scene.add(framedSky);
-let active=null,city=null,current=null,stamp=0,frames=[],stampAt=0,last=0,lastDraw=0,rebuildTimer,needsRender=true,activeUntil=0;
+let active=null,city=null,current=null,stamp=0,frames=[],stampAt=0,last=0,lastDraw=0,rebuildTimer,needsRender=true,activeUntil=0,seatInfo={near:0,total:0};
+function renderView(){
+ framedSky.position.copy(camera.position);
+ seatInfo=updateArenaSeating(active,camera);
+ renderer.render(scene,camera);
+}
 const initialDetail=matchMedia('(max-width: 700px), (pointer: coarse)').matches?'low':'medium';
 controls.addEventListener('change',()=>{needsRender=true;activeUntil=performance.now()+360;});
 const numeric=['length','width','tiers','stands','rows','gap','rake','height','fill'], choices=['color','roof','surface','form','material','setting','weather','detail'];
@@ -89,14 +95,16 @@ function position(){
   C.tunnel=[[0,1.56,Z+g+2.10],[0,2.20,-10]];
   C.gameplay=[[-X*.57,Math.max(10,Z*.40),Z*.94],[X*.21,4.4,-Z*.47]];
   C.behind=[[-X-1.6,4.1,Z*.15],[X*.27,6.4,0]];
+  C.seats=[[-X*.54,2.52,Z+g+1.83],[-X*.54+6.6,4.58,Z+g+8.9]];
   if(p.id==='dortmund'){
+   C.seats=[[-X-g-2.28,2.9,Z*.15],[-X-g-9.85,5.25,Z*.15-6.1]];
    C.pitch=[[X*.82,2.38,Z*.62],[-X*.81,9.0,-Z*.17]];
    C.gameplay=[[X*.53,Math.max(11,Z*.43),Z*.94],[-X*.35,5.1,-Z*.27]];
    C.stand=[[X*.38,Math.max(8.7,2.1+A.levels[0].rise*13),Z+g+9.4],[-X*.70,6.1,-Z*.24]];
   }
  }
  camera.fov=arena?(mode==='overview'?51:mode==='exterior'?49:mode==='gameplay'?56:57):49;camera.updateProjectionMatrix();
- const [from,to]=C[mode]??C.overview; camera.position.set(...from);framedSky.position.copy(camera.position);controls.target.set(...to);controls.update();
+ const [from,to]=C[mode]??(mode==='seats'?C.stand:C.overview); camera.position.set(...from);framedSky.position.copy(camera.position);controls.target.set(...to);controls.update();
 }
 function showStats(){
  if(!current||!active)return;
@@ -119,12 +127,15 @@ async function build(reset=false){
   if(active&&active!==next){scene.remove(active);if(city)city.dispose();else dispose(active);}
   if(next!==active)scene.add(next);
   active=next;city=source??null;current=p;renderer.setPixelRatio(Math.min(devicePixelRatio,profiles[p.detail].dpr));resize();lighting();if(reset)position();
-  framedSky.position.copy(camera.position);renderer.render(scene,camera);$('view').dataset.ready=p.id; $('view').dataset.loadMs=String(Math.round(performance.now()-stampAt));showStats();
+  renderView();$('view').dataset.ready=p.id; $('view').dataset.loadMs=String(Math.round(performance.now()-stampAt));showStats();
  }catch(e){if(token===stamp)$('error').textContent=e.message;}finally{if(token===stamp)$('view').setAttribute('aria-busy','false');}
 }
 function select(overrides={}){
  const selected=$('preset').value;
  const isArena=isArenaStudy(selected);
+ const seatsOption=$('camera').querySelector('[value=seats]');
+ if(seatsOption){seatsOption.hidden=!isArena;seatsOption.disabled=!isArena;}
+ if(!isArena&&$('camera').value==='seats')$('camera').value='overview';
  const p=spec({fill:isArena?78:undefined,gap:selected==='buenosaires'?3.4:undefined,time:isArena?(['bordeaux','barcelona','buenosaires'].includes(selected)?'dusk':'night'):authoredGrounds.has(selected)?'dusk':undefined,detail:current?.detail??initialDetail,...presets.find(p=>p.id===$('preset').value),...overrides});
  for(const id of [...numeric,...choices]){$(id).value=p[id]; $(id).disabled=p.id==='city'&&cityLocked.includes(id);}
  $('light').value=p.time;return build(true);
@@ -132,28 +143,34 @@ function select(overrides={}){
 function download(data,name,type){const u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3500);}
 function contract(){const res=pitchContract(current);if(city){for(const g of res.goals){g.width=ORIGINAL_CITY.goalWidth??4.46;g.height=2;}res.spawn.tunnel=null;}return res;}
 function data(){return {schema:'street-to-pro/environment',version:2,preset:current,gameplay:contract()};}
-$('preset').onchange=()=>select();$('camera').onchange=position;
+$('preset').onchange=()=>select();$('camera').onchange=()=>{position();if(active){renderView();showStats();}};
 $('apply').onclick=()=>build(true);$('light').onchange=()=>build();$('weather').onchange=()=>build();$('detail').onchange=()=>build();
 for(const id of [...numeric,...choices.filter(x=>!['detail','weather'].includes(x))]){
  $(id).addEventListener('change',()=>{clearTimeout(rebuildTimer);rebuildTimer=setTimeout(()=>build(),90);});
 }
 $('export').onclick=()=>{if(current) download(JSON.stringify(data(),null,2),current.id+'.json','application/json');};
-$('glb').onclick=async()=>{if(!current)return; const button=$('glb');button.disabled=true;const snapshot=active, name=current.id;
+$('glb').onclick=async()=>{if(!current)return; const button=$('glb');button.disabled=true;const snapshot=active.clone(true), name=current.id;
+ snapshot.traverse(o=>{if(o.userData.ephemeralSeatBlock)o.visible=false;});
  try{const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js');const packed=await new GLTFExporter().parseAsync(snapshot,{binary:true,onlyVisible:true,maxTextureSize:1024});download(packed,name+'.glb','model/gltf-binary');}
  catch(e){$('error').textContent='Export GLB : '+e.message;}finally{button.disabled=false;}
 };
-$('shot').onclick=()=>{if(!current)return;renderer.render(scene,camera);renderer.domElement.toBlob(blob=>{if(blob)download(blob,current.id+'-'+$('camera').value+'.png','image/png');});};
+$('shot').onclick=()=>{if(!current)return;renderView();renderer.domElement.toBlob(blob=>{if(blob)download(blob,current.id+'-'+$('camera').value+'.png','image/png');});};
 $('save').onclick=()=>{if(!current)return;try{localStorage.setItem('stp-stadium-library',JSON.stringify(data()));$('notice').textContent='Variante sauvegardée sur cet appareil.';}catch{$('notice').textContent='Stockage local indisponible.';}};
 $('restore').onclick=()=>{try{const entry=JSON.parse(localStorage.getItem('stp-stadium-library')??'null');if(!entry){$('notice').textContent='Aucune variante sauvegardée.';return;}$('preset').value=entry.preset.id;select(entry.preset);$('notice').textContent='Variante restaurée.';}catch{$('notice').textContent='Variante incompatible.';}};
-$('compare').onclick=()=>{if(!current)return;const a=$('compare-shot');if(!a.hidden){a.hidden=true;return;}renderer.render(scene,camera);a.src=renderer.domElement.toDataURL();a.alt='Vue figée : '+current.name;a.hidden=false;};
-Object.defineProperty(window,'__STP_STADIUM__',{value:{snapshot:()=>current&&{...data(),render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles},fpsSamplesMs:[...frames],renderer:renderer.getContext().getParameter(renderer.getContext().RENDERER),loadMs:Number($('view').dataset.loadMs),size:[renderer.domElement.width,renderer.domElement.height]}}});
-select();renderer.setAnimationLoop(time=>{
+$('compare').onclick=()=>{if(!current)return;const a=$('compare-shot');if(!a.hidden){a.hidden=true;return;}renderView();a.src=renderer.domElement.toDataURL();a.alt='Vue figée : '+current.name;a.hidden=false;};
+Object.defineProperty(window,'__STP_STADIUM__',{value:{snapshot:()=>current&&{...data(),render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles},fpsSamplesMs:[...frames],renderer:renderer.getContext().getParameter(renderer.getContext().RENDERER),loadMs:Number($('view').dataset.loadMs),seating:seatInfo,size:[renderer.domElement.width,renderer.domElement.height]}}});
+const firstParams={};
+const initialCrowd=viewQuery.get('public');
+const initialLight=viewQuery.get('eclairage');
+if(viewQuery.has('public')&&initialCrowd!==''&&Number.isFinite(Number(initialCrowd)))firstParams.fill=Math.min(100,Math.max(0,Number(initialCrowd)));
+if(['day','dusk','night'].includes(initialLight))firstParams.time=initialLight;
+select(firstParams);renderer.setAnimationLoop(time=>{
  const delay=current?.detail==='low'?32:15;
  if(!current||time-lastDraw<delay)return;
  const moved=controls.update();
  if(!moved&&!needsRender&&time>activeUntil){last=0;return;}
  needsRender=false;
- framedSky.position.copy(camera.position);renderer.render(scene,camera);
+ renderView();
  if(last&&time-last<500){frames.push(time-last);if(frames.length>120)frames.shift();}
  last=time;lastDraw=time;showStats();
 });
