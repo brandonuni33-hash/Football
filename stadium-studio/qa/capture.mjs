@@ -79,7 +79,7 @@ try {
     }
     const runIds=process.env.STP_QA_IDS ? ids.filter(x=>process.env.STP_QA_IDS.split(',').includes(x)) : ids;
     for(const id of view==='desktop'?runIds:runIds.filter(x=>['city','munich'].includes(x))) {
-      await select('preset',id);await select('light','day');await select('camera',cameras[0]);
+      await select('preset',id);await select('light',process.env.STP_QA_LIGHT??'day');await select('camera',cameras[0]);
       const row={view,id};
       for(let i=0;i<80;i++){if(await js(`!window.__STP_STADIUM__ || document.querySelector('#view').dataset.ready===${JSON.stringify(id)}`)) break;await pause(75);}
       row.sample=staticRender?await js("({stats:document.querySelector('#stats')?.textContent,error:document.querySelector('#error')?.textContent})"):await js(`new Promise(resolve=>{const frame=[];const start=performance.now();let prev=start;const sample=(t)=>{if(frame.length)frame.push(t-prev);else frame.push(0);prev=t;if(frame.length<14)requestAnimationFrame(sample);else {const times=frame.slice(2).sort((a,b)=>a-b);resolve({rafMedianMs:times[Math.floor(times.length/2)],rafP95Ms:times[Math.ceil(times.length*.95)-1],stats:document.querySelector('#stats')?.textContent,error:document.querySelector('#error')?.textContent})}};requestAnimationFrame(sample)})`);

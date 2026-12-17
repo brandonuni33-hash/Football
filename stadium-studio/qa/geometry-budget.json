@@ -1,9 +1,10 @@
 {
   "method": "Actual Three.js production scene geometry generated and counted offline by Node, including off-screen mesh primitives and instances, not WebGL frame draw calls or FPS.",
   "sourceSha256": {
-    "studio.mjs": "40a50f67c90dec4d63c5a34dfffdfde6bb72f3daccada5fd419f6ac7093b1ce9",
+    "studio.mjs": "36fa41934e9bc73fc644a1cfcc5e74082dc28fcda3c7179807302efbd9aca97b",
     "catalog.mjs": "c66114d13f7d176b705c312b7f8f923b5bde6bbfaedc2854230339969c0c9373",
-    "production.mjs": "6bc5856618641e274272e0fe53da31a33d79cd4ef278058efd796527d728c330"
+    "production.mjs": "29eeb7572e64ce32e66c0bf760f3e81b12a42729b79a3fd87a336a9247caf6d1",
+    "grounds-art.mjs": "4f414f5ad649956839d497694f86953a5d44801b1b7e5e0b61b52feea2c6a7a0"
   },
   "presetCount": 25,
   "excluded": [
@@ -15,16 +16,16 @@
       "name": "Terrain municipal",
       "details": {
         "low": {
-          "geometryTriangles": 11774,
-          "meshBatches": 12
+          "geometryTriangles": 23884,
+          "meshBatches": 27
         },
         "medium": {
-          "geometryTriangles": 13622,
-          "meshBatches": 12
+          "geometryTriangles": 25732,
+          "meshBatches": 27
         },
         "high": {
-          "geometryTriangles": 24566,
-          "meshBatches": 12
+          "geometryTriangles": 36716,
+          "meshBatches": 27
         }
       }
     },
@@ -33,16 +34,16 @@
       "name": "Centre de formation",
       "details": {
         "low": {
-          "geometryTriangles": 12890,
-          "meshBatches": 13
+          "geometryTriangles": 24096,
+          "meshBatches": 28
         },
         "medium": {
-          "geometryTriangles": 17570,
-          "meshBatches": 13
+          "geometryTriangles": 28776,
+          "meshBatches": 28
         },
         "high": {
-          "geometryTriangles": 37082,
-          "meshBatches": 13
+          "geometryTriangles": 48328,
+          "meshBatches": 28
         }
       }
     },
@@ -51,16 +52,16 @@
       "name": "Stade régional",
       "details": {
         "low": {
-          "geometryTriangles": 33702,
-          "meshBatches": 13
+          "geometryTriangles": 45964,
+          "meshBatches": 27
         },
         "medium": {
-          "geometryTriangles": 52566,
-          "meshBatches": 13
+          "geometryTriangles": 64828,
+          "meshBatches": 27
         },
         "high": {
-          "geometryTriangles": 145470,
-          "meshBatches": 13
+          "geometryTriangles": 157772,
+          "meshBatches": 27
         }
       }
     },

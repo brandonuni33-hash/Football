@@ -19,3 +19,5 @@ npm run preview
 
 ## Validation
 [Procédure de QA reproductible](qa/README.md) et [rapport de production](PRODUCTION-REPORT.md). La PR reste en brouillon. Une prévisualisation déployée n'est pas une validation finale.
+
+Dernière évolution : [passe artistique des premiers terrains](ART-NOTES.md), avec comparatif par rapport au City d'origine.
