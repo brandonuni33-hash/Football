@@ -77,3 +77,20 @@ En solo, toucher Vue proche pour passer en Vue appuis puis Vue large. La variant
 Exécuter node tests/inside.mjs. Six séries de huit changements, avec deux pas au neutre entre chaque commande. Douze semelles avant, zéro après. 36 intérieurs de chaque côté et deux touches du cou-de-pied. Un changement peut comporter plusieurs contacts. Tests sur Chromium émulé.
 
 [Comparaison](tests/results/compare-inside.jpg) · [Vue appuis](tests/results/inside.jpg) · [Avant](tests/results/inside-before.json) · [Après](tests/results/inside-after.json)
+
+## Avant-pied, contrôle des chevauchements et cadence
+
+Générer le modèle dédié du lab avec `python tools/players.py --training` (NumPy et SciPy). Le fichier conduite.glb ajoute deux articulations pondérées par chaussure, avant-pied et pointe. Trois cycles de conduite sont mélangés avec la locomotion (closeCarry, runningCarry, longPush). Le chapitre conserve joueurs.glb. Les volumes de la chaussure corrigent la cible de cheville avant la résolution du genou. Le ballon conserve sa trajectoire libre.
+
+`node tests/clearance.mjs` échantillonne à chaque pas les 906 sommets du maillage sous 11 cm dans la pose de référence, après déformation par le squelette. Sur 1 590 pas répartis entre quatre allures et deux slaloms, dépassement de 5 mm sur 435 pas avant et 0 après. Maximum résiduel 4,78 mm. Le test ne couvre ni les faces entre les sommets ni les positions intermédiaires entre deux pas ni les pieds du défenseur. Rotation maximale de la pointe gauche observée de 0,171 radian.
+
+| Allure | Intervalle moyen entre touches après 1 s | Écart maximal corps-ballon |
+|---|---:|---:|
+| Marche | 647 ms | 53 cm |
+| Trot | 488 ms | 51 cm |
+| Course | 564 ms | 59 cm |
+| Sprint | 778 ms | 83 cm |
+
+[Avant](tests/results/clearance-before.json) · [Après](tests/results/clearance-after.json)
+
+Les 42 changements de côté ont réussi. Sur les 80 séquences serrées, une série en sprint franchit le seuil de 1 m pendant au moins 0,2 s (pic à 1,13 m). Deux passages réussis sur les 12 scénarios du duel. Ces chiffres concernent cette révision et remplacent les résultats historiques pour ces exercices. Tests Chromium avec écran tactile émulé.

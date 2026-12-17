@@ -6,8 +6,8 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 
 let library: GLTF | undefined
 let pending: Promise<void> | undefined
-export function loadActors(): Promise<void> {
-  return pending ??= new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'actors/joueurs.glb')
+export function loadActors(training=false): Promise<void> {
+  return pending ??= new GLTFLoader().loadAsync(import.meta.env.BASE_URL+(training?'actors/conduite.glb':'actors/joueurs.glb'))
     .then(file => { library=file })
     .catch(error => { pending=undefined; throw error })
 }

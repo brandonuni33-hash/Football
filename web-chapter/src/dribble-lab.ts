@@ -287,7 +287,9 @@ function tick(input:Input){
     dir.addScaledVector(new T.Vector3(Math.cos(rootYaw),0,-Math.sin(rootYaw)),clamp((preferred*aim-lateral)/travel,-.13,.13)).normalize()
     const base=Math.max(v,Math.min(desiredSpeed,v+.88))
     const strength=Math.abs(plan.cut)
-    const releaseSpeed=base+Math.min(base*.64+.17,.72+.18*base)-strength*(.26+.14*base)
+    const push=smoothstep(base,3.85,5.45)
+    const stride=.73+.18*base+.355*push-.035*(1-smoothstep(base,1.5,2.35))-.075*smoothstep(base,1.6,2.45)*(1-smoothstep(base,2.75,3.55))
+    const releaseSpeed=base+Math.min(base*.64+.17,stride)-strength*(.26+.14*base+.32*push)
     const cushion=1-strength*.21*smoothstep(.42-(time-(events.at(-1)?.time??-1)),0,.24)
     // Short exit off the planted foot. Sprint still commits to a longer roll.
     const short=plan.cut&&!input.sprint?smoothstep(strength,.47,.94)*smoothstep(v,1,2.4):0
@@ -344,7 +346,7 @@ function render(dt:number){
  $('pace').textContent=v<.1?'Arrêt':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
 }
 async function start(){
- await R.init();await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors()])
+ await R.init();await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true)])
  actor=createActor(0,{skin:2,hair:2,number:10,training:true})
  scene.add(actor.root)
  world=new R.World({x:0,y:-9.81,z:0});world.timestep=step

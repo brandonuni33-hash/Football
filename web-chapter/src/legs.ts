@@ -6,6 +6,9 @@ const up = new Vector3(0,1,0), down=new Vector3(0,-1,0)
 const offset = new Vector3(), q = new Quaternion(), direction = new Vector3(), pole = new Vector3(), knee = new Vector3()
 const hip = new Vector3(), end = new Vector3(), target = new Vector3(), ankle = new Vector3()
 const thighQ = new Quaternion(), shinQ = new Quaternion(), footQ = new Quaternion(), aim = new Quaternion()
+const centre=new Vector3(),sample=new Vector3(),correction=new Vector3(),normal=new Vector3()
+// Overlapping volumes along the boot, from heel to tip. All distances in metres.
+const volumes=[[-.016,-.025,.054],[.035,-.028,.055],[.081,-.036,.053],[.114,-.042,.056],[.14,-.043,.05]]
 const fixedFoot = new Quaternion()
 /** Solve in model space so a mirrored left-footed skeleton behaves identically.
  * The knee pole stays close to the authored swing plane. The ankle anchor is
@@ -173,6 +176,36 @@ export class SupportLeg {
    floor=Math.max(floor,-offset.set(0,-.076,z).applyQuaternion(footQ).y+.003)
   }
   target.y=Math.max(target.y,floor)
+  if(input.training&&input.ball){
+   const b=input.ball
+   centre.set(b.x,b.y,b.z).applyMatrix4(input.inverse)
+   if(centre.distanceToSquared(target)<.20){
+    // Adjust the ankle before solving the knee. Keep the sphere completely independent.
+    const cushion=precise?.side===side?.006*(1-precise.weight):.006
+    for(let i=0;i<8;i++){
+     let worst=0
+     for(const [z,y,r] of volumes){
+      sample.set(0,y,z).applyQuaternion(footQ).add(target).sub(centre)
+      const length=sample.length(),depth=BALL_RADIUS+r+cushion-length
+      if(depth>worst){
+       worst=depth
+       normal.copy(sample).multiplyScalar(1/Math.max(.0001,length))
+       if(normal.y<0&&target.y<floor+depth){
+        normal.y=0
+        if(normal.lengthSq()<.12)normal.set(side*.55,0,-1)
+        normal.normalize()
+       }
+       correction.copy(normal).multiplyScalar(depth)
+      }
+     }
+     if(worst<.0002)break
+     target.add(correction)
+     target.y=Math.max(target.y,floor)
+     direction.subVectors(target,hip).clampLength(0,A+B-.00055)
+     target.copy(hip).add(direction)
+    }
+   }
+  }
   // In Eco mode a rotated toe still needs the floor constraint.
   direction.subVectors(target,hip)
   const d=clamp(direction.length(),.14,A+B-.00055)

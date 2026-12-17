@@ -8,6 +8,7 @@ const delta=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
 // Stride in metres, time in contact per leg as a fraction of a full stride.
 // Same landmarks as the analytic poses in tools/gaits.py.
 const gait:Record<string,[number,number]>={
+ closeCarry:[1.58,.42],runningCarry:[2.29,.32],longPush:[2.94,.27],
  walk:[1.28,.56],jog:[1.84,.36],run:[2.48,.30],sprint:[3.04,.255],
  accelerate:[2.18,.315],dribble:[2.10,.34],strafeLeft:[1.03,.39],
  strafeRight:[1.03,.39],backpedal:[1.38,.40]}
@@ -38,7 +39,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
  })
  const pelvis=new Vector3().copy(hips.position)
  const info:MotionInput={inverse:new Matrix4(),forward:0,mirror:1,receiveSide:-1}
- const localBall=new Vector3()
+ const localBall=new Vector3(),neutralFoot=new Quaternion()
  const target:Record<string,number>={}
  let phase=(.16+index*.287)%1,elapsed=index*.87,velocity=0,previous=0
  let shoulders=0,bracing=0,lean=0,yawRate=0,bank=0,drive=0,focus=0,state='idle',age=0,lastX=0,lastZ=0,ready=false
@@ -98,6 +99,12 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   mix('accelerate',smoothstep(accel,2,13)*.68*running)
   // At sprint pace keep the long base stride underneath the shorter touches.
   if(request==='dribble')mix('dribble',running*(.87-smoothstep(velocity,3.4,5.55)*.60))
+  if(frame?.training&&frame.ball&&root.position.distanceToSquared(localBall.set(frame.ball.x,0,frame.ball.z))<1.6){
+   const push=smoothstep(velocity,3.8,5.25)
+   mix('closeCarry',.72*running*(1-smoothstep(velocity,1.55,2.9)))
+   mix('runningCarry',.77*smoothstep(velocity,1.55,2.9)*(1-push))
+   mix('longPush',push*.82)
+  }
   mix(lateral>0?'strafeLeft':'strafeRight',sideways*running)
   mix('backpedal',reverse*running)
   let intensity=0
@@ -222,6 +229,13 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   for(let i=0;i<2;i++){
    arms[i].rotateZ(Math.sin(elapsed*3.47+index+i*1.87)*.043+bank*.35)
    arms[i].rotateX(Math.cos(elapsed*2.67+i*2.42)*.05)
+  }
+  if(frame?.training&&frame.contact){
+   const prefix=frame.contact.side===1?'left_':'right_'
+   for(const name of ['forefoot','toe']){
+    const joint=get(prefix+name)
+    if(joint)joint.quaternion.slerp(neutralFoot,frame.contact.weight)
+   }
   }
   const detail=index===0||frame?.quality!==0
   for(const leg of legs)leg.solve(phase,support,walking,state==='move'?request:state,age,gesture,info,detail)

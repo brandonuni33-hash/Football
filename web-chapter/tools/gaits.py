@@ -20,6 +20,8 @@ GAITS = {
     'strafeRight': (.62, 1.03, .39),
     'backpedal': (.66, 1.38, .40),
 }
+if training:
+    GAITS.update(closeCarry=(.76,1.58,.42), runningCarry=(.62,2.29,.32), longPush=(.535,2.94,.27))
 CLIP_DURATIONS = {key: value[0] for key, value in GAITS.items()}
 CLIP_DURATIONS.update(idle=2.6,shoot=.57,shield=1.1,tackle=.5,
                       feint=.52,save=.56,turn=.46,control=.26,brake=.36)
@@ -37,6 +39,11 @@ _PROFILES = {
     'backpedal':  (.717,.786,.209,  9,-7,.190,12,25),
     'strafe':     (.687,.755,.000,  1, 8,.153,14,18),
 }
+
+if training:
+    _PROFILES.update(closeCarry=(.746,.814,.176,-5,40,.213,11,26),
+                     runningCarry=(.741,.834,.196,-3,53,.355,16,36),
+                     longPush=(.737,.852,.193,2,63,.51,21,47))
 
 def _rot(pitch=0.,yaw=0.,roll=0.):
     return Rotation.from_euler('YXZ',[yaw,pitch,roll],degrees=True)
@@ -166,7 +173,7 @@ def _gait(name,t):
         flex=19 if name=='walk' else 54 if lateral else 48+pump*.52
         arm=6+pump*(.78 if lateral else .91)*drive
         spread=(28 if lateral else 7)+3*abs(drive)
-        if name=='dribble':spread+=7
+        if name in ('dribble','runningCarry','closeCarry'):spread+=7
         arms.append((arm,spread,-flex+drive*12,-8+drive*6))
     return root,hips,trunk,feet,arms
 
@@ -283,6 +290,14 @@ def pose(name,t):
     for i,side in enumerate(('left_','right_')):
         s=1 if i==0 else -1
         _leg(out,side,root,pelvic,*feet[i])
+        if training:
+            q=(t+i*.5)%1
+            flex=0
+            if name in GAITS:
+                stance=GAITS[name][2]
+                flex=_ease((q-stance*.54)/(.46*stance))*(1-_ease((q-stance)/.18))
+            out[side+'forefoot']=(-13*flex,0,0)
+            out[side+'toe']=(-10*flex,0,0)
         pitch,spread,elbow,twist=arms[i]
         out[side+'upper_arm']=(pitch-trunk[0]*.60,s*twist,s*spread)
         out[side+'lower_arm']=(elbow,-s*5,-s*6)

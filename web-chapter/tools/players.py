@@ -1,6 +1,8 @@
 """Generate the Street to Pro cast and authored motion clips; metres, Y up, +Z forward.
 Run with Python 3, numpy, scipy. No downloaded meshes, motion capture or textures.
 """
+import sys
+training="--training" in sys.argv
 import json, math, random, struct
 from pathlib import Path
 import numpy as np
@@ -23,6 +25,10 @@ for side,s in [('left_',1),('right_',-1)]:
     bone(side+"upper_leg","hips",.087*s,.865)
     bone(side+"lower_leg",side+"upper_leg",.087*s,.47)
     bone(side+"foot",side+"lower_leg",.087*s,.081)
+if training:
+    for side,s in [('left_',1),('right_',-1)]:
+        bone(side+'forefoot',side+'foot',.087*s,.033,.081)
+        bone(side+'toe',side+'forefoot',.087*s,.033,.137)
 keys=list(bones)
 def bilinear(*landmarks):
     def f(x,y,z):
@@ -47,6 +53,11 @@ class Mesh:
     def vertex(self,point,j,c,light):
         self.v.append(point)
         if callable(j): j=j(*point)
+        if training and j in ('left_foot','right_foot'):
+            side=j[:-4]
+            t=point[2]
+            w=lambda a:max(0,min(1,a))
+            j=(j,side+'forefoot',w((t-.059)/.044)) if t<.109 else (side+'forefoot',side+'toe',w((t-.115)/.04))
         if isinstance(j,str): j=(j,j,0)
         a,b,w=j
         weight=round(w*255) if a!=b else 0
@@ -123,7 +134,7 @@ for k,(parent,p) in bones.items():
     if children:node['children']=children
     nodes.append(node)
     mat=np.eye(4); mat[3,:3]=-p; ibm.append(mat)
-sk=dict(name='RIGLAB_HUMANOID',inverseBindMatrices=data(ibm,'MAT4'),joints=list(range(17)),skeleton=0)
+sk=dict(name='RIGLAB_HUMANOID',inverseBindMatrices=data(ibm,'MAT4'),joints=list(range(len(keys))),skeleton=0)
 for i,m in enumerate(meshes):
     at=dict(POSITION=data(m.v),NORMAL=data(m.normals()),COLOR_0=data(m.col,'VEC4','B',True),
         JOINTS_0=data(m.j,'VEC4','B'),WEIGHTS_0=data(m.w,'VEC4','B',True))
@@ -152,10 +163,11 @@ for name,duration in CLIP_DURATIONS.items():
     for i in range(len(keys)):track(i,'rotation',np.array(qs)[:,i],'VEC4')
     clips.append(dict(name=name,samplers=samples,channels=channels))
 gltf=dict(asset=dict(version='2.0',generator='Street to Pro | Quartier'),scene=0,
-    scenes=[dict(nodes=[0]+list(range(17,len(nodes))))],nodes=nodes,meshes=primitives,animations=clips,
+    scenes=[dict(nodes=[0]+list(range(len(keys),len(nodes))))],nodes=nodes,meshes=primitives,animations=clips,
     skins=[sk],materials=[dict(pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=.86))],
     buffers=[dict(byteLength=len(buf))],bufferViews=views,accessors=accessors)
 js=json.dumps(gltf,separators=(',',':')).encode(); js+=b' '*(-len(js)%4)
 out=Path(__file__).resolve().parents[1]/'public/actors/joueurs.glb'
+if training: out=out.with_name('conduite.glb')
 out.parent.mkdir(exist_ok=True,parents=True)
 out.write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(buf)+len(js),len(js),b'JSON')+js+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
