@@ -1,0 +1,3 @@
+# Canon produit
+
+Mobile first ; carrière individuelle à 14 ans ; rue vers professionnel ; contrôle exclusif du héros ; DA 80% réaliste / 20% manga ; Kemi, Rudhi, Maman ; cinq souvenirs et 17 réponses de web-chapter/src/story.ts ; conserver IDs. Sept origines historiques : STREET, FUTSAL, CENTRE_FORMATION, CLUB_AMATEUR, ATHLETE, DEBUTANT_TARDIF, FILS_DE_PRO. Ne pas inventer de mapping réponses-origines. Le cinquième souvenir module actuellement l'épilogue. Aucun club ou contrat forcé. World centré joueur, pas gestion d'équipe.
