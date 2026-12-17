@@ -14,3 +14,6 @@
 #duel{color:#ffcb49;border-color:#ffcb49}@media(max-width:600px){.toolbar button{padding:7px 6px}.telemetry{top:calc(env(safe-area-inset-top) + 108px)}}
 @media(min-aspect-ratio:3/2){.telemetry{left:calc(env(safe-area-inset-left) + 14px);transform:none;display:grid;gap:7px;top:calc(env(safe-area-inset-top) + 62px);padding:9px 12px}.telemetry div{gap:1px}.telemetry strong{font-size:12px}.telemetry span{font-size:9px}}
 @media(min-aspect-ratio:3/2) and (max-height:360px){.telemetry div:nth-child(2){display:none}}
+#lab-pad .stp-keys span:nth-child(7){display:inline-block}
+#lab-pad .stp-buttons button[data-act=shield]{right:1.26em;width:1.1em;height:1.1em}
+#lab-pad .stp-buttons button[data-act=shield] span{font-size:clamp(10px,.2em,13px)}

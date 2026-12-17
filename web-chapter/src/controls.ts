@@ -11,7 +11,7 @@ const labels: Record<Button, string> = {
   shield:'Protéger', brake:'Freiner', sprint:'Sprint',
 }
 const layouts: Record<Mode, (Button | null)[]> = {
-  training:['sprint',null,null,'brake',null],
+  training:['sprint','shield',null,'brake',null],
   attack: ['sprint','pass','shoot','shield','feint'],
   support:['sprint','call',null,'shield',null],
   defend: ['sprint',null,'tackle','brake',null],

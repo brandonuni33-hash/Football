@@ -1,3 +1,4 @@
+import {poseBuffer} from './pose-buffer'
 import {Shoulder} from './shoulder'
 import {Duel} from './duel'
 import * as T from 'three'
@@ -16,7 +17,7 @@ const player:Player={id:0,name:'Toi',team:0,x:0,z:0,vx:0,vz:0,fx:1,fz:0,keeper:f
 const ball={x:0,y:radius,z:0,vx:0,vy:0,vz:0}
 const scene=new T.Scene()
 const cam=new T.PerspectiveCamera(42,1,.05,180)
-const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+const renderer=new T.WebGLRenderer({canvas,antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'})
 renderer.outputColorSpace=T.SRGBColorSpace
 const mobile=matchMedia('(pointer:coarse)').matches
 let scale=1,wide=false,slow=false,preferred:Side=-1
@@ -46,6 +47,9 @@ type Plan={cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:nu
 type Hit={pivot:boolean,time:number,side:Side,surface:Surface,error:number,alignment:number,gap:number,speed:number,deltaV:number}
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
+let poses:ReturnType<typeof poseBuffer>[]=[],shielding=false
+const previous=new T.Vector3()
+let messageUntil=0,shieldTime=0,viewDistance=0
 let shoulder=new Shoulder()
 let neutral=0,axisX=1,axisZ=0,lastCut=-2,inside:Side|0=0
 let entrySpeed=0,exitSide=0
@@ -60,6 +64,7 @@ function syncBall(){
  ball.x=b.x;ball.y=b.y;ball.z=b.z;ball.vx=v.x;ball.vy=v.y;ball.vz=v.z
 }
 function reset(){
+ shielding=false;shieldTime=messageUntil=0;viewDistance=0
  shoulder=new Shoulder()
  controls.reset();plan=null;time=cooldown=failed=peakGap=positionUpdates=freeSteps=0;events.length=0
  neutral=0;lastCut=-2;inside=0;axisX=1;axisZ=0
@@ -74,16 +79,20 @@ function reset(){
  focus.set(player.x,.75,player.z)
  if(duel){duel.actor.root.visible=trainingDuel;duel.reset(ball)}
  $('tip').textContent=trainingDuel?'Dépasse le défenseur vers la droite en gardant la balle.':'Feinte en course : demi-stick de côté, puis à fond de l’autre côté.'
+ previous.set(ball.x,ball.y,ball.z);poses.forEach(k=>k.save())
  $('touch').textContent='—'
  render(1)
 }
 function tick(input:Input){
- if(trainingDuel&&duel?.result)return
+
  time+=step;cooldown=Math.max(0,cooldown-step)
  world.step();syncBall()
  const p=player
  const magnitude=clamp(Math.hypot(input.x,input.z),0,1)
- const desiredSpeed=input.brake?0:magnitude*(input.sprint?5.5:3.75)
+ const rival=trainingDuel?duel:undefined
+ shielding=!!input.shield&&!input.brake&&!rival?.carrying&&Math.hypot(ball.x-p.x,ball.z-p.z)<.83
+ shieldTime=shielding?shieldTime+step:0
+ const desiredSpeed=input.brake?0:magnitude*(shielding?1.48:input.sprint?5.5:3.75)
  let ux=magnitude>.05?input.x/magnitude:p.fx,uz=magnitude>.05?input.z/magnitude:p.fz
  const vx=p.vx,vz=p.vz,speed=Math.hypot(vx,vz)
  const gapX=ball.x-p.x,gapZ=ball.z-p.z,gap=Math.hypot(gapX,gapZ)
@@ -175,8 +184,14 @@ function tick(input:Input){
  if(Math.abs(p.x)>=15.55)p.vx=0
  if(Math.abs(p.z)>=7.72)p.vz=0
  if(trainingDuel&&duel){
-  duel.tick(p,ball,actor.root.getObjectByName("chest")!.getWorldPosition(center).z-p.z)
-  if(duel.result){actor.root.position.set(p.x,0,p.z);$('tip').textContent=duel.result+' · Replacer pour rejouer';return}
+  const before=duel.result
+  const touch=duel.tick(p,ball,chest.getWorldPosition(center).z-p.z,shielding)
+  if(touch){
+   body.applyImpulse({x:body.mass()*(touch.x-ball.vx),y:0,z:body.mass()*(touch.z-ball.vz)},true)
+   syncBall();plan=null;collect=recovery=0;cooldown=.14
+  }
+  if(before!==duel.result){$('tip').textContent=duel.result;messageUntil=time+1}
+  if(messageUntil&&time>messageUntil){messageUntil=0;$('tip').textContent=duel.carrying?'Récupère le ballon au pied.':'Garde le ballon et passe ton adversaire.'}
  }
  const v=Math.hypot(p.vx,p.vz)
  if(v>.12){
@@ -195,10 +210,11 @@ function tick(input:Input){
  const dist=Math.hypot(dx,dz)
  const speedBall=Math.hypot(ball.vx,ball.vz)
  const decel=recovery?2.65:clamp(speedBall*1.6,2.1,4.7)
- if(!plan&&recovery<.17&&cooldown===0&&ball.y<.24){
+ if(rival?.carrying&&(rival.lock>0||dist>.37)){plan=null;collect=0}
+ if((!rival?.carrying||(!rival.lock&&dist<=.37))&&!plan&&recovery<.17&&cooldown===0&&ball.y<.24){
   const along=dx*ux+dz*uz,closing=(p.vx-ball.vx)*ux+(p.vz-ball.vz)*uz
   const reach=sideChange&&magnitude<.59?.635:sideChange?.55-.032*sharp:(speedBall<.2?.47:.34)+.031*v+(recent&&dot<.8?.115:0)
-  const acceptable=collect?dist<(entrySpeed>1.8?.435:.55):stopping?(input.brake||neutral>.13)&&dist<.56&&(speedBall>.15||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
+  const acceptable=collect?dist<(entrySpeed>1.8?.435:.55):stopping?(input.brake||shielding||neutral>.13)&&dist<.56&&(speedBall>.15||shielding&&shieldTime<.2||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
    (sideChange||along>-.1||dist<.39) && (sideChange||dist<.35||closing>.15||speedBall<.5)
   if(acceptable){
    const cut=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
@@ -256,7 +272,7 @@ function tick(input:Input){
  if(plan&&!plan.hit&&plan.pivot&&!collect){plan=null;ct=undefined}
  if(plan&&!plan.hit&&plan.age>.25){plan=null;failed++}
  actor.root.position.set(p.x,0,p.z)
- actor.update(step,v,v>.1?'run':'idle',0,0,{player:p,ball,snap,quality:2,contact:ct,training:true,intent,fake,sharp})
+ actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,training:true,intent,fake,sharp})
  snap=false;actor.root.updateMatrixWorld(true)
  let struck=false
  if(plan&&!plan.hit&&ct&&ct.weight>.90){
@@ -296,6 +312,13 @@ function tick(input:Input){
     const pace=Math.min(releaseSpeed*cushion,short?Math.max(1.45,v+.68-.47*short):Infinity)
     tvx=dir.x*pace;tvz=dir.z*pace
    }
+   if(shielding&&rival){
+    const away=offset.set(p.x-rival.defender.x,0,p.z-rival.defender.z).normalize()
+    const exposed=dx*away.x+dz*away.z
+    const load=clamp((.36-exposed)*2.7,0,1.35)
+    tvx=tvx*.52+away.x*load;tvz=tvz*.52+away.z*load
+   }
+   if(rival?.carrying){rival.reclaim();$('tip').textContent=rival.result;messageUntil=time+1}
    const mass=body.mass()
    const dvx=tvx-ball.vx,dvz=tvz-ball.vz
    body.applyImpulse({x:mass*dvx,y:0,z:mass*dvz},true)
@@ -320,9 +343,9 @@ let duel:Duel|undefined,trainingDuel=false
 const marker=shadows[0].clone();marker.visible=false;scene.add(marker)
 let detailView=false
 let previousBall=new T.Vector3(),ballReady=false
-function render(dt:number){
- const p=player
- ballMesh.position.set(ball.x,ball.y,ball.z)
+function render(dt:number,alpha=1){
+ const p=actor.root.position
+ ballMesh.position.set(ball.x,ball.y,ball.z).lerp(previous,1-alpha)
  center.copy(ballMesh.position)
  if(!ballReady||dt>=1){previousBall.copy(center);ballReady=true}
  const dx=center.x-previousBall.x,dz=center.z-previousBall.z
@@ -332,23 +355,28 @@ function render(dt:number){
  marker.visible=trainingDuel
  if(duel)marker.position.set(duel.defender.x,.006,duel.defender.z)
  shadows[0].position.set(p.x,.006,p.z)
- shadows[1].position.set(ball.x,.009,ball.z)
+ shadows[1].position.set(center.x,.009,center.z)
  actor.feet.forEach((f,i)=>{shadows[i+2].position.set(f.x,.012,f.z);shadows[i+2].material.opacity=clamp(1-f.y*2,0,1)})
- const targetX=p.x+(trainingDuel?clamp((duel!.defender.x-p.x)*.5,-.6,1.9):0)+clamp(ball.x-p.x,-1,1)*.075, targetZ=p.z+clamp(ball.z-p.z,-1,1)*.075
+ const targetX=p.x+(trainingDuel?(duel!.actor.root.position.x-p.x)*.5:0)+clamp(ball.x-p.x,-1,1)*.075, targetZ=p.z+(trainingDuel?(duel!.actor.root.position.z-p.z)*.5:0)+clamp(ball.z-p.z,-1,1)*.075
  focus.x=T.MathUtils.damp(focus.x,targetX,10,dt)
  focus.z=T.MathUtils.damp(focus.z,targetZ,10,dt)
  const factor=Math.max(1,.77/cam.aspect)
- const distance=Math.max((wide?7:detailView?2.12:2.86)*factor,trainingDuel?(Math.abs(duel!.defender.x-p.x)+1.4)/(.84*cam.aspect):0)
+ const wanted=Math.max((wide?7:detailView?2.12:2.86)*factor,trainingDuel?Math.max((Math.abs(duel!.defender.x-p.x)+1.6)/(.78*cam.aspect),(Math.abs(duel!.defender.z-p.z)+1.5)*2):0)
+ viewDistance=viewDistance?T.MathUtils.damp(viewDistance,wanted,7,dt):wanted
+ const distance=viewDistance
  eye.set(focus.x,(wide?2.1:detailView?1.18:1.55)+distance*.44,focus.z+distance)
  cam.position.copy(eye);cam.lookAt(focus.x,wide?.72:detailView?.85:1.00,focus.z);renderer.render(scene,cam)
- const v=Math.hypot(p.vx,p.vz)
- $('gap').textContent=lastGap.toFixed(2).replace('.',',')+' m'
- $('pace').textContent=v<.1?'Arrêt':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
+ const v=Math.hypot(player.vx,player.vz)
+ const gapText=lastGap.toFixed(2).replace('.',',')+' m'
+ if($('gap').textContent!==gapText)$('gap').textContent=gapText
+ const pace=shielding?'Protection':v<.1?'Arrêt':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
+ if($('pace').textContent!==pace)$('pace').textContent=pace
 }
+let chest:T.Object3D
 async function start(){
  await R.init();await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true)])
  actor=createActor(0,{skin:2,hair:2,number:10,training:true})
- scene.add(actor.root)
+ scene.add(actor.root);poses.push(poseBuffer(actor.root));chest=actor.root.getObjectByName("chest")!
  world=new R.World({x:0,y:-9.81,z:0});world.timestep=step
  const wall=(x:number,y:number,z:number,a:number,b:number,c:number)=>{
   world.createCollider(R.ColliderDesc.cuboid(a,b,c).setTranslation(x,y,z).setRestitution(.62).setFriction(.08))
@@ -360,7 +388,7 @@ async function start(){
  reset();$('loading').hidden=true
  $('reset').onclick=reset
  $('duel').onclick=()=>{
-  if(!duel){duel=new Duel(player);scene.add(duel.actor.root)}
+  if(!duel){duel=new Duel(player);scene.add(duel.actor.root);poses.push(poseBuffer(duel.actor.root))}
   trainingDuel=!trainingDuel;wide=trainingDuel;detailView=false
   $('duel').textContent=trainingDuel?'Solo':'1 contre 1'
   $('camera').textContent=wide?'Vue large':'Vue proche'
@@ -387,13 +415,19 @@ async function start(){
  function animate(now:number){
   const real=clamp((now-prev)/1000,0,.1);prev=now
   accum+=real*(slow?.5:1);const input=controls.sample()
-  while(accum>=step){tick(input);accum-=step}
-  render(real)
+  while(accum>=step){
+   if(accum<step*2){previous.set(ball.x,ball.y,ball.z);for(const pose of poses)pose.save()}
+   tick(input);accum-=step
+  }
+  const alpha=accum/step
+  for(const pose of poses)pose.display(alpha)
+  render(real,alpha)
+  for(const pose of poses)pose.restore()
   elapsed+=real;frames++
   if(elapsed>2){const fps=frames/elapsed;if(fps<42&&scale>.57){scale*=.85;resize()}elapsed=frames=0}
   requestAnimationFrame(animate)
  }
  requestAnimationFrame(animate)
 }
-function snapshot(){return {feints:shoulder.count,shoulder:shoulder.side,result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hit:plan.hit}:null}}
+function snapshot(){return {shielding,duel:trainingDuel&&duel?{steals:duel.steals,beaten:duel.beaten,recoveries:duel.recoveries,carrying:duel.carrying,d:{...duel.defender}}:null,feints:shoulder.count,shoulder:shoulder.side,result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hit:plan.hit}:null}}
 start().catch(e=>{$('loading').textContent='Impossible de charger le laboratoire. Recharge la page.';console.error(e)})

@@ -94,3 +94,14 @@ Générer le modèle dédié du lab avec `python tools/players.py --training` (N
 [Avant](tests/results/clearance-before.json) · [Après](tests/results/clearance-after.json)
 
 Les 42 changements de côté ont réussi. Sur les 80 séquences serrées, une série en sprint franchit le seuil de 1 m pendant au moins 0,2 s (pic à 1,13 m). Deux passages réussis sur les 12 scénarios du duel. Ces chiffres concernent cette révision et remplacent les résultats historiques pour ces exercices. Tests Chromium avec écran tactile émulé.
+
+## Duel continu
+Cette révision remplace les anciennes fins automatiques du duel. Seul Replacer relance volontairement la situation en cours. Maintenir Protéger (F) à proximité du ballon et orienter le joystick pour placer le corps entre le défenseur et le ballon. Freiner reste prioritaire. La protection ralentit la conduite et laisse le ballon accessible du côté exposé.
+
+Le défenseur observe les mouvements avec retard, presse, revient et conduit après interception. Les deux joueurs disposent d'un court délai après récupération pour limiter les reprises en boucle. Le rendu interpole les poses et le ballon entre deux pas physiques. L'anticrénelage multisample est désactivé sur écran tactile.
+
+Tests Chromium à lancer avec node dans web-chapter
+- tests/one-v-one.mjs vérifie 12 trajectoires et la poursuite du jeu.
+- tests/continuous.mjs vérifie une perte puis une reprise sans réinitialisation. La poursuite directe au sprint a récupéré à 13,70 s après une perte à 0,72 s.
+- tests/lab-mobile.mjs vérifie le multitouch sur le site.
+- tests/pacing.mjs échantillonne requestAnimationFrame pendant 5,5 s. SwiftShader, largeur interne 609 px, environ 25 images/s, médiane 33 ms, 95e centile 83 ms. Les pointes persistent. Aucun résultat Safari physique.

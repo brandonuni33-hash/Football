@@ -20,12 +20,12 @@ const rows=await page.evaluate(()=>{
   l.series(n,{x:.7,z:0})
   if(n)l.series(30,{x:.5,z:.78})
   l.series(150,{x:1,z:0})
-  const s=l.snapshot();rows.push([n,s.result,s.p.x,s.gap])
+  const s=l.snapshot();rows.push([n,s.duel.steals,s.duel.beaten,s.time])
  }
  l.reset();l.advance(40,{x:.7,z:0})
  return rows
 })
 console.log(rows,errors)
 await page.screenshot({path:'captures/lab/duel.png'})
-if(errors.length||rows[0][1]!=='Ballon intercepté'||!rows.some(r=>r[1]==='Défenseur éliminé'))throw Error('duel')
+if(errors.length||!rows[0][1]||!rows.some(r=>r[2])||rows.some(r=>r[3]<2.49))throw Error('duel')
 }finally{await browser.close();await server.close()}
