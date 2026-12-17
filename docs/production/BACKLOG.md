@@ -17,3 +17,8 @@ R10 | P0 exploitation, 07 | Pic de matchs, hébergement non chiffré | Essai 100
 R11 | P1 direction artistique, 02 | Changement de rig modifiant les contacts | Comparatif pieds et inventaire des droits avant substitution
 
 Ordre proposé pour la prochaine mission après accord. Figer les SHA et reproduire les tests sous Node déclaré. Mesurer ensuite les ralentissements sur téléphone. Comparer enfin pressing et protection avec des trajectoires identiques. Ne modifier aucun réglage pendant l'établissement de ces références.
+
+### Revue personnage A.01
+- B après validation artistique — contrôler les jonctions cou, manches, bassin, les boucles faciales et les mains en flexion extrême. Relever les points d'appui des chaussures et les comparer aux volumes historiques.
+- C après déformations — vérifier le transfert de poids et l'instant de contact sur vidéo et trajectoires physiques.
+- D après validation du mouvement — réduire la densité des boucles de cheveux, regrouper les matériaux et mesurer les niveaux de détail sur 22 acteurs. Maintenir le modèle actuel comme référence.

@@ -1,0 +1,207 @@
+{
+  "height_m": 1.77,
+  "vertices_blender": 136257,
+  "triangles": 267262,
+  "glb_bytes": 10082116,
+  "meshes": 39,
+  "primitives": 51,
+  "exported_materials": 20,
+  "textures": 1,
+  "components": {
+    "01 • Visage": {
+      "quads": 12544,
+      "other_faces": 2,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "02 • Oreilles": {
+      "quads": 1802,
+      "other_faces": 16,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "03 • Yeux": {
+      "quads": 1456,
+      "other_faces": 0,
+      "nonmanifold_edges_including_open_borders": 224
+    },
+    "04 • Paupières": {
+      "quads": 3024,
+      "other_faces": 20,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "05 • Sourcils": {
+      "quads": 450,
+      "other_faces": 4,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "06 • Nez": {
+      "quads": 126,
+      "other_faces": 4,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "07 • Lèvres": {
+      "quads": 304,
+      "other_faces": 2,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "08 • Dégradé": {
+      "quads": 1050,
+      "other_faces": 0,
+      "nonmanifold_edges_including_open_borders": 100
+    },
+    "09 • Boucles": {
+      "quads": 52506,
+      "other_faces": 1154,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "10 • Cou": {
+      "quads": 1560,
+      "other_faces": 2,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "11 • Maillot": {
+      "quads": 6080,
+      "other_faces": 0,
+      "nonmanifold_edges_including_open_borders": 320
+    },
+    "12 • Bord côte": {
+      "quads": 1344,
+      "other_faces": 0,
+      "nonmanifold_edges_including_open_borders": 384
+    },
+    "13 • Surpiqûres": {
+      "quads": 5005,
+      "other_faces": 22,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "15 • Bras D": {
+      "quads": 5078,
+      "other_faces": 6,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "15 • Bras G": {
+      "quads": 5078,
+      "other_faces": 6,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "16 • Manche D": {
+      "quads": 1320,
+      "other_faces": 0,
+      "nonmanifold_edges_including_open_borders": 176
+    },
+    "16 • Manche G": {
+      "quads": 1320,
+      "other_faces": 0,
+      "nonmanifold_edges_including_open_borders": 176
+    },
+    "17 • Passepoil": {
+      "quads": 3304,
+      "other_faces": 16,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "20 • Ongles D": {
+      "quads": 544,
+      "other_faces": 10,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "20 • Ongles G": {
+      "quads": 544,
+      "other_faces": 10,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "21 • Jambes D": {
+      "quads": 2560,
+      "other_faces": 2,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "21 • Jambes G": {
+      "quads": 2560,
+      "other_faces": 2,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "22 • Chaussettes D": {
+      "quads": 2016,
+      "other_faces": 0,
+      "nonmanifold_edges_including_open_borders": 84
+    },
+    "22 • Chaussettes G": {
+      "quads": 2016,
+      "other_faces": 0,
+      "nonmanifold_edges_including_open_borders": 84
+    },
+    "23 • Short": {
+      "quads": 1056,
+      "other_faces": 2,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "23 • Short D": {
+      "quads": 1944,
+      "other_faces": 0,
+      "nonmanifold_edges_including_open_borders": 216
+    },
+    "23 • Short G": {
+      "quads": 1944,
+      "other_faces": 0,
+      "nonmanifold_edges_including_open_borders": 216
+    },
+    "24 • Empeigne D": {
+      "quads": 1720,
+      "other_faces": 2,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "24 • Empeigne G": {
+      "quads": 1720,
+      "other_faces": 2,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "25 • Semelle D": {
+      "quads": 1152,
+      "other_faces": 2,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "25 • Semelle G": {
+      "quads": 1152,
+      "other_faces": 2,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "26 • Crampons D": {
+      "quads": 500,
+      "other_faces": 20,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "26 • Crampons G": {
+      "quads": 500,
+      "other_faces": 20,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "27 • Coutures D": {
+      "quads": 1150,
+      "other_faces": 20,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "27 • Coutures G": {
+      "quads": 1150,
+      "other_faces": 20,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "28 • Marquage D": {
+      "quads": 216,
+      "other_faces": 8,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "28 • Marquage G": {
+      "quads": 216,
+      "other_faces": 8,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "29 • Lacets D": {
+      "quads": 1120,
+      "other_faces": 28,
+      "nonmanifold_edges_including_open_borders": 0
+    },
+    "29 • Lacets G": {
+      "quads": 1120,
+      "other_faces": 28,
+      "nonmanifold_edges_including_open_borders": 0
+    }
+  }
+}

@@ -15,3 +15,7 @@ Phase 00 | Audit documentaire produit | Arbitrage créatif en attente
 Le relevé [BRANCHES](BRANCHES.md) précède la création de audit/phase-00-production. Quatre dépôts actifs, 137 branches dont 133 comparées à leur branche principale. 43 branches de Football, 18 de RigLab-Agent, 8 du lab Godot et 7 du lab Unity comportent des commits propres. Un différentiel n'établit pas l'unicité fonctionnelle. Le cinquième dépôt Street est vide. Les autres projets du compte ne sont pas attribués à STP sans preuve. Aucun audit ligne à ligne de toutes les révisions ni certification des binaires secondaires.
 
 Aucun code, déploiement, schéma ou historique modifié par cette branche documentaire. Revenir au [plan](MASTER_PLAN.md) pour les critères de passage.
+
+## Master Character V1 · A.01
+
+[Revue de modélisation](../../art/master-v1/README.md) dans une branche artistique isolée. Maillage source, atlas et export statique testés dans Blender et Three.js. Décision artistique attendue. Aucune modification du chapitre ou du laboratoire de duel. Les étapes B à D n'ont pas démarré.

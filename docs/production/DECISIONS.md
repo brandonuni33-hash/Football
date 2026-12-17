@@ -11,3 +11,6 @@ D04 | Prototype réseau à deux avant 100 utilisateurs, serveur autoritaire | Is
 D05 | Qualifier d'abord iPhone 13 Safari selon TESTS | La simulation à 60 Hz ne mesure pas l'affichage | Accord sur appareil minimal et budgets
 
 Pour chaque arbitrage, ajouter date, auteur, périmètre, réponse, preuve, SHA et condition de retour arrière. Ne pas réécrire l'historique. Une décision technique sur une interface ne valide pas les sensations du jeu.
+
+### A.01 · En attente de validation créative
+La planche de référence 18–20 ans guide le gabarit adulte de 1,77 m. Le héros du prologue reste à 14 ans. Confirmer l'identité, les volumes et la tenue avant d'investir dans les déformations. Cette décision n'autorise aucun remplacement en jeu.
