@@ -164,6 +164,12 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
    hips.position.y-=.051*load
    hips.position.x-=frame.contact.side*.042*load
    chest.rotateZ(frame.contact.side*.066*load)
+   if(frame.contact.surface==='inside'&&!frame.contact.pivot){
+    const twist=frame.contact.side*frame.contact.weight
+    hips.rotateY(twist*(.18+.23*(frame.contact.sweep??0)))
+    chest.rotateY(-twist*.16)
+    arms[frame.contact.side===1?1:0].rotateZ(-twist*.24)
+   }
   }
   if(frame?.training){
    const c=frame.contact

@@ -50,7 +50,7 @@ export class SupportLeg {
   const stationary=!running&&gesture<.25
   const grounded=!!input.ball&&(stationary||((running&&t<stance)&&gesture<.56))
   let pin=stationary?1:1-smoothstep(t,stance*.60,stance)
-  const support=input.training&&input.contact&&input.contact.side!==side&&(input.contact.pivot||input.contact.surface==='sole'||!!input.contact.cut)
+  const support=input.training&&input.contact&&input.contact.side!==side&&(input.contact.pivot||input.contact.surface==='inside'||input.contact.surface==='sole'||!!input.contact.cut)
   if(support){
    if(!this.planted){
     const cut=input.contact!.cut
@@ -106,6 +106,13 @@ export class SupportLeg {
    ankle.set(precise.x,precise.y,precise.z).applyMatrix4(input.inverse)
    ankle.sub(offset.copy(normal).applyQuaternion(aim).multiplyScalar(BALL_RADIUS))
    ankle.sub(offset.copy(pad).applyQuaternion(aim))
+   if(precise.surface==='inside'&&!precise.pivot){
+    // Open the knee on approach, sweep across after contact. Preserve the impact pose.
+    const sweep=precise.sweep??0
+    ankle.x+=side*(sweep>0?.14:.082)*sweep
+    ankle.y+=Math.abs(sweep)*.055
+    ankle.z-=Math.max(0,sweep)*.11
+   }
    target.lerp(ankle,precise.weight)
    footQ.slerp(aim,precise.weight)
    if(precise.weight>.2)this.locked=false
@@ -173,7 +180,7 @@ export class SupportLeg {
   const along=(A*A-B*B+d*d)/(2*d)
   const height=Math.sqrt(Math.max(0,A*A-along*along))
   // Project the forward knee guide onto the plane normal to hip–ankle.
-  pole.set(.13*side,0,1).applyQuaternion(pelvis.quaternion)
+  pole.set(side*(.13+(precise?.side===side&&precise.surface==='inside'?.29*precise.weight:0)),0,1).applyQuaternion(pelvis.quaternion)
   pole.addScaledVector(direction,-pole.dot(direction)).normalize()
   knee.copy(hip).addScaledVector(direction,along).addScaledVector(pole,height)
   target.copy(hip).addScaledVector(direction,d)

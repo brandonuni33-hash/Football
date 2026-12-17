@@ -16,7 +16,7 @@ export const skins = [0xf1c7a5,0xc9875f,0x8a573e,0x4e3128]
 export const cuts = ['Très court','Waves','Boucles hautes','Dreads courtes','Tresses','Mi-longs']
 export const shades = [0x322830,0x684636,0xe9c687,0xf2eee3,0xba6046]
 export type Look = {
-  skin?: number; hair?: number; hairColor?: number
+  training?:boolean; skin?: number; hair?: number; hairColor?: number
   left?: boolean; shirt?: number; shorts?: number; number?: number
 }
 export type Actor = {
@@ -43,7 +43,7 @@ export function createActor(index:number,look:Look={}): Actor {
   const shirt=look.shirt??kit
   const trim=index===0?0xffffff:index>=6?0x132444:index<3?0x90d6ff:0xffe6af
   const palette=[0xffffff,skin,look.hairColor??shades[color],shirt,look.shorts??bottom,
-    trim,boots,index===0?0xffffff:shirt,index>=6?0xf9f8ef:skin,0x151a2e,0xeeeae0].map(c=>new THREE.Color(c))
+    trim,look.training?0xff6226:boots,index===0?0xffffff:shirt,index>=6?0xf9f8ef:skin,0x151a2e,look.training?0x20243b:0xeeeae0].map(c=>new THREE.Color(c))
   const model=clone(library.scene) as THREE.Group
   const root=new THREE.Group()
   model.scale.set(width,height,width)
@@ -72,6 +72,25 @@ export function createActor(index:number,look:Look={}): Actor {
       geo.computeVertexNormals()
     }
     geometries.push(geo)
+    if(look.training&&mesh.name==='Quartier'){
+      // Sculpt in bind space to preserve skin weights and the ankle contact points.
+      const pos=geo.getAttribute('position')
+      const bell=(u:number)=>Math.exp(-u*u)
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),sg=Math.sign(x)
+        if(y>.11&&y<.786){
+          const thigh=bell((y-.57)/.092),calf=bell((y-.294)/.069)
+          const axis=sg*.087,outer=(x-axis)*sg
+          const shape=1+.12*thigh+.075*calf+.052*bell((y-.474)/.034)
+          const quad=bell((outer+.027)/.027)*bell((y-.525)/.036)*Math.max(0,z)
+          pos.setXYZ(i,axis+(x-axis)*shape,y,z*(1+.085*thigh)+.11*quad-.008*calf*Number(z<0))
+        }else if(y>1.04&&y<1.36){
+          const shoulder=bell((y-1.265)/.08)
+          pos.setXYZ(i,x*(1+.046*shoulder),y,z*(1+.065*shoulder))
+        }
+      }
+      geo.computeVertexNormals()
+    }
     const source=geo.getAttribute('color')
     const colors=new THREE.BufferAttribute(new Float32Array(source.count*3),3)
     const panels=new THREE.BufferAttribute(new Float32Array(source.count),1)

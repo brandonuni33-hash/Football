@@ -67,3 +67,13 @@ La dernière intention du joystick peut relancer une préparation avant la touch
 En conduite sans sprint, orienter le stick latéralement à environ mi-course puis ressortir franchement de l'autre côté. Détection sur axe local, amplitude initiale entre 24 et 58 %, retour opposé au-delà de 58 % entre 50 et 200 ms. L'inclinaison commence dès le premier mouvement, sans période d'attente. La commande maintenue conserve la direction demandée. La feinte n'empêche pas une touche si elle intervient pendant le mouvement. Une temporisation de 420 ms limite uniquement la répétition de la feinte. Le défenseur observe le déplacement visible du torse avec retard. Aucun étourdissement automatique.
 
 À vitesse de course, une forte déviation raccourcit le pas d'approche, fléchit le bassin et limite l'impulsion de sortie. L'élan du sprint conserve plus de longueur. Tester avec node tests/hooks.mjs. Les dix cas couvrent deux côtés et cinq commandes. [Résultats](tests/results/hooks.json) et [poses](tests/results/shoulder.jpg). Les écarts mesurés sont entre les centres horizontaux du corps et du ballon sur les 22 pas suivant le geste initial. Les tests injectent les axes à 60 Hz. Ils ne mesurent ni la facilité au pouce ni les faux positifs en jeu libre.
+
+## Intérieurs et vue Appuis
+
+Cette version remplace la semelle en mouvement sur les anciens pivots lents. La semelle est réservée à Freiner ou à un relâchement prolongé (plus de 130 ms avant préparation). Les changements latéraux conservent brièvement un axe de référence pour identifier le pied opposé à la sortie. Un intérieur rapide ouvre le genou, charge l'autre jambe et accompagne le ballon vers l'intérieur. Les tests de pivot vérifient désormais l'intérieur à la marche et l'extérieur en course, avec un test séparé de la semelle au freinage.
+
+En solo, toucher Vue proche pour passer en Vue appuis puis Vue large. La variante du maillage est réalisée au chargement sur une copie du GLB. Volumes des épaules, cuisses, genoux et mollets ajustés, chaussures orange et semelles sombres. Le squelette est conservé. Le pied et le ballon peuvent encore se masquer ou se chevaucher selon l'angle.
+
+Exécuter node tests/inside.mjs. Six séries de huit changements, avec deux pas au neutre entre chaque commande. Douze semelles avant, zéro après. 36 intérieurs de chaque côté et deux touches du cou-de-pied. Un changement peut comporter plusieurs contacts. Tests sur Chromium émulé.
+
+[Comparaison](tests/results/compare-inside.jpg) · [Vue appuis](tests/results/inside.jpg) · [Avant](tests/results/inside-before.json) · [Après](tests/results/inside-after.json)

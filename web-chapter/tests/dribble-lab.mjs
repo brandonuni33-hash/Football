@@ -68,11 +68,11 @@ for(const k of ['walk','jog','run','sprint']){
 assert(snapshots.sprint.peakGap<1.15,'sprint gap')
 assert(snapshots.walk.peakGap<snapshots.run.peakGap,'pace-dependent control')
 assert(snapshots.turn.contacts.some(h=>h.surface==='inside'),'inside turn')
-assert(snapshots.outside.contacts.some(h=>h.surface==='outside'),'outside turn')
+assert(snapshots.outside.contacts.some(h=>h.surface==='inside'),'lateral transfer')
 assert(snapshots.stop.contacts.some(h=>h.surface==='sole'),'sole stop')
 for(const [name,s] of Object.entries(snapshots))if(name.startsWith('pivot')){
  const pull=s.contacts.find(h=>h.pivot)
- assert(pull && pull.surface===(name.startsWith('pivot0.38')?'sole':'outside') && s.contacts.some(h=>h.time>pull.time+.25)&&s.ball.vx<0&&s.gap<.85&&s.peakGap<1,name)
+ assert(pull && pull.surface===(name.startsWith('pivot0.38')?'inside':'outside') && s.contacts.some(h=>h.time>pull.time+.25)&&s.ball.vx<0&&s.gap<.85&&s.peakGap<1,name)
 }
 assert(errors.length===0,'JS errors')
 console.log('All contact assertions passed')

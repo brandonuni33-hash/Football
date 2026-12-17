@@ -47,6 +47,7 @@ type Hit={pivot:boolean,time:number,side:Side,surface:Surface,error:number,align
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
 let shoulder=new Shoulder()
+let neutral=0,axisX=1,axisZ=0,lastCut=-2,inside:Side|0=0
 let entrySpeed=0,exitSide=0
 let plan:Plan|null=null,recovery=0,collect=0,time=0,cooldown=0,snap=true,failed=0
 let lastGap=0,peakGap=0,positionUpdates=0,freeSteps=0
@@ -61,6 +62,7 @@ function syncBall(){
 function reset(){
  shoulder=new Shoulder()
  controls.reset();plan=null;time=cooldown=failed=peakGap=positionUpdates=freeSteps=0;events.length=0
+ neutral=0;lastCut=-2;inside=0;axisX=1;axisZ=0
  lastGap=.43;collect=recovery=0
  Object.assign(player,{x:-9,z:0,vx:0,vz:0,fx:1,fz:0,action:'idle',actionTime:0})
  body.setTranslation({x:-8.57,y:radius+.001,z:.045},true)
@@ -92,6 +94,15 @@ function tick(input:Input){
     !collect&&!recovery&&alongPath>-.49&&Math.abs(cross)>.35
  const fake=shoulder.update(step,magnitude,ux,uz,p.fx,p.fz,
   !input.sprint&&!input.brake&&speed>.65&&gap<.69&&!recovery&&!collect&&time-(events.at(-1)?.time??-10)<.84)
+ // Keep the approach axis through a short sequence, even as the pelvis turns.
+ neutral=desiredSpeed<.1?neutral+step:0
+ if(time-lastCut>.74){axisX=p.fx;axisZ=p.fz;inside=0}
+ const across=ux*axisZ-uz*axisX
+ if(desiredSpeed>.2&&Math.abs(across)>.35&&gap<.85&&(sideChange||inside)){
+  const next=across>0?-1:1
+  if(next!==inside){lastCut=time;inside=next}
+ }
+ const transfer=inside&&time-lastCut<.47&&Math.abs(across)>.29&&across*inside<0&&desiredSpeed>.15?inside:0
  const intent=sideChange?cross:0
  const sharp=sideChange&&!input.sprint?smoothstep(1-alongPath,.14,.95):0
  let targetSpeed=desiredSpeed,moveX=ux,moveZ=uz
@@ -187,18 +198,18 @@ function tick(input:Input){
  if(!plan&&recovery<.17&&cooldown===0&&ball.y<.24){
   const along=dx*ux+dz*uz,closing=(p.vx-ball.vx)*ux+(p.vz-ball.vz)*uz
   const reach=sideChange&&magnitude<.59?.635:sideChange?.55-.032*sharp:(speedBall<.2?.47:.34)+.031*v+(recent&&dot<.8?.115:0)
-  const acceptable=collect?dist<(entrySpeed>1.8?.435:.55):stopping?dist<.56&&(speedBall>.15||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
+  const acceptable=collect?dist<(entrySpeed>1.8?.435:.55):stopping?(input.brake||neutral>.13)&&dist<.56&&(speedBall>.15||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
    (sideChange||along>-.1||dist<.39) && (sideChange||dist<.35||closing>.15||speedBall<.5)
   if(acceptable){
    const cut=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
    // Reach across the body only if the ball is close to the preferred boot.
    const weak=lateral*preferred<-.125 || (!sideChange&&Math.abs(lateral)<.12 && cut*preferred<-.68)
-   const side:Side=weak?(preferred===1?-1:1):preferred
+   const side:Side=transfer||(weak?(preferred===1?-1:1):preferred)
    const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
-   const hook=collect&&entrySpeed>1.8&&turn*side>-.38
-   const surface:Surface=hook?'outside':collect||stopping?'sole':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'
+   const hook=collect&&!transfer&&entrySpeed>1.8&&turn*side>-.38
+   const surface:Surface=stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'
    const spec=bootSurface(side,surface)
-   plan={cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
+   plan={cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
   }
  }
  let ct:ContactTarget|undefined
@@ -217,7 +228,7 @@ function tick(input:Input){
    const release=sole&&stopping?.55:sole&&recovery?.075:plan.cut?.045:.025
    const weight=1-smoothstep(plan.hold,release,release+.115)
    if(weight<=0){plan=null;cooldown=.035}
-   else ct={cut:plan.cut,pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
+   else ct={sweep:plan.hit?-smoothstep(plan.hold,0,.115):1-smoothstep(plan.age,0,.083),cut:plan.cut,pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
   }else{
    if(stopping&&plan.surface!=='sole' || !collect&&!stopping&&plan.surface==='sole'){plan=null}
    else {
@@ -229,7 +240,8 @@ function tick(input:Input){
      const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
      if(plan.age<.075){
       if(intent)plan.cut=intent
-      plan.surface=Math.abs(turn)>.27?(turn*plan.side>0?'outside':'inside'):'laces'
+      if(transfer)plan.side=transfer
+      plan.surface=transfer?'inside':Math.abs(turn)>.27?(turn*plan.side>0?'outside':'inside'):'laces'
       plan.yaw=bootSurface(plan.side,plan.surface).yaw
      }
     }
@@ -237,7 +249,7 @@ function tick(input:Input){
     // Only predict during preparation; at impact aim at the actual ball.
     const lead=(1-prep)*.035
     const weight=prep*(1-smoothstep(plan.age,.21,.30))
-    ct={cut:plan.cut,pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:ball.x+ball.vx*lead,y:ball.y,z:ball.z+ball.vz*lead,yaw:plan.yaw}
+    ct={sweep:plan.hit?-smoothstep(plan.hold,0,.115):1-smoothstep(plan.age,0,.083),cut:plan.cut,pivot:plan.pivot,side:plan.side,surface:plan.surface,weight,x:ball.x+ball.vx*lead,y:ball.y,z:ball.z+ball.vz*lead,yaw:plan.yaw}
    }
   }
  }
@@ -264,7 +276,7 @@ function tick(input:Input){
     tvx=ux*pull+exitSide*Math.cos(rootYaw)*.35;tvz=uz*pull-exitSide*Math.sin(rootYaw)*.35
     collect=0;recovery=.39
    }else if(plan.surface!=='sole'){
-    const assist=plan.cut?.13-.07*sharp:.3
+    const assist=plan.surface==='inside'?.07:plan.cut?.13-.07*sharp:.3
     const dir=new T.Vector3(plan.dirX,0,plan.dirZ).multiplyScalar(1-assist).addScaledVector(normal,assist)
     // Keep a straight touch on the strong side without accumulating lateral drift.
     const lane=lateral*preferred
@@ -304,6 +316,7 @@ function tick(input:Input){
 }
 let duel:Duel|undefined,trainingDuel=false
 const marker=shadows[0].clone();marker.visible=false;scene.add(marker)
+let detailView=false
 let previousBall=new T.Vector3(),ballReady=false
 function render(dt:number){
  const p=player
@@ -323,16 +336,16 @@ function render(dt:number){
  focus.x=T.MathUtils.damp(focus.x,targetX,10,dt)
  focus.z=T.MathUtils.damp(focus.z,targetZ,10,dt)
  const factor=Math.max(1,.77/cam.aspect)
- const distance=Math.max((wide?7:3.25)*factor,trainingDuel?(Math.abs(duel!.defender.x-p.x)+1.4)/(.84*cam.aspect):0)
- eye.set(focus.x,2.1+distance*.44,focus.z+distance)
- cam.position.copy(eye);cam.lookAt(focus.x,.72,focus.z);renderer.render(scene,cam)
+ const distance=Math.max((wide?7:detailView?2.12:2.86)*factor,trainingDuel?(Math.abs(duel!.defender.x-p.x)+1.4)/(.84*cam.aspect):0)
+ eye.set(focus.x,(wide?2.1:detailView?1.18:1.55)+distance*.44,focus.z+distance)
+ cam.position.copy(eye);cam.lookAt(focus.x,wide?.72:detailView?.85:1.00,focus.z);renderer.render(scene,cam)
  const v=Math.hypot(p.vx,p.vz)
  $('gap').textContent=lastGap.toFixed(2).replace('.',',')+' m'
  $('pace').textContent=v<.1?'Arrêt':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
 }
 async function start(){
  await R.init();await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors()])
- actor=createActor(0,{skin:2,hair:2,number:10})
+ actor=createActor(0,{skin:2,hair:2,number:10,training:true})
  scene.add(actor.root)
  world=new R.World({x:0,y:-9.81,z:0});world.timestep=step
  const wall=(x:number,y:number,z:number,a:number,b:number,c:number)=>{
@@ -346,13 +359,17 @@ async function start(){
  $('reset').onclick=reset
  $('duel').onclick=()=>{
   if(!duel){duel=new Duel(player);scene.add(duel.actor.root)}
-  trainingDuel=!trainingDuel;wide=trainingDuel
+  trainingDuel=!trainingDuel;wide=trainingDuel;detailView=false
   $('duel').textContent=trainingDuel?'Solo':'1 contre 1'
   $('camera').textContent=wide?'Vue large':'Vue proche'
   reset()
  }
  $('foot').onclick=()=>{preferred=preferred===1?-1:1;$('foot').textContent='Pied fort : '+(preferred===1?'gauche':'droit')}
- $('camera').onclick=()=>{wide=!wide;$('camera').textContent=wide?'Vue large':'Vue proche'}
+ $('camera').onclick=()=>{if(trainingDuel)wide=!wide
+  else if(wide)wide=false
+  else if(detailView){detailView=false;wide=true}
+  else detailView=true
+  $('camera').textContent=wide?'Vue large':detailView?'Vue appuis':'Vue proche'}
  $('slow').onclick=()=>{slow=!slow;$('slow').textContent=slow?'0,5×':'1×'}
  if(practice){
   Object.assign(window,{__lab:{
