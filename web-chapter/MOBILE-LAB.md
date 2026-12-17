@@ -101,3 +101,19 @@ Ne pas promouvoir la prévisualisation ni modifier les domaines de production.
 - Les mesures sont celles d'un navigateur émulé avec un rendu logiciel.
   Les i/s d'un téléphone, la sensation des appuis et le rendu thermique
   après plusieurs minutes nécessitent un test sur appareil physique.
+
+## V4.1 : retournement face/dos entre deux images
+
+La capture iPhone montre un retournement de 180° entre deux images successives,
+même à l’arrêt. À ne pas confondre avec la cadence d’affichage : la même capture
+montre 29 i/s en Auto sur une partie de l’essai. L’orientation de l’acteur
+était restaurée à partir d’un quaternion après le rendu. En ordre XYZ, au-delà
+de 90° autour de Y, la conversion peut représenter le même cap à l’aide de deux
+rotations X et Z à 180°. La mise à jour suivante ne changeait que Y : elle gardait
+donc les deux autres rotations et retournait le corps. La racine utilise
+désormais l’ordre YXZ et la mise à jour de cap remet explicitement X/Z à zéro.
+
+`node tests/dribble-render-yaw.mjs` vérifie la conversion autour des seuils,
+puis boucle de rendu + déplacements + arrêt dans quatre directions en portrait.
+La V4.1 ne change pas la physique ni les réglages graphiques et ne promet pas
+60 i/s sur un appareil non testé.

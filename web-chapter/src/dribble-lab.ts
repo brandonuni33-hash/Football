@@ -282,7 +282,7 @@ function tick(input:Input){
    const dir=heading.step(step,input.brake?0:input.x,input.brake?0:input.z,p.vx,p.vz,!!collect||replant)
    p.fx=dir.x;p.fz=dir.z
   }
-  actor.root.rotation.y=heading.yaw
+  actor.root.rotation.set(0,heading.yaw,0,'YXZ')
  }
  const rootYaw=actor.root.rotation.y
  const dx=ball.x-p.x,dz=ball.z-p.z
@@ -469,6 +469,8 @@ let detailView=false
 const renderedFeet=['left_foot','right_foot'].map(()=>new T.Vector3())
 let footJoints:T.Object3D[]=[]
 const shoulderLocation=new T.Vector3()
+const traceForward=new T.Vector3()
+const realtimeTrace=params.has('trace')&&practice?[] as Array<{at:number;yaw:number;depth:number;vx:number;vz:number;neutral:boolean;x:number;z:number}>:null
 let previousBall=new T.Vector3(),ballReady=false
 function render(dt:number,alpha=1){
  const p=actor.root.position
@@ -548,7 +550,8 @@ async function start(){
    pose:()=>({feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),camera:cam.position.toArray(),yaw:actor.root.rotation.y,vx:player.vx,vz:player.vz}),
    graphics:()=>({width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,quality,eco})
   }})
-  return
+  if(!realtimeTrace)return
+  Object.assign(window,{__renderTrace:realtimeTrace})
  }
  let prev=performance.now(),accum=0,elapsed=0,frames=0,shown=0,renderAt=-Infinity,lowWindows=0
  function animate(now:number){
@@ -567,6 +570,12 @@ async function start(){
    const visualDt=clamp((now-renderAt)/1000,0,.10),alpha=accum/step
    for(const pose of poses)pose.display(alpha)
    render(visualDt,alpha)
+   if(realtimeTrace){
+    traceForward.set(0,0,1).applyQuaternion(actor.root.quaternion)
+    if(realtimeTrace.length>=420)realtimeTrace.shift()
+    realtimeTrace.push({at:now,yaw:Math.atan2(traceForward.x,traceForward.z),depth:traceForward.z,
+     vx:player.vx,vz:player.vz,neutral:Math.hypot(input.x,input.z)<.06,x:player.x,z:player.z})
+   }
    for(const pose of poses)pose.restore()
    renderAt=now;shown++
   }
