@@ -31,6 +31,17 @@ export function grassArt(ctx,N,seed=13){
   const g=ctx.createRadialGradient(0,0,r*.16,0,0,r);g.addColorStop(0,'#b59b655b');g.addColorStop(1,'#83764e00');ctx.fillStyle=g;ctx.fillRect(-r,-r,r*2,r*2);ctx.restore();
  }
 }
+// Small baked perimeter falloff for match-night presets. No extra light count.
+export function matchNightPitch(ctx,N){
+ const v=ctx.createRadialGradient(N*.49,N*.5,N*.12,N*.49,N*.5,N*.70);
+ v.addColorStop(0,'#1b243100');v.addColorStop(.59,'#111a2440');v.addColorStop(1,'#10151f9a');
+ ctx.fillStyle=v;ctx.fillRect(0,0,N,N);
+ for(const [x,y,a] of [[.28,.26,.18],[.73,.74,.15],[.65,.27,.11]]){
+  const spot=ctx.createRadialGradient(x*N,y*N,0,x*N,y*N,N*.34);
+  spot.addColorStop(0,`rgba(182,207,181,${a})`);spot.addColorStop(1,'#b5d4cb00');
+  ctx.fillStyle=spot;ctx.fillRect(0,0,N,N);
+ }
+}
 export function localGroundArt(p,assets={}){
  const C=palette[p.id], root=new T.Group();
  root.name='Scénographie · '+C.name;

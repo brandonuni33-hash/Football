@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {authoredGrounds, grassArt, localGroundArt} from './grounds-art.mjs';
+import {isArenaStudy,buildPhotoArena} from './arena-art.mjs';
+import {authoredGrounds, grassArt, matchNightPitch, localGroundArt} from './grounds-art.mjs';
 export const profiles={low:{rows:3,people:5,curve:18,dpr:1},medium:{rows:2,people:3,curve:32,dpr:1.35},high:{rows:1,people:2,curve:56,dpr:1.65}};
 export const spec=p=>({...p,stands:p.stands??(p.tiers?(p.roof==='side'?1:4):0),gap:p.gap??(p.tiers?6:1.5),rake:p.rake??(p.id==='dortmund'?34:28),height:p.height??1,setting:p.setting??(p.tiers?'urban':'district'),weather:p.weather??'clear',time:p.time??'day',detail:p.detail??'medium',fill:p.fill??0,material:p.material??'concrete',form:p.form??(p.roof==='oval'||p.roof==='shell'?'oval':p.roof==='wave'||p.roof==='ring'?'rounded':'straight')});
 export function pitchContract(p,format=p.length<43?'3v3':p.length<60?'5v5':p.length<85?'7v7':'11v11'){
@@ -9,14 +10,14 @@ export function pitchContract(p,format=p.length<43?'3v3':p.length<60?'5v5':p.len
 export function dispose(root){const gs=new Set(),ms=new Set(),ts=new Set(); root.traverse(o=>{if(o.isInstancedMesh)o.dispose(); if(o.geometry)gs.add(o.geometry);if(o.material)for(const m of [].concat(o.material)){ms.add(m);if(m.map)ts.add(m.map);}});gs.forEach(o=>o.dispose());ms.forEach(o=>o.dispose());ts.forEach(o=>o.dispose());}
 export function environment(raw,artAssets={}){
  const p=spec(raw), profile=profiles[p.detail]||profiles.medium, root=new T.Group(), X=p.length/2,Z=p.width/2, gap=p.gap;
- const art=authoredGrounds.has(p.id);
+ const art=authoredGrounds.has(p.id),arena=isArenaStudy(p.id)&&p.tiers>0;
  const cube=new T.BoxGeometry(), cyl=new T.CylinderGeometry(.5,.5,1,7), skin=new T.SphereGeometry(.5,8,5), batches=new Map(), dummy=new T.Object3D();
  const add=(g,mat,color,x,y,z,w,h,d,ry=0,rx=0,rz=0)=>{const key=g.uuid+mat;if(!batches.has(key))batches.set(key,{g,mat,items:[]});batches.get(key).items.push([color,x,y,z,w,h,d,ry,rx,rz]);};
  const b=(...a)=>add(cube,...a), c=(...a)=>add(cyl,...a), o=(...a)=>add(skin,...a);
  const segment=(a,d,r,color,mat='steel')=>{let v=new T.Vector3(...a),w=new T.Vector3(...d),q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),w.clone().sub(v).normalize()),e=new T.Euler().setFromQuaternion(q);c(mat,color,...v.lerp(w,.5).toArray(),r,Math.hypot(...a.map((x,i)=>x-d[i])),r,e.y,e.x,e.z);};
- const stripe=()=>{const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;const ctx=cv.getContext('2d');const colors={grass:['#426b38','#527a41'],synthetic:['#346c48','#38734c'],asphalt:['#56636b','#59666c'],gravel:['#927b61','#8b755e']};const [base,alt]=colors[p.surface]??colors.grass;if(art&&p.surface==='grass'){grassArt(ctx,1024);const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=4;return tx;}for(let i=0;i<12;i++){ctx.fillStyle=i%2?base:alt;ctx.fillRect(Math.floor(i*1024/12),0,87,1024);} let seed=7112;for(let i=0;i<145000;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;ctx.fillStyle=(seed&1)?'#bfd08b20':'#131e141e';ctx.fillRect(seed%1024,(seed>>>16)%1024,1+(seed%3===0),1);} const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;return tex;};
- const land=art?'#707450':p.setting==='rural'?'#56594c':'#656967', apron=p.surface==='asphalt'?'#696d70':'#687865';
- const border=gap+1.5, spread=art?920:315;
+ const stripe=()=>{const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;const ctx=cv.getContext('2d');const colors={grass:['#426b38','#527a41'],synthetic:['#346c48','#38734c'],asphalt:['#56636b','#59666c'],gravel:['#927b61','#8b755e']};const [base,alt]=colors[p.surface]??colors.grass;if((art||arena)&&p.surface==='grass'){grassArt(ctx,1024);if(arena&&p.time==='night')matchNightPitch(ctx,1024);const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=4;return tx;}for(let i=0;i<12;i++){ctx.fillStyle=i%2?base:alt;ctx.fillRect(Math.floor(i*1024/12),0,87,1024);} let seed=7112;for(let i=0;i<145000;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;ctx.fillStyle=(seed&1)?'#bfd08b20':'#131e141e';ctx.fillRect(seed%1024,(seed>>>16)%1024,1+(seed%3===0),1);} const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;return tex;};
+ const land=arena?'#555c60':art?'#707450':p.setting==='rural'?'#56594c':'#656967', apron=p.surface==='asphalt'?'#696d70':'#687865';
+ const border=gap+1.5, spread=art||arena?920:315;
  // Non-overlapping terrain rings: no large background triangle traverses the pitch.
  for(const side of [-1,1]){
   b('stone',apron,side*(X+border/2),-.105,0,border,.18,p.width+border*2);
@@ -36,6 +37,20 @@ export function environment(raw,artAssets={}){
   for(let n=0;n<=12;n++){const z=-gb+n*a.width/12;segment([s*X,a.height,z],[s*(X+1.6),.08,z],.017,white,'net');}
   for(let n=0;n<6;n++){const f=n/6;segment([s*(X+1.6*f),a.height*(1-f),-gb],[s*(X+1.6*f),a.height*(1-f),gb],.016,white,'net');}
   if(large){for(const [len,w] of [[16.5,40.32],[5.5,18.32]]){line(s*(X-len),0,.1,w);for(const k of [-1,1])line(s*(X-len/2),k*w/2,len,.1);}line(s*(X-11),0,.22,.22);const a=Math.acos(5.5/9.15);ring(s*(X-11),0,9.15,s>0?Math.PI-a:-a,s>0?Math.PI+a:a);}
+ }
+ if(arena){
+  const a=p.id==='dortmund'?'#dcca42':p.id==='marseille'?'#83b9dc':'#c4b14e';
+  for(const s of [-1,1])for(const k of [-1,1]){
+   c('steel','#dce4e1',s*X,.73,k*Z,.034,1.43,.034);
+   b('paint',a,s*(X+.18),1.25,k*Z,.37,.31,.033,s*k*.25);
+  }
+  for(const s of [-1,1]){
+   b('stone','#6b7a82',s*10,.068,Z+2.42,7.3,.12,2.1);
+   b('steel','#25323a',s*10,.53,Z+2.89,6.6,.64,.21);
+   for(let j=0;j<7;j++)b('paint',p.color,s*10+(j-3)*.84,.85,Z+2.61,.62,.22,.59);
+   b('steel','#879da6',s*10,1.99,Z+2.95,6.8,.12,1.41);
+   for(const k of [-1,1])b('steel','#485b64',s*10+k*3.35,1.02,Z+3.45,.09,1.99,.11);
+  }
  }
  const court=p.tiers===0;
  if(court){
@@ -83,8 +98,8 @@ export function environment(raw,artAssets={}){
   }
  };
  const sides=[{axis:0,sign:1},{axis:0,sign:-1},{axis:1,sign:-1},{axis:1,sign:1}];
- for(const e of sides.slice(0,p.stands))walk(e);
- if(p.tiers){
+ if(!arena)for(const e of sides.slice(0,p.stands))walk(e);
+ if(p.tiers&&!arena){
   const outer=gap+p.tiers*(p.rows*.84+1.8);
   const perimeter=['oval','shell','wave'].includes(p.roof)||p.form==='oval';
   if(perimeter){
@@ -129,12 +144,12 @@ export function environment(raw,artAssets={}){
    if(i<16&&!(s===1&&i===7))segment([x,.72,z],[x+2*X/16,.72,z],.085,'#79705b');
   }
  }
- const towers=p.tiers?4:2;
+ const towers=arena?0:p.tiers?4:2;
  for(let i=0;i<towers;i++){
   const h=p.tiers?Math.max(12,p.tiers*p.rows*rise+7):7,s=i%2?-1:1,k=i<2?-1:1,x=s*(X+gap+1),z=k*(Z+gap+2);
   c('steel','#778489',x,h/2,z,.33,h,.33);b('steel',trim,x,h,z,2.45,.54,.42);for(let n=0;n<5;n++)b('lamp',p.time==='night'?'#fff5cf':'#b7c1c1',x+(n-2)*.40,h,z-k*.25,.24,.31,.13);
  }
- if(!art&&p.setting!=='none'){const urban=!['rural','campus'].includes(p.setting);for(let i=0;i<10;i++){
+ if(!art&&!arena&&p.setting!=='none'){const urban=!['rural','campus'].includes(p.setting);for(let i=0;i<10;i++){
   const x=-X+i*p.length/9,z=-Z-(gap+24+p.tiers*p.rows*.84+12+i%3*3),h=urban?5+(i*7%11):3+(i%3);
   const side=i%2?-1:1, px=-X+i*p.length/9,pz=side*(Z+gap+8+p.tiers*p.rows*.84);
   b('stone','#81817a',px,.01,pz,9,.035,3);c('stone','#68513d',px,1.25,pz,.23,2.5,.23);
@@ -147,5 +162,6 @@ export function environment(raw,artAssets={}){
   const mesh=new T.InstancedMesh(g,m,items.length);mesh.name=mat;items.forEach(([col,x,y,z,w,h,d,ry,rx,rz],i)=>{dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,new T.Color(col));});mesh.computeBoundingSphere();root.add(mesh);
  }
  if(art){const stage=localGroundArt(p,artAssets);root.add(stage);}
+ if(arena)root.add(buildPhotoArena(p));
  return root;
 }

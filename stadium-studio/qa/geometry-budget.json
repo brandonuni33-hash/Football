@@ -1,10 +1,12 @@
 {
   "method": "Actual Three.js production scene geometry generated and counted offline by Node, including off-screen mesh primitives and instances, not WebGL frame draw calls or FPS.",
   "sourceSha256": {
-    "studio.mjs": "36fa41934e9bc73fc644a1cfcc5e74082dc28fcda3c7179807302efbd9aca97b",
+    "studio.mjs": "04bf58dffd770a60f149445163b322c89ca78790a728efb519468b7a4f71d5c4",
     "catalog.mjs": "c66114d13f7d176b705c312b7f8f923b5bde6bbfaedc2854230339969c0c9373",
-    "production.mjs": "29eeb7572e64ce32e66c0bf760f3e81b12a42729b79a3fd87a336a9247caf6d1",
-    "grounds-art.mjs": "4f414f5ad649956839d497694f86953a5d44801b1b7e5e0b61b52feea2c6a7a0"
+    "production.mjs": "166431461b5416fa1f4feaecc0e48abb142fec62e64dd238c4b710578c306e1b",
+    "grounds-art.mjs": "961d67a8d5f2b0216ad4a141531af6ccfbdcafc8b2b5824f024bb680dcf5f4f5",
+    "arena-art.mjs": "c5bf7f5fbb77f1ddb7cd492d3c46fa7b3f71e0a4a6f2368ac980d43a11a1245c",
+    "arena-exterior.mjs": "35a284f57398107cfbf316ea94601e522db78bbdbcd0befd21af3278e7c3a1fd"
   },
   "presetCount": 25,
   "excluded": [
@@ -88,16 +90,16 @@
       "name": "Allianz Arena — étude",
       "details": {
         "low": {
-          "geometryTriangles": 165222,
-          "meshBatches": 14
+          "geometryTriangles": 20078,
+          "meshBatches": 26
         },
         "medium": {
-          "geometryTriangles": 281262,
-          "meshBatches": 14
+          "geometryTriangles": 37166,
+          "meshBatches": 26
         },
         "high": {
-          "geometryTriangles": 865926,
-          "meshBatches": 14
+          "geometryTriangles": 49700,
+          "meshBatches": 26
         }
       }
     },
@@ -106,16 +108,16 @@
       "name": "San Siro — étude",
       "details": {
         "low": {
-          "geometryTriangles": 170246,
-          "meshBatches": 13
+          "geometryTriangles": 30890,
+          "meshBatches": 28
         },
         "medium": {
-          "geometryTriangles": 283286,
-          "meshBatches": 13
+          "geometryTriangles": 57050,
+          "meshBatches": 28
         },
         "high": {
-          "geometryTriangles": 866510,
-          "meshBatches": 13
+          "geometryTriangles": 68356,
+          "meshBatches": 28
         }
       }
     },
@@ -124,16 +126,16 @@
       "name": "Camp Nou — étude historique",
       "details": {
         "low": {
-          "geometryTriangles": 194070,
-          "meshBatches": 13
+          "geometryTriangles": 17582,
+          "meshBatches": 26
         },
         "medium": {
-          "geometryTriangles": 334326,
-          "meshBatches": 13
+          "geometryTriangles": 32876,
+          "meshBatches": 26
         },
         "high": {
-          "geometryTriangles": 1034190,
-          "meshBatches": 13
+          "geometryTriangles": 46826,
+          "meshBatches": 26
         }
       }
     },
@@ -142,16 +144,16 @@
       "name": "Wembley — étude",
       "details": {
         "low": {
-          "geometryTriangles": 194262,
-          "meshBatches": 13
+          "geometryTriangles": 19466,
+          "meshBatches": 28
         },
         "medium": {
-          "geometryTriangles": 334518,
-          "meshBatches": 13
+          "geometryTriangles": 37250,
+          "meshBatches": 28
         },
         "high": {
-          "geometryTriangles": 995502,
-          "meshBatches": 13
+          "geometryTriangles": 50226,
+          "meshBatches": 28
         }
       }
     },
@@ -160,16 +162,16 @@
       "name": "Dortmund — étude",
       "details": {
         "low": {
-          "geometryTriangles": 173286,
-          "meshBatches": 13
+          "geometryTriangles": 13800,
+          "meshBatches": 29
         },
         "medium": {
-          "geometryTriangles": 296022,
-          "meshBatches": 13
+          "geometryTriangles": 22422,
+          "meshBatches": 29
         },
         "high": {
-          "geometryTriangles": 910926,
-          "meshBatches": 13
+          "geometryTriangles": 29146,
+          "meshBatches": 29
         }
       }
     },
@@ -178,16 +180,16 @@
       "name": "Bernabéu — étude",
       "details": {
         "low": {
-          "geometryTriangles": 198054,
-          "meshBatches": 13
+          "geometryTriangles": 19430,
+          "meshBatches": 26
         },
         "medium": {
-          "geometryTriangles": 324846,
-          "meshBatches": 13
+          "geometryTriangles": 36054,
+          "meshBatches": 26
         },
         "high": {
-          "geometryTriangles": 1027590,
-          "meshBatches": 13
+          "geometryTriangles": 51436,
+          "meshBatches": 26
         }
       }
     },
@@ -196,16 +198,16 @@
       "name": "Vélodrome — étude",
       "details": {
         "low": {
-          "geometryTriangles": 151422,
-          "meshBatches": 13
+          "geometryTriangles": 17318,
+          "meshBatches": 26
         },
         "medium": {
-          "geometryTriangles": 255366,
-          "meshBatches": 13
+          "geometryTriangles": 29166,
+          "meshBatches": 26
         },
         "high": {
-          "geometryTriangles": 781662,
-          "meshBatches": 13
+          "geometryTriangles": 40082,
+          "meshBatches": 26
         }
       }
     },
@@ -214,16 +216,16 @@
       "name": "Parc des Princes — étude",
       "details": {
         "low": {
-          "geometryTriangles": 128982,
-          "meshBatches": 13
+          "geometryTriangles": 18218,
+          "meshBatches": 26
         },
         "medium": {
-          "geometryTriangles": 209622,
-          "meshBatches": 13
+          "geometryTriangles": 30954,
+          "meshBatches": 26
         },
         "high": {
-          "geometryTriangles": 637326,
-          "meshBatches": 13
+          "geometryTriangles": 43204,
+          "meshBatches": 26
         }
       }
     },
@@ -232,16 +234,16 @@
       "name": "Stade de Bordeaux — étude",
       "details": {
         "low": {
-          "geometryTriangles": 117446,
-          "meshBatches": 13
+          "geometryTriangles": 21986,
+          "meshBatches": 29
         },
         "medium": {
-          "geometryTriangles": 192902,
-          "meshBatches": 13
+          "geometryTriangles": 36262,
+          "meshBatches": 29
         },
         "high": {
-          "geometryTriangles": 581726,
-          "meshBatches": 13
+          "geometryTriangles": 47044,
+          "meshBatches": 29
         }
       }
     },
@@ -250,16 +252,16 @@
       "name": "Estádio da Luz — étude",
       "details": {
         "low": {
-          "geometryTriangles": 149478,
-          "meshBatches": 13
+          "geometryTriangles": 17690,
+          "meshBatches": 26
         },
         "medium": {
-          "geometryTriangles": 251910,
-          "meshBatches": 13
+          "geometryTriangles": 30978,
+          "meshBatches": 26
         },
         "high": {
-          "geometryTriangles": 775614,
-          "meshBatches": 13
+          "geometryTriangles": 41390,
+          "meshBatches": 26
         }
       }
     },
@@ -268,16 +270,16 @@
       "name": "La Bombonera — étude",
       "details": {
         "low": {
-          "geometryTriangles": 157782,
-          "meshBatches": 13
+          "geometryTriangles": 17120,
+          "meshBatches": 26
         },
         "medium": {
-          "geometryTriangles": 269238,
-          "meshBatches": 13
+          "geometryTriangles": 26852,
+          "meshBatches": 26
         },
         "high": {
-          "geometryTriangles": 791982,
-          "meshBatches": 13
+          "geometryTriangles": 34232,
+          "meshBatches": 26
         }
       }
     },

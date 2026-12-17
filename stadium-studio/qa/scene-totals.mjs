@@ -7,7 +7,7 @@ import { environment, dispose, profiles } from '../production.mjs';
 
 // The studio's checked-in literal catalog extends the original preset collection.
 // Evaluate only that known declaration, not the DOM-dependent studio entry point.
-const sources=Object.fromEntries(await Promise.all(['studio.mjs','catalog.mjs','production.mjs','grounds-art.mjs'].map(async name=>[name,await readFile(new URL('../'+name,import.meta.url),'utf8')])));
+const sources=Object.fromEntries(await Promise.all(['studio.mjs','catalog.mjs','production.mjs','grounds-art.mjs','arena-art.mjs','arena-exterior.mjs'].map(async name=>[name,await readFile(new URL('../'+name,import.meta.url),'utf8')])));
 const src=sources['studio.mjs'];
 const sourceSha256=Object.fromEntries(Object.entries(sources).map(([name,value])=>[name,createHash('sha256').update(value).digest('hex')]));
 const declaration=src.match(/const presets=(\[[\s\S]+?\]);\nfor\(const p of presets\)/);
@@ -21,7 +21,7 @@ if(!Array.isArray(presets)||presets.length<16||presets.some(p=>typeof p.id!=='st
 globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){},save(){},restore(){},translate(){},scale(){},createRadialGradient(){return {addColorStop(){}}}})})};
 const rows=presets.filter(p=>p.id!=='city').map(p=>{
   const details=Object.fromEntries(Object.keys(profiles).map(detail=>{
-    const group=environment({...p,detail},{tree:{width:1,height:1}});
+    const group=environment({...p,fill:['marseille','bordeaux','dortmund','munich','milan','london','madrid','barcelona','paris','lisbon','buenosaires'].includes(p.id)?78:0,detail},{tree:{width:1,height:1}});
     let geometryTriangles=0, meshBatches=0;
     group.traverse(o=>{
       if(!o.isMesh)return;

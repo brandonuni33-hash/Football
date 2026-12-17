@@ -2,6 +2,7 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {catalog,validate} from './catalog.mjs';
 import {environment,spec,pitchContract,profiles,dispose} from './production.mjs';
+import {isArenaStudy,arenaDimensions} from './arena-art.mjs';
 import {authoredGrounds,acquireGroundAssets,groundSky,tuneGroundSky} from './grounds-art.mjs';
 import {createOriginalCity,ORIGINAL_CITY} from './original-city.mjs';
 const $=id=>document.getElementById(id);
@@ -25,7 +26,7 @@ try{renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powe
 catch{
  try {renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true,powerPreference:'low-power'});}
  catch{
-  const fallback=$('fallback'),preset=$('preset').value, authored=authoredGrounds.has(preset);
+  const fallback=$('fallback'),preset=$('preset').value, authored=authoredGrounds.has(preset)||isArenaStudy(preset);
   if(authored){
    fallback.src=import.meta.env.BASE_URL+'grounds-preview/'+preset+'.jpg';fallback.alt='Aperçu du terrain : '+$('preset').selectedOptions[0].textContent;
   }
@@ -52,15 +53,23 @@ function lighting(){
  if(city){if(city.sky)city.sky.visible=!!canonical;for(const light of city.lights) light.visible=!!canonical;}
  const night=mode==='night',dusk=mode==='dusk',wet=weather==='rain',fog=weather==='mist',bg=night?0x101c30:fog?0xb7c5c6:wet?0x8397ab:dusk?0xe7ac88:0xadc9dc;
  scene.background=canonical?city.background:new T.Color(bg);scene.fog=canonical?city.fog:new T.FogExp2(bg,fog?.016:wet?.006:night?.0026:.0015);
- const art=authoredGrounds.has(current?.id);framedSky.visible=art;
- if(art){scene.fog=tuneGroundSky(framedSky,mode,weather);scene.background=scene.fog.color;}
+ const art=authoredGrounds.has(current?.id),arena=isArenaStudy(current?.id);framedSky.visible=art||arena;
+ if(art||arena){scene.fog=tuneGroundSky(framedSky,mode,weather);scene.background=scene.fog.color;}
  sun.position.set(-80,art?71:120,art?-71:60);
  const scale=wet||fog?.48:1;ambient.intensity=canonical?0:(night?1.05:1.75)*scale;sun.intensity=canonical?0:(night?0.68:dusk?2.45:3)*scale;fill.intensity=canonical?0:night?1.5:.55;sun.color.set(dusk?0xffba83:night?0xaac6ff:0xfff0d7);
  if(art){ambient.color.set(night?0x9ab3da:0xd9e8ef);ambient.groundColor.set(0xa6a090);ambient.intensity*=.91;sun.intensity*=.87;}
  else {ambient.color.set(0xdce9fa);ambient.groundColor.set(0x6a6153);}
+ if(arena){
+  ambient.color.set(night?0x9cadcb:0xe9f0f3);ambient.groundColor.set(night?0x637084:0xa09d91);
+  ambient.intensity=night?.70:wet?.95:1.55;
+  sun.intensity=night?2.45:wet?1.05:2.55;sun.color.set(night?0xe9f3ff:dusk?0xffd0a6:0xfff1de);
+  sun.position.set(night?-12:-80,night?108:95,night?35:-53);
+  fill.intensity=night?.95:.85;
+  if(!fog&&!wet){scene.fog.density=night?.0019:.00145;}
+ }
 }
 function position(){
- if(!current)return;const p=current,art=authoredGrounds.has(p.id),X=p.length/2,Z=p.width/2,S=Math.max(p.length,p.width),mode=$('camera').value,g=p.gap,H=p.tiers*p.rows*.84*Math.tan(p.rake*Math.PI/180)*p.height;
+ if(!current)return;const p=current,art=authoredGrounds.has(p.id),arena=isArenaStudy(p.id)&&p.tiers>0,X=p.length/2,Z=p.width/2,S=Math.max(p.length,p.width),mode=$('camera').value,g=p.gap,H=p.tiers*p.rows*.84*Math.tan(p.rake*Math.PI/180)*p.height;
  const outer=g+p.tiers*(p.rows*.84+1.8)+5, framing=Math.max(1,1.1/camera.aspect);
  const C={
   overview:[[S*(city?1.12:art?.86:1.04)*framing,(S*(city?1.03:art?.83:.95)+H)*framing,S*(city?1.10:art?1.04:1.08)*framing],[art?1:0,Math.min(7,H*.1),art?-4:0]],
@@ -71,7 +80,23 @@ function position(){
   gameplay:[[-X*.22,Math.max(8,S*.2),Z*.70+g*.3],[X*.13,.5,0]],
   behind:[[-X-g*.48,Math.max(3,S*.09),Z*.24],[X*.25,1,0]]
  };
- const [from,to]=C[mode]??C.overview; camera.position.set(...from);controls.target.set(...to);controls.update();
+ if(arena){
+  const A=arenaDimensions(p),f=Math.max(1,.99/camera.aspect),arch=p.id==='london',ox=A.outerX,oz=A.outerZ;
+  C.overview=[[ox*1.77*f,(Math.max(98,A.topY+72)+(arch?12:0))*f,oz*(arch?-2.07:1.89)*f],[0,A.topY*.38,0]];
+  C.exterior=[[ox*.89,Math.max(13,A.topY*.57)+(arch?11:0),oz*(arch?-3.00:2.62)*f],[0,A.topY*(arch?.94:.47),0]];
+  C.pitch=[[-X*.87,2.07,Z*.72],[X*.39,7.0,-Z*.58]];
+  C.stand=[[-X*.55,Math.max(8.7,2.1+A.levels[0].rise*13),Z+g+9.4],[X*.25,4.0,-Z*.68]];
+  C.tunnel=[[0,1.56,Z+g+2.10],[0,2.20,-10]];
+  C.gameplay=[[-X*.57,Math.max(10,Z*.40),Z*.94],[X*.21,4.4,-Z*.47]];
+  C.behind=[[-X-1.6,4.1,Z*.15],[X*.27,6.4,0]];
+  if(p.id==='dortmund'){
+   C.pitch=[[X*.82,2.38,Z*.62],[-X*.81,9.0,-Z*.17]];
+   C.gameplay=[[X*.53,Math.max(11,Z*.43),Z*.94],[-X*.35,5.1,-Z*.27]];
+   C.stand=[[X*.38,Math.max(8.7,2.1+A.levels[0].rise*13),Z+g+9.4],[-X*.70,6.1,-Z*.24]];
+  }
+ }
+ camera.fov=arena?(mode==='overview'?51:mode==='exterior'?49:mode==='gameplay'?56:57):49;camera.updateProjectionMatrix();
+ const [from,to]=C[mode]??C.overview; camera.position.set(...from);framedSky.position.copy(camera.position);controls.target.set(...to);controls.update();
 }
 function showStats(){
  if(!current||!active)return;
@@ -99,7 +124,8 @@ async function build(reset=false){
 }
 function select(overrides={}){
  const selected=$('preset').value;
- const p=spec({time:authoredGrounds.has(selected)?'dusk':undefined,detail:current?.detail??initialDetail,...presets.find(p=>p.id===$('preset').value),...overrides});
+ const isArena=isArenaStudy(selected);
+ const p=spec({fill:isArena?78:undefined,gap:selected==='buenosaires'?3.4:undefined,time:isArena?(['bordeaux','barcelona','buenosaires'].includes(selected)?'dusk':'night'):authoredGrounds.has(selected)?'dusk':undefined,detail:current?.detail??initialDetail,...presets.find(p=>p.id===$('preset').value),...overrides});
  for(const id of [...numeric,...choices]){$(id).value=p[id]; $(id).disabled=p.id==='city'&&cityLocked.includes(id);}
  $('light').value=p.time;return build(true);
 }
