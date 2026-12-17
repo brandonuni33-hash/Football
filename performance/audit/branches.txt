@@ -1,0 +1,86 @@
+origin 11ad1a97e8ac6490130fc6428df8eef3ab1120ca Merge pull request #51 from brandonuni33-hash/test/player-feel-v011-three-quarter-camera
+origin/agent/integrate-past-fragments 9be956d3f8c664a6917cea96061ae16093785f95 Fix porte memory image data
+origin/agent/integrate-player-creation 5d5fb99efe3962591501bc76ce41280cb331e2b9 fix(creation): preserve continent-only childhood selection
+origin/agent/jalon-0-stabilization e8b92d4e6b098a301c200293cca0fe3312b03dd5 Stabilize Jalon 0 match invariants
+origin/agent/narrative-coach-mindset 4394686a0ae633d80bec926bcdc00b2cc6f2f0ec Update goal-haul browser test for richer narration
+origin/agent/pr9-variable-pressure-technique 90b409d1856ed6ad0e5256b2cd6e5d4ff19d8f95 test: align browser flow guard with manual match pacing
+origin/agent/stp-avatar-v0 bc8a4ec4195ebf9a3dba41490cf9b01de24fa33b test: cover derived 2D sprite profiles
+origin/art/master-character-v1-a 10a8480121d719592a8f088d6f32376c29cdb816 STP Master Character V1 • A.01 — sculpture, atlas, GLB et atelier de revue WebGL
+origin/art/master-character-v2 959436f4a05cbd5b941a0ec5943adbfd3ee68f2b STP Master Character V2 — anatomie, cheveux hybrides et atelier comparatif
+origin/art/master-character-v21 83479b70612ec2cc5cf080053685954b50ee7a79 STP V2.1 — profil, raccord mandibulaire, pavillons, épaules et mains
+origin/art/master-character-v3 982583841bca7fc2c038bb31e248d543559af96f STP V3 — essai anatomique HM08 et comparaison avec V2.1
+origin/art/master-character-v31 1d709c9eb3b4aa0d97adfa95ab5e957d9cca8c2f STP V3.1 — sculpture du portrait A01 et des mains sur HM08
+origin/art/master-character-v4 7d1a1d5dd8854f709b494260598d5c542474b471 STP V4 — portrait A01, relief des paupières, oreilles, cou et peau
+origin/art/master-character-v41 7d1a1d5dd8854f709b494260598d5c542474b471 STP V4 — portrait A01, relief des paupières, oreilles, cou et peau
+origin/art/master-character-v42 c2a9857e7436db53b6454529337c1ff9afddf4a6 STP V4.2 — anatomie du joueur, atelier comparatif et contrôles de réimportation
+origin/art/master-character-v43 adca5a3eade7ea95ae1d6b421679bd20b9782a8b STP V4.3 — regard manga, contours du visage, coudes et mains
+origin/audit/phase-00-production 212662d49d3d2b2e79697cae34cd8125bc8c5ed7 Phase 00 · audit architectural, feuille de route et résultats reproductibles
+origin/backup/before-next-changes-2026-08-10 139813cf72132471cc709314bd027575e79c1323 Make only selected important matches interactive; simulate ordinary matches
+origin/backup/main-before-phase3-2026-08-10 dd24e5497abba82bdbadadcf9fa337b266b09f84 fix: wire generation facade to compatible child career system
+origin/camera/camera-lab-v012-tuning 4b13609a94189414264b05377c2805febba8dd23 test: fit four camera presets in lab controls
+origin/chore/enforce-git-workflow 48aeb7d0dfaa05bc281f405b578d5e01b076c246 Enforce Git contribution workflow
+origin/content/street-to-pro-content-livraison 4ddba882a8243afe16031b212b59ba94aad005c7 Guard CONTENT architecture boundaries
+origin/engine/stp-core-foundations-v1 969d70cb677fc6d6427b95bbdd40025549bd8a22 engine: tighten native window lifetime handling
+origin/engine/stp-editor-shell-v0 03607c1196024a2fdc04efc589473b4218cc4b6e cleanup: remove experimental engine editor shell
+origin/engine/world-model-v1 1d64df0788f855f806734e32e3c84f2a1a0553ed docs(engine): documenter le World Data Model V1
+origin/feat/street-to-pro-beta-landing 1d6bca969f22630494420b5721d22ca1e3cd0d86 feat: version beta signup Edge Function
+origin/feature/baseline-player-creation-prologue 3b8d2d9599c1c3a5312b174b0cda7fe0a2992a77 test: cover childhood country view
+origin/feature/camera-ball-follow-v2 36e12b261c19d0639e908fb3c8c836080a1edf29 Add camera v2 test checklist
+origin/feature/camera-player-settings 4a469d846e238de99b99baad080ea47fa4c96e40 Update camera regression test for V3 settings
+origin/feature/camera-prototype-test 7d1e730ad9d06dfaf266b1a6bdd857effb1b2368 Test camera prototype route
+origin/feature/integrate-new-player-creation 3819403f260e7da8116a8d11541c2f3609d7aa8e test: align youth immersion with deferred club choice
+origin/feature/interactive-match-story 891bbe243c30d0949a2cc58596190542b883aee0 Rebuild playable match story flow
+origin/feature/jalon-0-5-career-simplification a3083842d2a4174b2939fe07007fd4b59103bd9b Guard canonical notification read ownership
+origin/feature/jalon-0-5-product-realignment e25f29e698fc203473b48d4125718238866ba743 test(match): expose new tactical phases in mobile visualization
+origin/feature/narrative-engine-foundation 7e779d79df6a20bb6a164203b1febb31ed9a89f4 Build narrative engine foundation
+origin/feature/narrative-world-facts c12187609e62271b173e349fa297ecba0a518f4a Connect world facts to narrative engine
+origin/feature/player-feel-glb-loader 7a792c349241638cf87ca9f236d47294c2384596 Add playable STP player stats lab
+origin/feature/souvenir-01-web-test a7e81ba3a93baa5a40aef296f02cf614aeb47379 Fix full souvenir flow prototype with slower pacing
+origin/feature/stp-character-motion-v2 9b553f25d2030b4a7e0f67cce4d1293b293277d2 Améliore les personnages du city et synchronise 19 animations avec les appuis et le ballon
+origin/feature/stp-contact-lab 80f5d7aac7ea08f074c3691d5525bd57925d0102 Duel continu, protection, pressing et interpolation des poses
+origin/feature/stp-football-2d-v0 db40f35d3b230b6add12123eb674d228c2f9e589 feat: add progressive torso posture to Player Feel Lab
+origin/feature/stp-mobile-feel-v3 ecd08c119ce87207fe2fa429a1b03d1e79603e0b Affine les appuis, la première touche et les duels du city sur mobile
+origin/feature/stp-two-feet 58537300a359e138a23a99948f631f000fb99f8b Relie la conduite du héros aux deux pieds, aux surfaces de contact et à la semelle
+origin/feature/stp-web-3d-chapter-one 1c46ddaed7ac0877d68588d69cb37703880b2c1f Consigne les résultats de la reconstruction et des contrôles du dépôt historique
+origin/feature/vertical-slice-narrative-panels 499d7a65e670519d05687d0ac64d30e212a19030 fix(ui): support one to three narrative panels
+origin/feature/vertical-slice-player-creation 6323943d9f3b22f3deb38c16d7074ad428bf63ea Vertical slice: ajouter le pied fort à la création
+origin/fix/career-progression-audit 889b50d75deb1bde961b6285f8f88661511d5c6d Remove unused potential profile field
+origin/fix/match-v3-integration-audit f132f681c43715f6faf4451e6bf857b6e506cf2b feat: contextualiser les réactions avec les faits du match
+origin/fix/multi-goal-narration 42114433adce34c74cd782c46e0e870a0c40b3fe Distinguish multi-goal narrative records
+origin/fix/narrative-polish-journal-routing 2015c77f61e92f9a794a4e2079b9fcf69989f60f Merge pull request #16 from brandonuni33-hash/narrative/career-life-copy-v1
+origin/fix/player-feel-lab-v03-pages b40c5055f6888f9ab7a1cb55f7d7aba9179ce3ae fix: remove V0.3 import map indirection
+origin/fix/player-feel-v04-body-motion 215e7b5316657233b3f553c354507ec66728eafe test: publish Player Feel V0.4 angled camera
+origin/fix/sprint-0-browser-baseline 14681fadab822a9c7cfd5c3aa564f1d67b3ff513 test: update deterministic schedule fixture to v5
+origin/fix/stp-ref-01-visible-stats-lab aa594c51e6e8bdca3c92fda657336d4d12426297 Tune STP_REF_01 scale and ground contact
+origin/fix/ui-syntax-error d7da80066806a35bf4d9efcd6a95365375782eb1 fix(ui): repair syntax errors in ui.js imports and fallbacks to prevent module parse failure
+origin/gh-pages 4abb8d7dcabcc6f0db95ac12fb5f8e4009dcf5ab deploy: add isolated PR 29 and PR 28 game previews
+origin/integration/chapter3d-career-bridge-v1 66ca980531fa55521c5ffc40ffb064de3af511c3 Add guarded chapter-to-career handoff adapter
+origin/integration/full-game-recovery ea6770eea81550ef912c616d49425f0dcb9bb5b9 merge: align family system with main
+origin/integration/stp-engine-narrative-content 54dd42f69612f0e07cda02b959d7703b8d82f746 test(browser): lock season-end review card
+origin/integration/stp-world-foundation-v1 ab24f4fc2ec566df34011c5979a506e0c80f2cfc Document Foundation V1: STP_WORLD_VALIDATION.md
+origin/main 11ad1a97e8ac6490130fc6428df8eef3ab1120ca Merge pull request #51 from brandonuni33-hash/test/player-feel-v011-three-quarter-camera
+origin/narrative/career-life-copy-v1 e7d95aad6a8d1a6dd8c5ee20f3820503a1c60c0f Guard status recap against repetitive continuity copy
+origin/narrative/immersive-copy-v1 263f6458dc98964ee25f168b5b85fc3c5bc7b732 Preserve narrative memory wording contracts
+origin/narrative/pro-match-depth 1bb10a8ff15bc63ee030a1af0e3061aa0de23e86 chore(narrative): remove incomplete inner voice test
+origin/preview/player-feel-m2-rigged-fixed 32efcebfc29f007763377bf8e02efc5d818dc543 test(player-feel): rigged Mission 2 preview
+origin/preview/player-feel-mission-2 04275d46523ea5d2f1b06c85155339340ada7349 fix(preview): show real player in mission 2
+origin/prototype/3d-semi-auto-v0 1f8e19dd5d119efcd669b7432ef7ac65a8d50214 cleanup: remove experimental 3D prototype v5
+origin/prototype/pitch-material-clean-v1 d0c1f8fdd22711dadf1acaf55414c27ac7141b96 prototype: rebuild pitch from clean plane UV and PBR material maps
+origin/refactor/architecture-foundation b0ad422408028b14ee85293415c4b191d9d4f3a4 refactor: remove mutation observer from UI polish
+origin/refactor/architecture-phase-2 ea6770eea81550ef912c616d49425f0dcb9bb5b9 merge: align family system with main
+origin/refactor/career-director-foundation 83e20acd14c1190f29d79fdf2d101e521e938c2e test: verrouiller questions et rythme carrière
+origin/test/player-feel-lab-v0-pages 3fc9764c04c9f81fb6264fcdbb56a93b35ed39dd test: publish Player Feel Lab V0 runtime
+origin/test/player-feel-lab-v01-pages 33007a362308ad016d2de181a90ac566d17e5c2e test: publish softer braking and quicker turns
+origin/test/player-feel-lab-v02-pages 27d40a34f1cd59a9f19af4f6223690f245ca4397 test: publish Player Feel Lab V0.2 arms and movement
+origin/test/player-feel-lab-v03-pages 7ff4c89106552a969a36570e31e9bb16a81ddf25 test: wire Player Feel V0.3 torso posture
+origin/test/player-feel-v010-camera-3q-zoom ced85cfbfb15e0c63628866f2fe7aa9455fbf206 test: style camera preset controls
+origin/test/player-feel-v011-three-quarter-camera 4b13609a94189414264b05377c2805febba8dd23 test: fit four camera presets in lab controls
+origin/test/player-feel-v05-camera-control 1e1b00b8aa324e13081f16ee8855ad7b8ca43871 test: style camera angle control
+origin/test/player-feel-v06-upright-body 570be2e1049e4958306907a479ecb4f286e95a21 test: publish Player Feel Lab V0.6 upright body
+origin/test/player-feel-v07-precision-body-control 03294f464785d501118b8a804336dbe288b9ae6a test: publish Player Feel Lab V0.7
+origin/test/player-feel-v08-soft-back-control 36e76390e4b7a12e607e97dd53c1ad78512e183d test: publish V0.8 softer back-facing control
+origin/test/player-feel-v09-slightly-slower-rapid 9b14f6fd5dfa31e672b88b249d1419a00f2d236c test: publish Player Feel V0.9
+origin/test/post-merge-28-29-routing-guard fbd6a6410685e22ad9f5e02f719b3ebb65f455d3 test(integration): guard career CTA simulation-only routing
+origin/test/stp-11v11-pages 4af30bdb9ae41c64096deb3df02126eeeaac4fbd test: clean GitHub Pages bundle marker
+origin/test/stp-11v11-pages-bundle-v2 be10e9acba9341c720d841b784c10f28dd5d8ae9 test: self-host STP 11v11 lab assets on GitHub Pages
+origin/test/stp-11v11-pages-v8 e8d5045c26768a57fee9573e6c4f47152a4ba9b6 test: publish STP 11v11 V8 calibration bundle

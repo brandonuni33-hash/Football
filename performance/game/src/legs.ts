@@ -1,0 +1,166 @@
+import {Group, Object3D, Vector3, Quaternion, MathUtils} from 'three'
+import type {MotionInput} from './motion'
+const {clamp,smoothstep}=MathUtils
+const up = new Vector3(0,1,0), down=new Vector3(0,-1,0)
+const offset = new Vector3(), q = new Quaternion(), direction = new Vector3(), pole = new Vector3(), knee = new Vector3()
+const hip = new Vector3(), end = new Vector3(), target = new Vector3(), ankle = new Vector3()
+const thighQ = new Quaternion(), shinQ = new Quaternion(), footQ = new Quaternion(), aim = new Quaternion()
+const fixedFoot = new Quaternion()
+/** Solve in model space so a mirrored left-footed skeleton behaves identically.
+ * The knee pole stays close to the authored swing plane. The ankle anchor is
+ * stored in pitch coordinates and released progressively before toe-off. */
+export class SupportLeg {
+ private thigh:Object3D
+ private shin:Object3D
+ private foot:Object3D
+ private pelvis:Object3D
+ private anchor=new Vector3()
+ private locked=false
+ private plant=new Vector3()
+ private planted=false
+ private A:number
+ private B:number
+ world=new Vector3()
+ constructor(private model:Group,private side:number){
+  const prefix=side===1?'left_':'right_'
+  this.thigh=model.getObjectByName(prefix+'upper_leg')!
+  this.shin=model.getObjectByName(prefix+'lower_leg')!
+  this.foot=model.getObjectByName(prefix+'foot')!
+  this.pelvis=this.thigh.parent!
+  this.A=this.shin.position.length();this.B=this.foot.position.length()
+ }
+ solve(phase:number,stance:number,moving:number,action:string,age:number,gesture:number,input:MotionInput,detail:boolean){
+  const {thigh,shin,foot,pelvis,model,side,A,B}=this
+  const t=(phase+(side===1?0:.5))%1
+  const strike=action==='pass'||action==='shoot'
+  const receive=action==='control' && side===input.receiveSide
+  const touch=action==='tackle'
+  const contact=strike?.067:.1
+  const reach=side===-1&&(strike||touch)?smoothstep(age,0,contact)*(1-smoothstep(age,contact,contact+.092)):0
+  thighQ.multiplyQuaternions(pelvis.quaternion,thigh.quaternion)
+  shinQ.multiplyQuaternions(thighQ,shin.quaternion)
+  footQ.multiplyQuaternions(shinQ,foot.quaternion)
+  hip.copy(thigh.position).applyQuaternion(pelvis.quaternion).add(pelvis.position)
+  knee.copy(shin.position).applyQuaternion(thighQ).add(hip)
+  end.copy(foot.position).applyQuaternion(shinQ).add(knee)
+  target.copy(end)
+  const running= moving>.14
+  const stationary=!running&&gesture<.25
+  const grounded=!!input.ball&&(stationary||((running&&t<stance)&&gesture<.56))
+  let pin=stationary?1:1-smoothstep(t,stance*.60,stance)
+  if(grounded&&end.y<.16){
+   if(!this.locked){
+    this.anchor.copy(end).applyMatrix4(model.matrixWorld)
+    this.locked=true
+   }
+   ankle.copy(this.anchor).applyMatrix4(input.inverse)
+   const gap=Math.hypot(end.x-ankle.x,end.z-ankle.z)
+   if(gap>.175){this.locked=false;pin=0}
+   const strength=pin*(1-smoothstep(gap,.085,.175))
+   target.x+=(ankle.x-target.x)*strength
+   target.z+=(ankle.z-target.z)*strength
+   target.y+=(.081-target.y)*strength
+   fixedFoot.identity()
+   footQ.slerp(fixedFoot,strength*.76)
+  }else this.locked=false
+  if(strike&&side===1&&age<.235){
+   // Place the support boot ahead of the moving hip, load it at impact,
+   // then push off into the follow-through instead of sliding with the root.
+   const speed=clamp(input.forward,0,6)
+   if(!this.planted){
+    this.plant.set(.145,.081,.072+speed*clamp(.055-age,-.045,.055)).applyMatrix4(model.matrixWorld)
+    this.planted=true
+   }
+   ankle.copy(this.plant).applyMatrix4(input.inverse)
+   const toe=smoothstep(age,.091,.157)*smoothstep(speed,1,4)
+   const load=smoothstep(age,0,.033)*(1-smoothstep(age,.116,.224))
+   ankle.z=Math.max(ankle.z,-.39)+.115*toe
+   ankle.y+=toe*.168
+   target.lerp(ankle,load)
+   aim.setFromAxisAngle(up,.12)
+   aim.multiply(q.setFromAxisAngle(offset.set(1,0,0),toe*.91))
+   footQ.slerp(aim,load)
+  }else this.planted=false
+  const boot=input.boot
+  if(boot&&boot.side*input.mirror===side&&input.ball&&!strike&&!receive&&!touch&&boot.age<.14){
+   const b=input.ball
+   ankle.set(b.x,b.y,b.z).applyMatrix4(input.inverse)
+   const range=Math.hypot(ankle.x,ankle.z)
+   const sole=boot.surface==='sole',inside=boot.surface==='inside',outside=boot.surface==='outside'
+   const load=smoothstep(boot.age,-.066,-.006)*(1-smoothstep(boot.age,sole?.075:.024,.14))
+   const amount=load*(1-smoothstep(range,.60,.87))
+   const angle=side*(inside?1.04:outside?-.57:sole?.12:.025)
+   ankle.x=side*clamp(ankle.x*side+(inside?.069:outside?-.064:0),.035,.39)
+   ankle.z=clamp(ankle.z-(sole?.072:inside?.195:outside?.209:.292),-.22,.48)
+   ankle.y=sole?.35:inside?.127:.105
+   target.lerp(ankle,amount)
+   aim.setFromAxisAngle(up,angle)
+   footQ.slerp(aim,amount)
+   if(amount>.3)this.locked=false
+  }else if(detail&&input.ball&&receive){
+   // Cushion lateral passes with the near boot once within anatomical reach.
+   const b=input.ball
+   ankle.set(b.x,b.y,b.z).applyMatrix4(input.inverse)
+   const range=Math.hypot(ankle.x,ankle.z)
+   const gather=smoothstep(age,0,.105)*(1-smoothstep(age,.166,.26))
+   const amount=gather*(1-smoothstep(range,.58,.91))
+   const angle=side*clamp(Math.abs(ankle.x)*1.13,.14,.81)
+   ankle.x=side*clamp(ankle.x*side-.17,.073,.415)
+   ankle.z=clamp(ankle.z-.136,-.24,.395)
+   ankle.y=clamp(ankle.y,.123,.30)
+   target.lerp(ankle,amount)
+   aim.setFromAxisAngle(up,angle)
+   footQ.slerp(aim,amount)
+  }else if(detail&&input.ball&&side===-1){
+   const b=input.ball
+   const driving=!boot&&action==='dribble'&&t>.68?smoothstep(t,.68,.94)*(1-smoothstep(t,.94,1))*.40:0
+   if(reach+driving>.0001){
+    ankle.set(b.x,Math.max(b.y,.115),b.z).applyMatrix4(input.inverse)
+    // Once the ball is released use its last point of contact, not the airborne target.
+    if(strike&&age>.07){
+     offset.set(b.vx,0,b.vz).transformDirection(input.inverse)
+     ankle.addScaledVector(offset,-Math.min(.6,(age-.067)*Math.hypot(b.vx,b.vz)))
+    }
+    const distance=Math.hypot(ankle.x,ankle.z)
+    if(distance<1.12&&ankle.z>-.08){
+     ankle.x=clamp(ankle.x*.66,-.42,-.038)
+     ankle.z=clamp(ankle.z-.257,-.06,.53)
+     ankle.y=clamp(ankle.y-.025,.083,.32)
+     const influence=clamp(reach+driving,0,1)*(1-smoothstep(distance,.84,1.12))
+     target.lerp(ankle,influence)
+     aim.setFromAxisAngle(up,action==='pass'?-.47:-.12)
+     footQ.slerp(aim,influence)
+    }
+   }
+  }
+  // Sole and toe both constrain the minimum height even in a blended pose.
+  let floor=.078
+  for(let z=-.049;z<=.158;z+=.206){
+   floor=Math.max(floor,-offset.set(0,-.076,z).applyQuaternion(footQ).y+.003)
+  }
+  target.y=Math.max(target.y,floor)
+  // In Eco mode a rotated toe still needs the floor constraint.
+  direction.subVectors(target,hip)
+  const d=clamp(direction.length(),.14,A+B-.00055)
+  direction.normalize()
+  const along=(A*A-B*B+d*d)/(2*d)
+  const height=Math.sqrt(Math.max(0,A*A-along*along))
+  // Project the forward knee guide onto the plane normal to hip–ankle.
+  pole.set(.13*side,0,1).applyQuaternion(pelvis.quaternion)
+  pole.addScaledVector(direction,-pole.dot(direction)).normalize()
+  knee.copy(hip).addScaledVector(direction,along).addScaledVector(pole,height)
+  target.copy(hip).addScaledVector(direction,d)
+  // Keep the original internal/external rotation of the femur.
+  ankle.copy(down).applyQuaternion(thighQ)
+  q.setFromUnitVectors(ankle,offset.subVectors(knee,hip).normalize())
+  thighQ.premultiply(q)
+  thigh.quaternion.copy(pelvis.quaternion).invert().multiply(thighQ)
+  ankle.copy(down).applyQuaternion(shinQ)
+  q.setFromUnitVectors(ankle,offset.subVectors(target,knee).normalize())
+  shinQ.premultiply(q)
+  shin.quaternion.copy(thighQ).invert().multiply(shinQ)
+  foot.quaternion.copy(shinQ).invert().multiply(footQ)
+  this.world.copy(target).applyMatrix4(model.matrixWorld)
+ }
+ reset(){this.locked=this.planted=false}
+}

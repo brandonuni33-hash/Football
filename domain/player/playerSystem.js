@@ -17,7 +17,7 @@ const average = values =>
     values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
 const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
-const ORIGINS = {
+export const ORIGINS = {
     CENTRE_FORMATION: { d: { vitesse: 5, acceleration: 4, endurance: 8, puissance: 8, finition: 2, tir: 2, passe: 12, controle: 0, dribble: -5, vision: 8, placement: 10, defense: 10 } },
     CLUB_AMATEUR: { d: { vitesse: 8, acceleration: 7, endurance: 5, puissance: 5, finition: -2, tir: -2, passe: -8, controle: 4, dribble: 10, vision: -5, placement: -4, defense: -5 } },
     FUTSAL: { d: { vitesse: 5, acceleration: 8, endurance: -4, puissance: -10, finition: 6, tir: 6, passe: 12, controle: 15, dribble: 22, vision: 12, placement: 3, defense: -8 } },

@@ -1,0 +1,23 @@
+{
+  "name": "stp-performance",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "bake": "node --import tsx rig/bake.mjs",
+    "test": "tsc && node --import tsx game/tests/feet.ts && node --import tsx game/tests/feel.ts && node --import tsx tests/validate.mjs && node --import tsx tests/chains.mjs && node --import tsx tests/transfer.mjs && node tests/ground.mjs",
+    "browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.19.3",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0",
+    "esbuild": "0.25.12",
+    "playwright": "1.56.1",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}

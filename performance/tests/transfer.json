@@ -1,0 +1,14 @@
+{
+  "before": {
+    "passe": 28,
+    "liveError": 0.03603074453379106,
+    "passes": 29,
+    "meanMiss": 0.4741863034183817
+  },
+  "after": {
+    "passe": 36,
+    "liveError": 0.03238694591350427,
+    "passes": 29,
+    "meanMiss": 0.4366552667723131
+  }
+}

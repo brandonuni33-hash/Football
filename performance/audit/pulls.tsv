@@ -1,0 +1,54 @@
+54	open	Foundation: recover approved character assets	https://github.com/brandonuni33-hash/Football/pull/54
+53	open	STP World Foundation V1 — consolidation (draft)	https://github.com/brandonuni33-hash/Football/pull/53
+52	open	Street to Pro · Chapitre 01 jouable sur navigateur, du prologue au 3v3	https://github.com/brandonuni33-hash/Football/pull/52
+51	closed	test: Player Feel V0.11 add three-quarter camera	https://github.com/brandonuni33-hash/Football/pull/51
+50	closed	test: Player Feel V0.10 three adjustable camera presets	https://github.com/brandonuni33-hash/Football/pull/50
+49	closed	test: Player Feel V0.9 slightly slower rapid	https://github.com/brandonuni33-hash/Football/pull/49
+48	closed	test: Player Feel V0.8 soften back-facing control	https://github.com/brandonuni33-hash/Football/pull/48
+47	closed	test: Player Feel V0.7 precision body control	https://github.com/brandonuni33-hash/Football/pull/47
+46	closed	test: Player Feel V0.6 more upright upper body	https://github.com/brandonuni33-hash/Football/pull/46
+45	closed	test: Player Feel V0.5 camera control and narrower stance	https://github.com/brandonuni33-hash/Football/pull/45
+44	closed	test: publish Player Feel V0.4	https://github.com/brandonuni33-hash/Football/pull/44
+43	closed	fix: load Player Feel V0.3 directly	https://github.com/brandonuni33-hash/Football/pull/43
+42	closed	test: publish Player Feel Lab V0.3 torso posture	https://github.com/brandonuni33-hash/Football/pull/42
+41	closed	test: publish Player Feel Lab V0.2	https://github.com/brandonuni33-hash/Football/pull/41
+40	closed	test: tune Player Feel braking and turns	https://github.com/brandonuni33-hash/Football/pull/40
+39	closed	test: publish Player Feel Lab V0	https://github.com/brandonuni33-hash/Football/pull/39
+38	closed	test: publish STP 11v11 V8 calibration bundle	https://github.com/brandonuni33-hash/Football/pull/38
+37	closed	test: fix public STP 11v11 GitHub Pages bundle	https://github.com/brandonuni33-hash/Football/pull/37
+36	closed	test: self-host STP 11v11 GitHub Pages bundle	https://github.com/brandonuni33-hash/Football/pull/36
+35	closed	test: expose STP 11v11 lab through GitHub Pages	https://github.com/brandonuni33-hash/Football/pull/35
+34	open	Création joueur officielle — intégrer le parcours 6 étapes	https://github.com/brandonuni33-hash/Football/pull/34
+33	open	Brancher les souvenirs après la création joueur	https://github.com/brandonuni33-hash/Football/pull/33
+32	open	Intégrer la création joueur moderne en 5 étapes	https://github.com/brandonuni33-hash/Football/pull/32
+31	open	Post-merge guard — Carrière vers simulation uniquement	https://github.com/brandonuni33-hash/Football/pull/31
+30	open	Vertical slice baseline — création joueur + prologue isolé	https://github.com/brandonuni33-hash/Football/pull/30
+29	closed	Jalon 0.5 — simplifier Carrière, Vie et Joueur	https://github.com/brandonuni33-hash/Football/pull/29
+28	closed	Jalon 0.5 — visualiser le match simulé	https://github.com/brandonuni33-hash/Football/pull/28
+27	closed	Stabilize Jalon 0 match invariants	https://github.com/brandonuni33-hash/Football/pull/27
+26	closed	Camera prototype V3: player sensitivity and distance settings	https://github.com/brandonuni33-hash/Football/pull/26
+25	closed	Camera prototype V2: ball-led framing and smoother zoom	https://github.com/brandonuni33-hash/Football/pull/25
+24	closed	Add mobile camera prototype test	https://github.com/brandonuni33-hash/Football/pull/24
+23	open	Vertical slice — socle UI NarrativePanels	https://github.com/brandonuni33-hash/Football/pull/23
+22	closed	Sprint 0 — rétablir la baseline Browser tests	https://github.com/brandonuni33-hash/Football/pull/22
+21	open	Integration — ENGINE + CONTENT + NARRATIVE	https://github.com/brandonuni33-hash/Football/pull/21
+20	open	feat(narrative): deepen professional match storytelling	https://github.com/brandonuni33-hash/Football/pull/20
+19	open	CONTENT — catalogue Street to Pro et voix intérieure V1	https://github.com/brandonuni33-hash/Football/pull/19
+18	open	ENGINE — World Data Model V1 et profondeur dynamique	https://github.com/brandonuni33-hash/Football/pull/18
+17	open	Refonte carrière — fondations Career Director et rythme	https://github.com/brandonuni33-hash/Football/pull/17
+16	closed	Narration carrière : coach, mental, médias, famille et mercato	https://github.com/brandonuni33-hash/Football/pull/16
+15	open	Narration immersive : spectateurs contextuels et textes de match	https://github.com/brandonuni33-hash/Football/pull/15
+14	closed	Polish narratif — journal, coach, famille, presse et récap	https://github.com/brandonuni33-hash/Football/pull/14
+13	closed	Match v3 — brancher sauvegarde, buts, mémoire et rapport	https://github.com/brandonuni33-hash/Football/pull/13
+12	closed	PR9 — Match jouable v3 : rythme manuel, pression et identité	https://github.com/brandonuni33-hash/Football/pull/12
+11	closed	feat: Street to Pro beta landing page	https://github.com/brandonuni33-hash/Football/pull/11
+10	closed	Deepen coach bond and player mindset narration	https://github.com/brandonuni33-hash/Football/pull/10
+9	closed	Rebuild the playable match story flow	https://github.com/brandonuni33-hash/Football/pull/9
+8	closed	Connect world facts to the Narrative Engine	https://github.com/brandonuni33-hash/Football/pull/8
+7	closed	Build Narrative Engine foundation	https://github.com/brandonuni33-hash/Football/pull/7
+6	closed	Distinguish multi-goal narrative records	https://github.com/brandonuni33-hash/Football/pull/6
+5	closed	Enforce Git contribution workflow	https://github.com/brandonuni33-hash/Football/pull/5
+4	closed	Audit and fix career progression engine	https://github.com/brandonuni33-hash/Football/pull/4
+3	closed	Clean architecture: recover family and second-generation domain	https://github.com/brandonuni33-hash/Football/pull/3
+2	closed	Integrate missing gameplay and UI commits	https://github.com/brandonuni33-hash/Football/pull/2
+1	closed	refactor: phase 3 thin GameEngine facade	https://github.com/brandonuni33-hash/Football/pull/1

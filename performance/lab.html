@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>STP • Terrain & mouvement</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0c1116;
+        color: #edf4f5;
+        font:
+          14px system-ui,
+          sans-serif;
+        --line: #2a333b;
+        --lime: #d2fc58;
+        --dim: #a1b0bc;
+      }
+      button,
+      select {
+        border: 1px solid #35424c;
+        background: #1a242e;
+        color: inherit;
+        padding: 9px 12px;
+        border-radius: 7px;
+        font: 600 13px system-ui;
+        cursor: pointer;
+        touch-action: manipulation;
+        max-width: 100%;
+      }
+      button:active,
+      button.active,
+      .primary {
+        background: var(--lime);
+        color: #15200a;
+        border-color: transparent;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--lime);
+      }
+      header,
+      .row,
+      .spread,
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .spread,
+      header {
+        justify-content: space-between;
+      }
+      header {
+        height: 66px;
+        padding: 0 22px;
+        border-bottom: 1px solid var(--line);
+      }
+      b.logo {
+        font: italic 1000 23px Arial;
+        letter-spacing: -1.6px;
+      }
+      b em {
+        color: var(--lime);
+      }
+      small,
+      .tag,
+      h3 {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 1.55px;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      .tag {
+        color: var(--lime);
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1fr 332px;
+        height: calc(100dvh - 66px);
+      }
+      section {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      aside {
+        background: #121920;
+        border-left: 1px solid var(--line);
+        overflow: auto;
+        padding: 17px;
+      }
+      h2 {
+        font-size: 19px;
+        margin: 0 0 12px;
+        letter-spacing: -0.6px;
+      }
+      h3 {
+        margin: 17px 0 9px;
+        border-top: 1px solid var(--line);
+        padding-top: 15px;
+        color: var(--lime);
+      }
+      aside .row > * {
+        flex: 1;
+        min-width: 0;
+      }
+      aside select {
+        width: 100%;
+        margin-bottom: 8px;
+      }
+      label.slider {
+        display: grid;
+        align-items: center;
+        grid-template-columns: 116px 1fr 32px;
+        gap: 6px;
+        min-height: 31px;
+        font-size: 13px;
+      }
+      input {
+        accent-color: var(--lime);
+        min-width: 0;
+        width: 100%;
+        margin: 0;
+      }
+      output {
+        text-align: right;
+        font: 600 13px monospace;
+      }
+      summary {
+        cursor: pointer;
+        padding: 14px 0;
+        color: #b9c9d2;
+      }
+      #viewport {
+        flex: 1;
+        position: relative;
+        overflow: hidden;
+        background: radial-gradient(ellipse at 50% 20%, #284354, #101821 74%);
+        min-height: 300px;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        touch-action: none;
+        width: 100%;
+        height: 100%;
+      }
+      #hud,
+      #score,
+      #log,
+      #modeInfo,
+      #pad,
+      #keys {
+        position: absolute;
+        z-index: 1;
+      }
+      #hud {
+        top: 20px;
+        left: 20px;
+        pointer-events: none;
+      }
+      #hud strong {
+        font: italic 900 29px Arial;
+        display: block;
+        margin: 4px 0;
+        text-transform: uppercase;
+        letter-spacing: -1px;
+      }
+      #score {
+        right: 18px;
+        top: 15px;
+        font: bold 16px monospace;
+      }
+      #log {
+        left: 18px;
+        bottom: 15px;
+        font: 12px monospace;
+        color: #c5f7ea;
+        white-space: pre-line;
+        pointer-events: none;
+      }
+      #modeInfo {
+        bottom: 15px;
+        right: 18px;
+        text-align: right;
+        font-size: 12px;
+      }
+      #loading {
+        position: absolute;
+        top: 46%;
+        text-align: center;
+        width: 100%;
+        z-index: 4;
+        color: #fff;
+        pointer-events: none;
+      }
+      .toolbar {
+        border-top: 1px solid var(--line);
+        padding: 11px 16px;
+        flex-wrap: wrap;
+        display: flex;
+        gap: 7px;
+        align-items: center;
+      }
+      .toolbar label {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        font-size: 12px;
+      }
+      .toolbar input[type='checkbox'] {
+        width: 15px;
+        height: 15px;
+      }
+      .toolbar select {
+        max-width: 150px;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        background: #121920;
+        border-top: 1px solid var(--line);
+      }
+      .metrics div {
+        padding: 10px 14px;
+        border-right: 1px solid var(--line);
+      }
+      .metrics strong {
+        display: block;
+        font: 600 17px monospace;
+        margin-top: 3px;
+      }
+      .metrics small {
+        font-size: 9px;
+        letter-spacing: 0.7px;
+      }
+      footer {
+        padding: 9px 16px;
+        font-size: 12px;
+        color: #b4c1cc;
+        line-height: 1.5;
+      }
+      #pad {
+        bottom: 18px;
+        left: 18px;
+        border: 1px solid #fff7;
+        width: 116px;
+        height: 116px;
+        background: #0d17214d;
+        border-radius: 50%;
+        touch-action: none;
+      }
+      #knob {
+        position: absolute;
+        top: 36px;
+        left: 36px;
+        width: 42px;
+        height: 42px;
+        background: #fff9;
+        border-radius: 100%;
+        pointer-events: none;
+      }
+      #keys {
+        bottom: 16px;
+        right: 12px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+      }
+      #keys button {
+        background: #0b141ddd;
+        border: 1px solid #ffffff50;
+        min-height: 42px;
+        touch-action: none;
+        user-select: none;
+      }
+      #keys button:first-child {
+        background: var(--lime);
+        color: black;
+      }
+      #keys button.active {
+        background: #42704e;
+      }
+      #compare,
+      #simOut {
+        color: #b4cdd7;
+        font-size: 12px;
+        line-height: 1.65;
+        margin: 8px 0;
+        white-space: pre-line;
+      }
+      #simOut {
+        color: #98f7cb;
+      }
+      body.play #log {
+        bottom: auto;
+        top: 94px;
+      }
+      body.play #modeInfo,
+      .play .studio,
+      .game {
+        display: none;
+      }
+      .play .game {
+        display: flex;
+      }
+      body:not(.play) #pad,
+      body:not(.play) #keys {
+        display: none;
+      }
+      .play #viewport {
+        background: #122225;
+      }
+      button,
+      canvas {
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #clip {
+        color: var(--lime);
+      }
+      @media (max-width: 980px) {
+        main {
+          grid-template-columns: 1fr 280px;
+        }
+        label.slider {
+          grid-template-columns: 103px 1fr 26px;
+        }
+        .metrics div {
+          padding: 7px;
+        }
+        .metrics strong {
+          font-size: 14px;
+        }
+        .metrics small {
+          font-size: 8px;
+        }
+        header {
+          padding: 0 12px;
+        }
+        header small {
+          display: none;
+        }
+        .toolbar {
+          padding: 8px;
+        }
+        .toolbar button,
+        .toolbar select {
+          padding: 8px;
+        }
+      }
+      @media (max-width: 760px) {
+        header {
+          height: 54px;
+        }
+        b.logo {
+          font-size: 19px;
+        }
+        header .tag {
+          display: none;
+        }
+        main {
+          display: block;
+          height: auto;
+        }
+        section {
+          height: auto;
+        }
+        #viewport {
+          min-height: 50dvh;
+        }
+        .play #viewport {
+          min-height: 62dvh;
+        }
+        aside {
+          overflow: visible;
+          border-left: none;
+        }
+        #keys {
+          right: 6px;
+          gap: 3px;
+        }
+        #keys button {
+          padding: 6px;
+          font-size: 11px;
+        }
+        #pad {
+          left: 8px;
+          width: 98px;
+          height: 98px;
+        }
+        #knob {
+          top: 27px;
+          left: 27px;
+        }
+        .metrics div {
+          padding: 6px 4px;
+        }
+        .metrics small {
+          font-size: 8px;
+          letter-spacing: 0;
+        }
+        .metrics strong {
+          font-size: 11px;
+        }
+        #log,
+        #modeInfo {
+          font-size: 10px;
+        }
+        #hud strong {
+          font-size: 20px;
+        }
+        #hud {
+          left: 12px;
+          top: 12px;
+        }
+        .toolbar {
+          gap: 5px;
+        }
+        nav button {
+          padding: 7px;
+        }
+        #score {
+          font-size: 12px;
+        }
+        footer {
+          font-size: 11px;
+        }
+        label.slider {
+          grid-template-columns: 125px 1fr 30px;
+        }
+      }
+      @media (max-height: 570px) and (orientation: landscape) {
+        main {
+          display: block;
+        }
+        #viewport {
+          min-height: 82dvh;
+        }
+        header {
+          height: 45px;
+        }
+        aside {
+          overflow: visible;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="row">
+        <b class="logo">STREET <em>TO</em> PRO</b><small> &nbsp; / &nbsp; Performance</small>
+      </div>
+      <nav><button id="studio" class="active">Studio</button><button id="play">Jouer 3 × 3</button></nav>
+      <span class="tag" id="fps">V1 · LAB</span>
+    </header>
+    <main>
+      <section>
+        <div id="viewport">
+          <div id="loading">Chargement du terrain…</div>
+          <div id="hud">
+            <small class="tag" id="actor">U15</small><strong id="action"></strong><small id="status"></small>
+          </div>
+          <div id="score"></div>
+          <div id="log"></div>
+          <div id="modeInfo">Glisser pour tourner</div>
+          <div id="pad"><div id="knob"></div></div>
+          <div id="keys"></div>
+        </div>
+        <div class="toolbar studio">
+          <select id="clip" aria-label="Animation"></select
+          ><button id="pause">Pause</button><button id="step">+ 1 image</button
+          ><select id="rate" aria-label="Vitesse de lecture">
+            <option value=".25">× 0,25</option>
+            <option value=".5">× 0,5</option>
+            <option value="1" selected>× 1</option>
+            <option value="1.5">× 1,5</option></select
+          ><select id="zoom" aria-label="Cadrage">
+            <option value="1">En pied</option>
+            <option value="1.45">Zoom × 1,45</option>
+            <option value="1.9">Zoom × 1,9</option></select
+          ><button id="view">Angle +45°</button><label><input id="bones" type="checkbox" /> Squelette</label
+          ><label><input id="feet" type="checkbox" checked /> Appuis</label
+          ><label><input id="wire" type="checkbox" /> Maillage</label
+          ><label><input id="dual" type="checkbox" /> Duo</label>
+        </div>
+        <div class="toolbar game">
+          <button id="receive" class="primary">Recevoir</button><button id="high">Poitrine</button
+          ><button id="thigh">Cuisse</button><button id="head">Tête</button
+          ><button id="carry">Balle au pied</button><button id="reset">Rejouer</button
+          ><button id="freeze">Pause</button><button id="cam">Vue large</button
+          ><button id="defend">Défendre</button><button id="call">Appel</button
+          ><button id="brake">Recul</button>
+        </div>
+        <div class="toolbar game">
+          <select aria-label="Feinte" id="skill">
+            <option value="body">Feinte de corps</option>
+            <option value="double">Double contact</option>
+            <option value="drag">Tirage</option>
+            <option value="cut">Crochet</option>
+            <option value="roll">Râteau</option></select
+          ><select id="strike" aria-label="Type de tir">
+            <option value="standard">Tir tendu</option>
+            <option value="placed">Placé</option>
+            <option value="curl">Enroulé</option>
+            <option value="lob">Lob</option></select
+          ><select id="distribution" aria-label="Type de passe">
+            <option value="ground">Passe au sol</option>
+            <option value="high">Aérienne</option>
+            <option value="through">Appuyée</option>
+          </select>
+        </div>
+        <div class="metrics" id="metrics"></div>
+        <footer id="guide"></footer>
+      </section>
+      <aside>
+        <h2>Attributs du joueur</h2>
+        <select id="person" aria-label="Personnage">
+          <option>Joueur maître · U15</option>
+          <option>Kemi</option>
+          <option>Rudhi</option>
+          <option>Nassim</option>
+          <option>Ilyes</option>
+          <option>Sofiane</option>
+          <option>Gardien</option></select
+        ><select id="profile" aria-label="Profil"></select>
+        <div class="row"><button id="save">Mémoriser A</button><button id="restore">Recharger A</button></div>
+        <div id="compare"></div>
+        <div class="row">
+          <button id="sim">Simuler × 100</button
+          ><select style="margin: 0" id="format" aria-label="Format">
+            <option value="3">3 × 3</option>
+            <option value="11">11 × 11</option>
+          </select>
+        </div>
+        <div id="simOut"></div>
+        <div id="sliders"></div>
+        <details>
+          <summary>Caractéristiques cachées</summary>
+          <div id="hidden"></div>
+        </details>
+        <div id="ctx"></div>
+        <div class="row">
+          <select id="foot" aria-label="Pied">
+            <option value="R">Droitier</option>
+            <option value="L">Gaucher</option></select
+          ><select id="position" aria-label="Poste">
+            <option>BU</option>
+            <option>MC</option>
+            <option>DC</option>
+            <option>GB</option>
+          </select>
+        </div>
+        <select id="origin" aria-label="Origine"></select
+        ><small>Session locale · carrière intacte</small>
+      </aside>
+    </main>
+  </body>
+</html>

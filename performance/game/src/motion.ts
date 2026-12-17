@@ -1,0 +1,197 @@
+import {AnimationClip,AnimationMixer,Group,MathUtils,Matrix4,Quaternion,Vector3} from 'three'
+import {SupportLeg} from './legs'
+import type {Match,Player} from './sim'
+
+const {damp,clamp,smoothstep}=MathUtils
+const delta=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
+// Stride in metres, time in contact per leg as a fraction of a full stride.
+// Same landmarks as the analytic poses in tools/gaits.py.
+const gait:Record<string,[number,number]>={
+ walk:[1.28,.56],jog:[1.84,.36],run:[2.48,.30],sprint:[3.04,.255],
+ accelerate:[2.18,.315],dribble:[2.10,.34],strafeLeft:[1.03,.39],
+ strafeRight:[1.03,.39],backpedal:[1.38,.40]}
+const modes=['idle','walk','jog','run','sprint']
+const knots=[.07,1.28,2.42,3.88,5.63]
+const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
+export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
+export type Frame={player:Player,ball:Match['ball'],snap:boolean,quality:number,inPlace?:boolean,samplePhase?:number}
+
+// State machine arbitration is separate from movement. Only the simulation can move the root.
+export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
+ const mixer=new AnimationMixer(model)
+ const tracks=clips.map(clip=>{
+  const action=mixer.clipAction(clip).play()
+  action.paused=true
+  action.enabled=false
+  return {name:clip.name,duration:clip.duration,action,weight:0,age:0}
+ })
+ const get=(name:string)=>model.getObjectByName(name)!
+ const hips=get('hips'),spine=get('spine'),neck=get('neck'),chest=get('chest')
+ const arms=[get('left_upper_arm'),get('right_upper_arm')]
+ const legs=[new SupportLeg(model,1),new SupportLeg(model,-1)]
+ // Restore the authored rotations before re-sampling. AnimationMixer skips
+ // identical tracks, so procedural offsets would otherwise accumulate at rest.
+ const binds=tracks[0].action.getClip().tracks.filter(t=>t.name.endsWith('.quaternion')).map(t=>{
+  const bone=get(t.name.split('.')[0])
+  return {bone,q:bone.quaternion.clone()}
+ })
+ const pelvis=new Vector3().copy(hips.position)
+ const info:MotionInput={inverse:new Matrix4(),forward:0,mirror:1,receiveSide:-1}
+ const localBall=new Vector3()
+ const target:Record<string,number>={}
+ let phase=(.16+index*.287)%1,elapsed=index*.87,velocity=0,previous=0
+ let yawRate=0,bank=0,drive=0,focus=0,state='idle',age=0,lastX=0,lastZ=0,ready=false
+ const mirror=Math.sign(model.scale.x)
+ function update(dt:number,speed:number,request='idle',_turn=0,actionTime=0,frame?:Frame){
+  dt=clamp(dt,0,.1)
+  const p=frame?.player
+  const dx=root.position.x-lastX,dz=root.position.z-lastZ
+  const teleport=!ready||frame?.snap||dx*dx+dz*dz>1.8
+  lastX=root.position.x;lastZ=root.position.z
+  const desired=p?Math.atan2(p.fx,p.fz):root.rotation.y
+  let turn=delta(desired,root.rotation.y)
+  if(teleport){
+   yawRate=bank=drive=0
+   root.rotation.y=desired;turn=0;velocity=previous=speed
+   for(const leg of legs)leg.reset()
+   ready=true
+  }
+  const strideDistance=teleport?0:Math.min(Math.hypot(dx,dz),dt*7)
+  const rate=dt>0&&p&&!teleport?strideDistance/dt:speed
+  const measured=frame?.inPlace?speed:clamp(MathUtils.lerp(speed,rate,.74),0,7)
+  velocity=damp(velocity,measured,22,dt)
+  const accel=clamp((velocity-previous)/Math.max(.008,dt),-17,17)
+  previous=velocity
+  const pivot=Math.abs(turn)>1.65&&velocity>1.1
+  const strike=request==='shoot'||request==='pass'
+  if(p){
+   // A reversal takes several planted steps. A strike has a shorter alignment window.
+   const cap=strike?16:pivot?10.4:8.6
+   if(Math.abs(turn)>2.94&&Math.abs(yawRate)>2)turn=Math.sign(yawRate)*Math.abs(turn)
+   yawRate=damp(yawRate,clamp(turn*14,-cap,cap),strike?35:22,dt)
+   root.rotation.y+=clamp(yawRate*dt,-Math.abs(turn),Math.abs(turn))
+  }
+  const yaw=root.rotation.y
+  const lateral=p?(p.vx*Math.cos(yaw)-p.vz*Math.sin(yaw))*mirror:0
+  const forward=p?(p.vx*Math.sin(yaw)+p.vz*Math.cos(yaw)):speed
+  const invSpeed=1/Math.max(.2,speed)
+  const sideways=smoothstep(Math.abs(lateral)*invSpeed,.32,.94)
+  const reverse=smoothstep(-forward*invSpeed,.18,.9)
+  const running=smoothstep(velocity,.07,1.18)
+  const active=gestures.has(request)?request:pivot?'turn':accel< -7&&velocity>1?'brake':'move'
+  const entering=active!==state||teleport
+  if(entering){state=active;age=0}
+  else age+=dt
+  if(p&&gestures.has(request)){
+   const t=(p as any).contactTime??.09
+   age=strike?(actionTime<t?actionTime*.067/t:.067+(actionTime-t)*(.31/((p as any).cap?.recovery??.31))):actionTime
+  }
+  elapsed+=dt
+  for(const t of tracks)target[t.name]=0
+  let k=0
+  while(k<3&&velocity>knots[k+1])k++
+  const scale=clamp((velocity-knots[k])/(knots[k+1]-knots[k]),0,1)
+  target[modes[k]]=1-scale;target[modes[k+1]]=scale
+  const mix=(name:string,w:number)=>{
+   if(w<=0)return
+   for(const t of tracks)target[t.name]*=1-w
+   target[name]+=w
+  }
+  mix('accelerate',smoothstep(accel,2,13)*.68*running)
+  // At sprint pace keep the long base stride underneath the shorter touches.
+  if(request==='dribble')mix('dribble',running*(.87-smoothstep(velocity,3.4,5.55)*.60))
+  mix(lateral>0?'strafeLeft':'strafeRight',sideways*running)
+  mix('backpedal',reverse*running)
+  let intensity=0
+  switch(state){
+   case 'pass': case 'shoot':intensity=1-smoothstep(age,.145,.38);break
+   case 'tackle':intensity=1-smoothstep(age,.21,.49);break
+   case 'control':intensity=(.88-.29*running)*(1-smoothstep(age,.07,.235));break
+   case 'shield':intensity=.97-running*.36;break
+   case 'save':intensity=1-smoothstep(age,.31,.55);break
+   case 'feint':intensity=(.88-.56*running)*(1-smoothstep(age,.29,.43));break
+   case 'turn':intensity=.68*(1-smoothstep(age,.14,.33));break
+   case 'brake':intensity=(.40+.25*smoothstep(-accel,1,13))*(1-smoothstep(age,.10,.34));break
+  }
+  if(intensity)mix(state,intensity)
+  // Normalized, interruptible crossfade; all moving clips share one foot phase.
+  const blend=teleport?1:1-Math.exp(-dt*(strike?53:state==='control'?31:state==='move'?16:24))
+  let total=0,stride=0,stance=0,walking=0,gesture=0
+  for(const tr of tracks){
+   let w=tr.weight+(target[tr.name]-tr.weight)*blend
+   if(w<.002)w=0
+   tr.weight=w;total+=w
+   if(!w)continue
+   const spec=gait[tr.name]
+   if(spec){stride+=spec[0]*w;stance+=spec[1]*w;walking+=w}
+   else if(tr.name!=='idle')gesture+=w
+  }
+  const strideLength=walking>.002?stride/walking:2.4
+  const support=walking>.002?stance/walking:.33
+  const size=Math.max(.82,Math.abs(model.scale.y*root.scale.y))
+  const distance=frame&&!frame.inPlace?strideDistance:dt*velocity
+  phase=(phase+Math.min(distance/(strideLength*size*(p&&(p as any).cap?1-.12*(p as any).cap.load:1)),dt*2.52))%1
+  if(frame?.samplePhase!=null)phase=frame.samplePhase
+  root.userData.phase=phase;root.userData.stance=support;root.userData.age=age
+  for(const tr of tracks){
+   const a=tr.action
+   a.enabled=tr.weight>0
+   if(!a.enabled)continue
+   a.setEffectiveWeight(tr.weight/total)
+   if(gait[tr.name])a.time=phase*tr.duration
+   else if(tr.name==='idle'||tr.name==='shield')a.time=elapsed%tr.duration
+   else{
+    tr.age=state===tr.name?age:tr.age+dt
+    a.time=Math.min(tr.duration-.00001,tr.age*(tr.name==='turn'?1.92:tr.name==='feint'?1.18:1))
+   }
+  }
+  for(const b of binds)b.bone.quaternion.copy(b.q)
+  hips.position.copy(pelvis)
+  mixer.update(0)
+  for(const b of binds)b.q.copy(b.bone.quaternion)
+  pelvis.copy(hips.position)
+  model.updateWorldMatrix(true,false)
+  info.inverse.copy(model.matrixWorld).invert()
+  info.ball=frame?.ball
+  info.forward=forward
+  info.mirror=mirror
+  info.boot=p?.boot
+  let gaze=0
+  if(info.ball){
+   const b=info.ball
+   localBall.set(b.x,b.y,b.z).applyMatrix4(info.inverse)
+   if(entering&&active==='control')info.receiveSide=localBall.x>.036?1:-1
+   if(localBall.lengthSq()>.04)gaze=clamp(Math.atan2(localBall.x,localBall.z),-.7,.7)
+  }
+  focus=damp(focus,gaze,7,dt)
+  bank=damp(bank,-mirror*yawRate*running*.018,11,dt)
+  drive=damp(drive,clamp(accel*.009,-.15,.12),10,dt)
+  spine.rotateX(drive);spine.rotateZ(bank)
+  chest.rotateY(clamp(turn*mirror*.17,-.27,.27));chest.rotateZ(bank*.34)
+  neck.rotateY(focus*.52+Math.sin(elapsed*1.72)*.052)
+  neck.rotateX(-drive*.65+.028*Math.sin(elapsed*2.47))
+  hips.position.y-=Math.min(.035,Math.abs(bank)*.15+Math.abs(drive)*.11)
+  if(state==='control' && p){
+   const f=(p as any).surface,weight=1-smoothstep(age,.02,.28)
+   if(f==='chest'){chest.rotateX(-.23*weight);spine.rotateX(-.11*weight);hips.position.z-=.055*weight}
+   if(f==='thigh')get(info.receiveSide===1?'left_upper_leg':'right_upper_leg').rotateX(-.78*weight)
+  }
+  if(state==='feint'){
+   const fake=running*Math.sin(Math.min(1,age/.41)*Math.PI*2)
+   chest.rotateZ(-.215*fake);hips.position.x+=.052*fake
+   arms[0].rotateZ(.41*Math.max(0,fake));arms[1].rotateZ(.41*Math.min(0,fake))
+  }
+  if(strike){
+   const lunge=smoothstep(age,0,.076)*(1-smoothstep(age,.076,.29))
+   hips.position.z+=.117*lunge
+   hips.position.y-=.03*lunge
+  }
+  for(let i=0;i<2;i++){
+   arms[i].rotateZ(Math.sin(elapsed*3.47+index+i*1.87)*.043+bank*.35)
+   arms[i].rotateX(Math.cos(elapsed*2.67+i*2.42)*.05)
+  }
+  const detail=index===0||frame?.quality!==0
+  for(const leg of legs)leg.solve(phase,support,walking,state==='move'?request:state,age,gesture,info,detail)
+ }
+ return {update,legs,dispose(){mixer.stopAllAction();mixer.uncacheRoot(model)}}
+}

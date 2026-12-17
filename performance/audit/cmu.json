@@ -1,0 +1,55 @@
+{
+  "run": {
+    "frames": 149,
+    "dt": 0.0083333,
+    "Left": {
+      "speedPeaks": [
+        70
+      ],
+      "maxSpeedFrame": 70,
+      "maxFlexBefore": 54,
+      "flexDeg": 116.3,
+      "flexAtPeak": 67.79,
+      "extensionSec": 0.133,
+      "travelSec": 0.0
+    },
+    "Right": {
+      "speedPeaks": [
+        22,
+        110
+      ],
+      "maxSpeedFrame": 110,
+      "maxFlexBefore": 98,
+      "flexDeg": 104.98,
+      "flexAtPeak": 73.72,
+      "extensionSec": 0.1,
+      "travelSec": 0.733
+    }
+  },
+  "kick": {
+    "frames": 802,
+    "dt": 0.0083333,
+    "Left": {
+      "speedPeaks": [
+        554
+      ],
+      "maxSpeedFrame": 554,
+      "maxFlexBefore": 542,
+      "flexDeg": 90.29,
+      "flexAtPeak": 66.89,
+      "extensionSec": 0.1,
+      "travelSec": 0.0
+    },
+    "Right": {
+      "speedPeaks": [
+        599
+      ],
+      "maxSpeedFrame": 599,
+      "maxFlexBefore": 589,
+      "flexDeg": 83.75,
+      "flexAtPeak": 50.61,
+      "extensionSec": 0.083,
+      "travelSec": 0.0
+    }
+  }
+}

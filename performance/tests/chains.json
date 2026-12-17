@@ -1,0 +1,144 @@
+[
+  {
+    "title": "run-control-sprint",
+    "events": [
+      "touch"
+    ],
+    "states": [
+      "idle",
+      "walk",
+      "control",
+      "dribble"
+    ],
+    "speeds": [
+      1.09,
+      3.21,
+      6.74
+    ]
+  },
+  {
+    "title": "sprint-brake-turn",
+    "events": [],
+    "states": [
+      "idle",
+      "dribble",
+      "brake",
+      "turn",
+      "dribble",
+      "brake",
+      "idle",
+      "dribble"
+    ],
+    "speeds": [
+      4.59,
+      3.31,
+      3.24
+    ]
+  },
+  {
+    "title": "carry-feint-cut",
+    "events": [
+      "feint"
+    ],
+    "states": [
+      "idle",
+      "dribble",
+      "feint",
+      "dribble"
+    ],
+    "speeds": [
+      1.19,
+      2.17,
+      3.69
+    ]
+  },
+  {
+    "title": "control-pass",
+    "events": [
+      "touch",
+      "pass"
+    ],
+    "states": [
+      "idle",
+      "walk",
+      "control",
+      "pass",
+      "idle"
+    ],
+    "speeds": [
+      2.46,
+      2.55,
+      0
+    ]
+  },
+  {
+    "title": "dribble-shoot",
+    "events": [
+      "shoot"
+    ],
+    "states": [
+      "idle",
+      "dribble",
+      "shoot",
+      "run"
+    ],
+    "speeds": [
+      1.78,
+      1.87,
+      4.07
+    ]
+  },
+  {
+    "title": "shield-pivot-sprint",
+    "events": [],
+    "states": [
+      "shield",
+      "dribble"
+    ],
+    "speeds": [
+      0.25,
+      1.38,
+      5.03
+    ]
+  },
+  {
+    "title": "defence-tackle-recover",
+    "events": [
+      "tackle",
+      "touch"
+    ],
+    "states": [
+      "brake",
+      "tackle",
+      "idle",
+      "control",
+      "walk",
+      "idle",
+      "walk",
+      "run"
+    ],
+    "speeds": [
+      0,
+      0,
+      0,
+      2.19
+    ]
+  },
+  {
+    "title": "jump-land-run",
+    "events": [
+      "shoot"
+    ],
+    "states": [
+      "jump",
+      "idle",
+      "walk",
+      "run"
+    ],
+    "speeds": [
+      0,
+      0,
+      2.92
+    ]
+  }
+]

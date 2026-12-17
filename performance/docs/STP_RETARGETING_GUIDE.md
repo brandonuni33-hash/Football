@@ -1,0 +1,11 @@
+# Transfert d’animation
+
+Le squelette de contrôle historique du city possède 17 articulations. Le personnage maître en a 21. `retarget.js` associe hips, spine, chest, neck et head puis upper_arm, lower_arm, hand, upper_leg, lower_leg et foot des deux côtés. Les épaules et Cap restent propres à la cible. Le chargeur Three retire le point des suffixes Blender. Un os requis absent arrête le transfert avec son nom.
+
+1. Importer une copie de la nouvelle peau en mètres, verticale Y dans glTF, avant +Z, gauche locale +X. Vérifier la symétrie de repos et identifier les centres d’articulation. Aligner la pose A avant d’appliquer les matrices inverses de liaison.
+2. Pour une nouvelle tenue, transférer les groupes par interpolation de surface puis isoler les jambes et les manches. Normaliser, limiter à quatre poids, vérifier coude fléchi, bras levé, genou à 90° et pied en extension. Conserver les UV et retoucher les plis au besoin. Changer visage ou textures en gardant les groupes de tête ne modifie pas les clips.
+3. Lier avant tout déplacement. Pour le proxy dont les rotations de repos sont identité, la rotation locale cible vaut `Bparent⁻¹ · qsource · Bparent · qrepos`. Compensation des bras de ±0,16 rad pour l’ouverture de la pose A. Reporter la translation relative du bassin. Pour un autre squelette source, retirer sa rotation de repos avant ce produit.
+4. Recalculer les longueurs des deux segments et les échantillons des semelles. Le transfert met en cache les points extrêmes à partir des maillages 24 à 26. Adapter le filtre sur les noms en cas de nouveau modèle. Refaire les tests au sol et comparer les contacts du pied gauche et du pied droit.
+5. Régénérer les clips avec `npm run bake`. La banque native ajoute des pistes de rotation et de translation du bassin au GLB runtime. Comparer les personnages dans Studio, Duo et Maillage. Le format intégré comprend le master, Kemi, Rudhi et le casting historique du city.
+
+Le remplacement des matériaux est indépendant du mouvement. Le curseur de taille applique une mise à l’échelle globale autour de la taille équipée du master. Le poids agit sur l’équilibre. L’âge est une donnée distincte. La croissance os par os, les nouveaux morphotypes et le transfert automatique des poids vers une topologie inconnue restent à réaliser. Le repère de contact du studio est pris sur le proxy de mouvement.

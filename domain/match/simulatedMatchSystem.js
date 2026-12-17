@@ -27,7 +27,7 @@ function teamGoals(performance) {
     const base = .55 + quality * .85 + n(performance?.goals) * .35;
     return Math.min(5, Math.max(0, Math.floor(Math.random() * (base + 1))));
 }
-function commitPlayerResult(player, row, progressionOptions = {}) {
+export function commitPlayerResult(player, row, progressionOptions = {}) {
     if (!row?.playerPlayed) return null;
     const progression = applyMatchProgression(player, row, progressionOptions);
     if (progression?.reason === 'duplicate-match') return progression;
