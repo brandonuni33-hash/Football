@@ -10,6 +10,7 @@ p.add_argument('--filter', default='desktop_')
 p.add_argument('--columns', type=int, default=3)
 a=p.parse_args()
 images=sorted(n for n in a.run.glob('*.png') if a.filter in n.name and n.resolve()!=a.output.resolve())
+if a.compare: images=[n for n in images if (a.compare/n.name).is_file()]
 if not images: raise SystemExit('No matching images')
 width,height=380,235
 cols=max(1,a.columns)

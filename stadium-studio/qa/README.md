@@ -31,3 +31,32 @@ Pour limiter une vérification à quelques environnements, définir
 WebGL simulé dans Chromium ne valide ni Safari ni un iPhone physique.
 `STP_CHROMIUM_PROXY` permet d'utiliser le proxy réseau déjà prévu pour
 l'environnement, si nécessaire, sans désactiver la validation TLS.
+
+Pour isoler les appels de rendu et les triangles d'une présentation de
+mesures FPS : `STP_QA_NO_SHOTS=1 STP_QA_STATIC_RENDER=1`. Ce mode désactive
+la boucle animée et inspecte un rendu déclenché par la construction de chaque
+scène ; il ne fournit aucune mesure de cadence. `progress.json` conserve
+les mesures déjà écrites si une session WebGL logicielle expire.
+
+Pour limiter le coût du readback logiciel sur les stades denses, utiliser
+`STP_QA_NO_SHOTS=1` pour relever les métriques sans PNG et séparer les
+captures par lots avec `STP_QA_IDS=city,amateur,munich`. Sans capture,
+`STP_QA_STATIC_RENDER=1` peut relever un premier rendu sans cadence rAF.
+Le fichier `progress.json` est sauvegardé au fil de l'exécution lorsqu'un
+rendu ou la lecture du canvas prend trop longtemps : ne pas confondre
+une série partielle et un rapport complet.
+
+Étalon de comparaison : commit `276691d7ae2a22f1846d3aba2a5c8268b6645013`.
+Les tests de phase zéro et les captures de navigateur artificiel ne
+remplacent ni un test tactile Safari, ni une scène de match peuplée.
+
+`node qa/scene-totals.mjs > /tmp/stp-geometry-budget.json` génère l'inventaire
+de géométrie des presets procéduraux dans les trois niveaux de détail. Les
+totaux incluent les objets hors champ et les instances ; les lots de maillage
+ne sont pas des appels mesurés dans une image. Le City original, qui charge
+des ressources historiques, est exclu de ce calcul et se mesure en navigateur.
+
+`node qa/scene-totals.mjs > qa/geometry-budget.json` reconstruit en Node
+les 24 environnements procéduraux dans leurs trois profils et inventorie
+la géométrie réellement créée, y compris les groupes hors champ. Le City
+original est mesuré dans le navigateur, pas dans cet inventaire.

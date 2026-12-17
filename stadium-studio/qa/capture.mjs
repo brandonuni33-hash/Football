@@ -53,8 +53,10 @@ try {
   }
   await cdp('Page.enable');await cdp('Runtime.enable');
   const browser=await cdp('Browser.getVersion');
+  const staticRender=process.env.STP_QA_STATIC_RENDER==='1';
+  if(staticRender)await cdp('Page.addScriptToEvaluateOnNewDocument',{source:'window.requestAnimationFrame = () => -1; window.cancelAnimationFrame = () => {}'});
   let renderer;
-  for(const [view,width,height] of [['desktop',1366,850],['mobile',390,844]]) {
+  for(const [view,width,height] of [['desktop',Number(process.env.STP_QA_WIDTH??1366),Number(process.env.STP_QA_HEIGHT??850)],['mobile',390,844]]) {
     await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:view==='mobile',screenWidth:width,screenHeight:height});
     await cdp('Emulation.setTouchEmulationEnabled',{enabled:view==='mobile'});
     await cdp('Page.navigate',{url:base});
@@ -70,6 +72,7 @@ try {
     const featured=(process.env.STP_QA_FEATURED??'city,amateur,regional,munich,milan,london,marseille,bordeaux,buenosaires').split(',');
     async function select(id,value) {return js(`(()=>{const el=document.getElementById(${JSON.stringify(id)});if(!el)return false;el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return el.value===${JSON.stringify(value)}})()`);}
     async function shot(key) {
+      if(process.env.STP_QA_NO_SHOTS==='1') return;
       // Canvas only: no viewport clipping, including after scrolling mobile controls.
       const data=await js("document.querySelector('#view canvas').toDataURL('image/png').split(',')[1]");
       const file=key+'.png';await writeFile(join(output,file),Buffer.from(data,'base64'));files.push(file);await partial();
@@ -79,7 +82,7 @@ try {
       await select('preset',id);await select('light','day');await select('camera',cameras[0]);
       const row={view,id};
       for(let i=0;i<80;i++){if(await js(`!window.__STP_STADIUM__ || document.querySelector('#view').dataset.ready===${JSON.stringify(id)}`)) break;await pause(75);}
-      row.sample=await js(`new Promise(resolve=>{const frame=[];const start=performance.now();let prev=start;const sample=(t)=>{if(frame.length)frame.push(t-prev);else frame.push(0);prev=t;if(frame.length<14)requestAnimationFrame(sample);else {const times=frame.slice(2).sort((a,b)=>a-b);resolve({rafMedianMs:times[Math.floor(times.length/2)],rafP95Ms:times[Math.ceil(times.length*.95)-1],stats:document.querySelector('#stats')?.textContent,error:document.querySelector('#error')?.textContent})}};requestAnimationFrame(sample)})`);
+      row.sample=staticRender?await js("({stats:document.querySelector('#stats')?.textContent,error:document.querySelector('#error')?.textContent})"):await js(`new Promise(resolve=>{const frame=[];const start=performance.now();let prev=start;const sample=(t)=>{if(frame.length)frame.push(t-prev);else frame.push(0);prev=t;if(frame.length<14)requestAnimationFrame(sample);else {const times=frame.slice(2).sort((a,b)=>a-b);resolve({rafMedianMs:times[Math.floor(times.length/2)],rafP95Ms:times[Math.ceil(times.length*.95)-1],stats:document.querySelector('#stats')?.textContent,error:document.querySelector('#error')?.textContent})}};requestAnimationFrame(sample)})`);
       row.actual=await js('window.__STP_STADIUM__?.snapshot() && (()=>{const {render,loadMs,size}=window.__STP_STADIUM__.snapshot();return {render,loadMs,size}})()');
       metrics.push(row);await partial();await test(view+': '+id,()=>!row.sample.error && !!row.sample.stats);
       await shot(view+'_'+id+'_'+cameras[0]);
@@ -121,7 +124,7 @@ try {
     await test(view+': no horizontal overflow',()=>js('document.documentElement.scrollWidth <= innerWidth+1'));
   }
   await test('No uncaught exceptions',()=>errors.length===0);
-  const report={date:new Date().toISOString(),elapsedMs:Math.round(performance.now()-started),base,browser,renderer,platform:'Chromium Linux headless, SwiftShader software WebGL; not a physical phone',timing:'requestAnimationFrame intervals (includes browser/software GPU); 12 steady-state samples per preset',tests,metrics,files,errors};
+  const report={date:new Date().toISOString(),elapsedMs:Math.round(performance.now()-started),base,browser,renderer,platform:'Chromium Linux headless, SwiftShader software WebGL; not a physical phone',timing:staticRender?'Single explicit scene render only (continuous rAF disabled); no FPS measurements.':'requestAnimationFrame intervals (includes browser/software GPU); 12 steady-state samples per preset',tests,metrics,files,errors};
   await writeFile(join(output,'report.json'),JSON.stringify(report,null,2));
   console.log(`${tests.filter(t=>t.passed).length}/${tests.length} passed; ${files.length} screenshots; ${output}`);
   if(tests.some(t=>!t.passed))process.exitCode=1;

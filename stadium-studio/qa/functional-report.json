@@ -1,0 +1,167 @@
+{
+  "date": "2026-12-17T20:34:59.316Z",
+  "elapsedMs": 60702,
+  "base": "http://127.0.0.1:5196",
+  "browser": {
+    "protocolVersion": "1.3",
+    "product": "HeadlessChrome/158.0.8127.0",
+    "revision": "@df5c5abe6527926adf7ebf8540a8e6a0f9df7945",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+    "jsVersion": "15.8.62"
+  },
+  "renderer": {
+    "vendor": "WebKit",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+  },
+  "platform": "Chromium Linux headless, SwiftShader software WebGL; not a physical phone",
+  "timing": "requestAnimationFrame intervals (includes browser/software GPU); 12 steady-state samples per preset",
+  "tests": [
+    {
+      "name": "desktop: WebGL 2 context and canvas",
+      "passed": true
+    },
+    {
+      "name": "desktop: preset selector populated",
+      "passed": true
+    },
+    {
+      "name": "desktop: city",
+      "passed": true
+    },
+    {
+      "name": "desktop: editable pitch dimensions",
+      "passed": true
+    },
+    {
+      "name": "desktop: JSON and PNG export payload",
+      "passed": true
+    },
+    {
+      "name": "desktop: original city gameplay contract",
+      "passed": true
+    },
+    {
+      "name": "desktop: comparison overlay",
+      "passed": true
+    },
+    {
+      "name": "desktop: GLB binary export",
+      "passed": true
+    },
+    {
+      "name": "desktop: weather and low-detail set",
+      "passed": true
+    },
+    {
+      "name": "desktop: local library round-trip",
+      "passed": true
+    },
+    {
+      "name": "desktop: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "mobile: WebGL 2 context and canvas",
+      "passed": true
+    },
+    {
+      "name": "mobile: preset selector populated",
+      "passed": true
+    },
+    {
+      "name": "mobile: city",
+      "passed": true
+    },
+    {
+      "name": "mobile: editable pitch dimensions",
+      "passed": true
+    },
+    {
+      "name": "mobile: JSON and PNG export payload",
+      "passed": true
+    },
+    {
+      "name": "mobile: original city gameplay contract",
+      "passed": true
+    },
+    {
+      "name": "mobile: comparison overlay",
+      "passed": true
+    },
+    {
+      "name": "mobile: GLB binary export",
+      "passed": true
+    },
+    {
+      "name": "mobile: weather and low-detail set",
+      "passed": true
+    },
+    {
+      "name": "mobile: local library round-trip",
+      "passed": true
+    },
+    {
+      "name": "mobile: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "No uncaught exceptions",
+      "passed": true
+    }
+  ],
+  "metrics": [
+    {
+      "view": "desktop",
+      "id": "city",
+      "sample": {
+        "rafMedianMs": 16.700000000000045,
+        "rafP95Ms": 16.700000000000045,
+        "stats": "City original · Les Bleuets\n32 × 16.2 m · 3v3\n8 appels de rendu · 19 098 triangles affichés\nCadence mesurée pendant la navigation · 94 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 8,
+          "triangles": 19098
+        },
+        "loadMs": 94,
+        "size": [
+          755,
+          660
+        ]
+      }
+    },
+    {
+      "view": "desktop",
+      "exportCityGlbBytes": 4438592
+    },
+    {
+      "view": "mobile",
+      "id": "city",
+      "sample": {
+        "rafMedianMs": 16.69999999999709,
+        "rafP95Ms": 16.700000000000728,
+        "stats": "City original · Les Bleuets\n32 × 16.2 m · 3v3\n8 appels de rendu · 19 098 triangles affichés\n~30 i/s pendant le mouvement · 65 ms génération + premier rendu",
+        "error": ""
+      },
+      "actual": {
+        "render": {
+          "calls": 8,
+          "triangles": 19098
+        },
+        "loadMs": 65,
+        "size": [
+          390,
+          430
+        ]
+      }
+    },
+    {
+      "view": "mobile",
+      "exportCityGlbBytes": 4438592
+    }
+  ],
+  "files": [],
+  "errors": []
+}
