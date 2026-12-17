@@ -11,6 +11,9 @@ try {
   p.on('pageerror', (e) => errors.push(String(e)))
   await p.goto(pathToFileURL(process.argv[2] || 'STP-Lab-V1.html').href)
   await p.waitForFunction(() => document.querySelector('#loading').textContent === '')
+  assert.equal(await p.locator('#loading').isHidden(), true)
+  assert.equal(await p.locator('#viewport').getAttribute('aria-busy'), 'false')
+  assert.equal(await p.locator('#viewport canvas').evaluate(c => !!c.getContext('webgl2')), true)
   assert.equal(await p.locator('input[type=range]').count(), 27)
   await p.selectOption('#clip', 'idle')
   await p.click('#pause')
@@ -50,7 +53,29 @@ try {
   await p.click('#restore')
   assert.equal(await p.locator('#vitesse').inputValue(), '52')
   assert.deepEqual(errors, [])
-  console.log('PASS studio / game / sliders / mobile viewport / A-B')
+  console.log('PASS WebGL 2 / studio / game / sliders / mobile viewport / A-B')
+  await p.close()
+
+  const phone = await browser.newPage({ viewport: {width:390,height:844}, hasTouch:true, isMobile:true })
+  phone.on('pageerror', e => errors.push(String(e)))
+  await phone.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function(type, ...options) {
+      return type === 'webgl2' ? null : getContext.call(this, type, ...options)
+    }
+  })
+  await phone.goto(pathToFileURL(process.argv[2] || 'STP-Lab-V1.html').href)
+  await phone.waitForSelector('#loading', {state:'hidden'})
+  await phone.getByText('Vue légère', {exact:false}).waitFor()
+  await phone.tap('#play')
+  await phone.tap('#carry')
+  await phone.tap('#shoot')
+  await phone.waitForFunction(() => document.querySelector('#m5').textContent.includes(','))
+  await phone.tap('#receive')
+  await phone.waitForFunction(() => document.querySelector('#m7').textContent.endsWith(' m'))
+  assert(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.deepEqual(errors, [])
+  console.log('PASS no WebGL / touch controls / shot / reception')
 } finally {
   await browser.close()
 }

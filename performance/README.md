@@ -1,6 +1,6 @@
 # Street to Pro · Performance V1
 
-Branche de travail basée sur Foundation ab24f4f. Le chapitre, les sauvegardes et le lancement de production restent inchangés. Laboratoire hors ligne, navigateur WebGL 2. Le fichier autonome est aussi fourni dans la livraison.
+Branche de travail basée sur Foundation ab24f4f. Le chapitre, les sauvegardes et le lancement de production restent inchangés. Laboratoire web et hors ligne. La vue détaillée utilise WebGL 2. Le fichier autonome est aussi fourni dans la livraison.
 
 ## Lancement
 
@@ -12,7 +12,9 @@ npm run build
 npm test
 ```
 
-Ouvrir ensuite **STP-Lab-V1.html** dans un navigateur. Sur iOS, les aperçus de fichiers peuvent bloquer les scripts. Une alternative locale est de servir le dossier avec un serveur HTTP et d’ouvrir cette page dans Safari. La page embarque modèles, code et WebAssembly. Le fichier compilé est exclu de Git. Aucun service externe requis en jeu.
+Pour tester sur téléphone, exécuter `node build.mjs --web dist` et servir le contenu de `dist/` en HTTPS. Les cinq fichiers doivent rester ensemble à la même adresse de base. Le démarrage attend la physique, les modèles et la première image. En cas d’interruption de 45 secondes, utiliser **Réessayer**. Sans WebGL 2, le labo projette les articulations animées en vue légère avec le même moteur de jeu. Le paramètre `?lite=1` force cette vue sans télécharger le maillage maître. La vue légère ne permet pas de vérifier les déformations du maillage. Les deux modes exigent JavaScript et WebAssembly.
+
+Pour la version hors ligne, ouvrir **STP-Lab-V1.html** dans un navigateur. Sur iOS, les aperçus de fichiers peuvent bloquer les scripts. Une alternative locale est de servir le dossier avec un serveur HTTP et d’ouvrir cette page dans Safari. La page embarque modèles, code et WebAssembly. Le fichier compilé est exclu de Git. Aucun service externe requis en jeu.
 
 Pour la recette Chromium, installer Chromium via Playwright ou fournir le chemin de son exécutable dans CHROMIUM puis exécuter `npm run browser`. Régénérer la banque par `npm run bake`. Réimporter les exports par `blender -b --python-exit-code 1 -P rig/check.py` sous Blender 4.3.2.
 

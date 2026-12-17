@@ -1,10 +1,17 @@
+import { projection } from './projection.js'
 import { makeProbe } from './diagnostics.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { loadActors, createActor } from './game/src/actors'
 import { bindMaster } from './retarget'
 export async function scene(el) {
+  if (new URLSearchParams(location.search).has('lite')) return projection(el)
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('webgl2', {alpha:true,antialias:devicePixelRatio < 2, powerPreference:'high-performance'})
+  if (!context) return projection(el)
+  canvas.addEventListener('webglcontextlost', () => window.stpStartup.fail('Le navigateur a interrompu la 3D. Ferme les onglets inutilisés puis réessaie.'))
   const renderer = new T.WebGLRenderer({
+      canvas, context,
       alpha: true,
       antialias: devicePixelRatio < 2,
       powerPreference: 'high-performance',
@@ -30,7 +37,27 @@ export async function scene(el) {
   sun(-4, 1, 3, 1.02, 0xd4e4ff)
   sun(-2, 4, -3, 2.1, 0xfff6e8)
   s.add(new T.HemisphereLight(0xfffaf4, 0xe3d3cc, 1.02))
-  const [file] = await Promise.all([new GLTFLoader().loadAsync(window.stpMaster), loadActors()])
+  function model(promise, name) {
+    return promise.then((item) => {
+      window.stpStartup.done(name)
+      return item
+    }).catch((error) => {
+      console.error(error)
+      throw Error('Chargement impossible pour « '+name+' ». Vérifie ta connexion ou ouvre le lien dans Safari.')
+    })
+  }
+  let percent = -1
+  const [file] = await Promise.all([
+    model(new GLTFLoader().loadAsync(window.stpMaster, (e) => {
+      if (!e.lengthComputable || !e.total) return
+      const next = Math.floor(e.loaded * 100 / e.total)
+      if (next !== percent) window.stpStartup.status('Joueur maître  ·  ' + next + ' %')
+      percent = next
+    }), 'Joueur maître'),
+    model(loadActors(), 'Équipe'),
+  ])
+  delete window.stpCast
+  delete window.stpMaster
   const actors = Array.from({ length: 8 }, (_, i) => createActor(i)),
     hero = actors[0]
   const master = bindMaster(hero, file.scene)

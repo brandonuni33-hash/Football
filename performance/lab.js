@@ -56,7 +56,7 @@ function slider(parent, key, name, path = '', min = 1, max = 99, factor = 1) {
   input.oninput = () => {
     value()[key] = +input.value / factor
     l.lastChild.value = input.value
-    if (key === 'fatigue' || key === 'fitness') match.workload[0] = 0
+    if (match && (key === 'fatigue' || key === 'fitness')) match.workload[0] = 0
     compare()
     put('simOut', '')
   }
@@ -134,7 +134,7 @@ $('profile').onchange = () => {
 for (const k of ['foot', 'origin', 'position'])
   $(k).onchange = () => {
     profile[k] = $(k).value
-    if (k === 'foot') match.setFoot(profile.foot === 'L')
+    if (match && k === 'foot') match.setFoot(profile.foot === 'L')
     put('simOut', '')
     snap = true
   }
@@ -300,8 +300,19 @@ $('metrics').innerHTML = names
   .map((n, i) => '<div><small>' + n + '</small><strong id="m' + i + '">—</strong></div>')
   .join('')
 async function start() {
-  const [world, m] = await Promise.all([scene($('viewport')), createMatch()])
+  window.stpStartup.status('Initialisation du terrain et des joueurs…')
+  const [world, m] = await Promise.all([
+    scene($('viewport')),
+    createMatch().then((game) => {
+      window.stpStartup.done('Physique prête')
+      return game
+    }),
+  ])
   match = m
+  if (world.lite) {
+    $('wire').closest('label').hidden = true
+    $('wire').disabled = true
+  }
   const lineup = () => {
     match.beginSession('lab-live-' + ++session, profile)
     match.profiles = [
@@ -313,7 +324,7 @@ async function start() {
   lineup()
   refresh()
   mode(false)
-  put('loading', '')
+  $('play').disabled = $('studio').disabled = false
   $('play').onclick = () => mode(true)
   $('studio').onclick = () => mode(false)
   $('reset').onclick = async () => {
@@ -380,7 +391,7 @@ async function start() {
     start = prev,
     lastUi = 0
   function frame(now) {
-    const dt = paused ? step : Math.min(0.08, (now - prev) / 1000) * (play ? 1 : +$('rate').value)
+    const dt = paused ? step : clamp((now - prev) / 1000, 0, 0.08) * (play ? 1 : +$('rate').value)
     step = 0
     prev = now
     t += dt
@@ -499,6 +510,7 @@ async function start() {
       b: ball,
       dt,
     })
+    window.stpStartup.ready()
     snap = false
     if (now - lastUi > 72 || paused) {
       lastUi = now
@@ -516,7 +528,7 @@ async function start() {
                 ? 'G'
                 : 'D'
               : '–'
-      put('actor', $('person').value + '   /   ' + profile.age + ' ans')
+      put('actor', (world.lite ? 'Vue légère · ' : '') + $('person').value + '   /   ' + profile.age + ' ans')
       put('action', play && match.finished ? 'Fin du match' : (clips[request]?.[1] ?? request))
       put(
         'status',
@@ -587,6 +599,6 @@ async function start() {
   requestAnimationFrame(frame)
 }
 start().catch((e) => {
-  put('loading', 'Erreur  ' + e.message)
+  window.stpStartup.fail(e?.message || 'Échec du chargement. Ouvre le lien dans Safari ou Chrome.')
   console.error(e)
 })

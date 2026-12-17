@@ -190,6 +190,9 @@
         text-align: right;
         font-size: 12px;
       }
+      #loading[hidden], .toolbar label[hidden] {display:none}
+      #loading button {margin:14px auto 0;display:block;background:var(--lime);color:#132016}
+      #viewport[aria-busy="true"] > :not(#loading):not(canvas){visibility:hidden}
       #loading {
         position: absolute;
         top: 46%;
@@ -197,7 +200,14 @@
         width: 100%;
         z-index: 4;
         color: #fff;
-        pointer-events: none;
+        max-width: min(94%, 440px);
+        left: 50%;
+        transform: translate(-50%,-50%);
+        background: #101921ed;
+        border: 1px solid #45606d;
+        border-radius: 12px;
+        padding: 18px;
+        line-height: 1.5;
       }
       .toolbar {
         border-top: 1px solid var(--line);
@@ -456,13 +466,13 @@
       <div class="row">
         <b class="logo">STREET <em>TO</em> PRO</b><small> &nbsp; / &nbsp; Performance</small>
       </div>
-      <nav><button id="studio" class="active">Studio</button><button id="play">Jouer 3 × 3</button></nav>
+      <nav><button id="studio" disabled class="active">Studio</button><button id="play" disabled>Jouer 3 × 3</button></nav>
       <span class="tag" id="fps">V1 · LAB</span>
     </header>
     <main>
       <section>
-        <div id="viewport">
-          <div id="loading">Chargement du terrain…</div>
+        <div id="viewport" aria-busy="true">
+          <div id="loading" role="status" aria-live="polite">Si cet écran reste affiché, ouvre le lien du labo dans Safari ou Chrome. Cet aperçu doit autoriser JavaScript.</div>
           <div id="hud">
             <small class="tag" id="actor">U15</small><strong id="action"></strong><small id="status"></small>
           </div>
