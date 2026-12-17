@@ -34,6 +34,7 @@ for(const viewport of [{width:844,height:390},{width:390,height:844}]){
  await page.tap('#camera')
  assert.equal(await page.locator('#camera').textContent(),'Vue large')
  await page.tap('#reset');assert.equal(await page.locator('#touch').textContent(),'—')
+ await page.tap('#duel');assert.equal(await page.locator('#duel').textContent(),'Solo');await page.waitForTimeout(300)
  mkdirSync('captures/lab',{recursive:true})
  await page.screenshot({path:'captures/lab/public-'+viewport.width+'.png'})
  await page.close()

@@ -47,3 +47,17 @@ Références visuelles étudiées hors jeu, sans réutilisation des images dans 
 - https://www.tudn.com/futbol/la-liga/rafa-marquez-presencio-el-gol-maradoniano-de-messi-fotos
 - https://scoutedftbl.com/content/images/2025/04/Virgili_Dribli.png
 - https://commons.nmu.edu/isbs/vol35/iss1/61/
+
+## Reprises serrées et duel au joystick
+
+Le bouton 1 contre 1 lance un exercice vers la droite. Solo revient à la conduite libre. Replacer recommence. Le défenseur observe les déplacements passés du porteur et du ballon avec huit pas de retard. Il peut s'engager et doit récupérer après son intervention. Une proximité de la chaussure ou du centre du défenseur avec le ballon termine la tentative. Le succès demande de dépasser le défenseur en gardant la balle à portée. Le résultat arrête la scène. Les distances sont approximatives et le défenseur n'apprend pas les habitudes du joueur.
+
+Deux courts extraits de match analysés image par image pour le décalage entre épaules, appui, touche et accélération. Aucun extrait reproduit dans le jeu.
+- https://tenor.com/view/messi-body-feint-gif-27340910
+- https://tenor.com/view/messi-boateng-champions-league-2015-gif-23547940
+
+La dernière intention du joystick peut relancer une préparation avant la touche. Pendant les inversions successives, la foulée vise la trajectoire de la balle et le contact est amorti. La position du ballon reste déterminée par Rapier.
+
+- node tests/tight.mjs compare 80 séries de six changements en variant angle, cadence et sprint. Écart corps-ballon supérieur à 1 m pendant au moins 12 pas consécutifs (0,2 s) sur 13 séries avant et 0 après. Cela mesure les grands écarts, pas la réussite de chaque commande. [Avant](tests/results/tight-before.json) · [Après](tests/results/tight-after.json).
+- node tests/one-v-one.mjs teste une course directe puis le même crochet à onze instants. Trois passages et neuf interceptions, dans ces scénarios uniquement. Ce test ne prédit pas le taux de victoire des joueurs. [Capture](tests/results/duel.png).
+- Les 42 changements du slalom initial restent valides. Les mesures de la section précédente concernent la révision précédente.

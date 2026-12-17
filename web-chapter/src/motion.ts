@@ -167,7 +167,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   }
   if(frame?.training){
    const c=frame.contact
-   const cut=c?.cut||frame.intent||0
+   const cut=frame.intent||c?.cut||0
    const pressure=c?.cut?c.weight:0
    if(teleport)lean=0
    lean=damp(lean,cut,cut?17:9,dt)
@@ -175,7 +175,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
    hips.position.y-=load
    hips.position.x+=lean*.047
    spine.rotateZ(-lean*.155)
-   chest.rotateY(lean*.22)
+   chest.rotateY(lean*.245)
    neck.rotateY(lean*.14)
    arms[0].rotateZ(Math.max(0,-lean)*.37+load*2)
    arms[1].rotateZ(-Math.max(0,lean)*.37-load*2)

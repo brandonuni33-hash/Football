@@ -1,3 +1,4 @@
+import {Duel} from './duel'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {createActor,loadActors} from './actors'
@@ -66,10 +67,13 @@ function reset(){
  actor.root.position.set(player.x,0,player.z)
  actor.update(step,0,'idle',0,0,{player,ball,snap:true,quality:2});actor.root.updateMatrixWorld(true)
  focus.set(player.x,.75,player.z)
+ if(duel){duel.actor.root.visible=trainingDuel;duel.reset(ball)}
+ $('tip').textContent=trainingDuel?'Dépasse le défenseur vers la droite en gardant la balle.':'Dose le joystick. Freine pour chercher un arrêt semelle.'
  $('touch').textContent='—'
  render(1)
 }
 function tick(input:Input){
+ if(trainingDuel&&duel?.result)return
  time+=step;cooldown=Math.max(0,cooldown-step)
  world.step();syncBall()
  const p=player
@@ -130,15 +134,29 @@ function tick(input:Input){
   if(plan?.hit&&!plan.pivot&&plan.hold>.09)plan=null
   if(!plan)cooldown=0
  }
+ // Reversing the stick during the previous pivot must not send the torso
+ // away from a ball still travelling on the previous line.
+ const replant=recent&&desiredSpeed>.15&&gap<1.04&&gap>.22&&
+   (dot<-.2||alongPath<-.5)&&!collect&&time-events.at(-1)!.time>.08
+ if(replant){
+  const approach=Math.max(.15,gap)
+  moveX=gapX/approach;moveZ=gapZ/approach
+  targetSpeed=clamp(ballSpeed+(gap-.32)*5,.35,Math.min(4.6,desiredSpeed+.95))
+  if(recovery<.26)recovery=0
+ }
  if(recovery)targetSpeed=Math.min(targetSpeed,Math.max(0,(.31-recovery)*10))
  let ax=moveX*targetSpeed-vx,az=moveZ*targetSpeed-vz
- const acc=Math.hypot(ax,az),cap=(recovery>.27?24:collect?15:desiredSpeed===0?16:9.8)*step
+ const acc=Math.hypot(ax,az),cap=(recovery>.27?24:replant?18:collect?15:desiredSpeed===0?16:9.8)*step
  if(acc>cap){ax*=cap/acc;az*=cap/acc}
  p.vx+=ax;p.vz+=az
  p.x=clamp(p.x+p.vx*step,-15.55,15.55)
  p.z=clamp(p.z+p.vz*step,-7.72,7.72)
  if(Math.abs(p.x)>=15.55)p.vx=0
  if(Math.abs(p.z)>=7.72)p.vz=0
+ if(trainingDuel&&duel){
+  duel.tick(p,ball)
+  if(duel.result){actor.root.position.set(p.x,0,p.z);$('tip').textContent=duel.result+' · Replacer pour rejouer';return}
+ }
  const v=Math.hypot(p.vx,p.vz)
  if(v>.12){
   // Body orientation follows velocity; direction of the next touch follows intention.
@@ -194,6 +212,9 @@ function tick(input:Input){
    if(stopping&&plan.surface!=='sole' || !collect&&!stopping&&plan.surface==='sole'){plan=null}
    else {
     if(!stopping&&!collect){
+     if(plan.dirX*ux+plan.dirZ*uz<-.35){
+      plan.age=step;plan.cut=cross
+     }
      plan.dirX=ux;plan.dirZ=uz
      const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
      if(plan.age<.075){
@@ -210,6 +231,7 @@ function tick(input:Input){
    }
   }
  }
+ if(plan&&!plan.hit&&plan.pivot&&!collect){plan=null;ct=undefined}
  if(plan&&!plan.hit&&plan.age>.25){plan=null;failed++}
  actor.root.position.set(p.x,0,p.z)
  actor.update(step,v,v>.1?'run':'idle',0,0,{player:p,ball,snap,quality:2,contact:ct,training:true,intent})
@@ -227,7 +249,7 @@ function tick(input:Input){
    let tvx=0,tvz=0
    if(collect&&plan.pivot){
     // Roll under the sole. Allow for the torso continuing forward while braking.
-    const pull=clamp(2.85-v*v/22,1.35,2.85)
+    const pull=clamp(2.85-v*v/22,1.35,2.85)*clamp((time-(events.at(-1)?.time??-1))/.4,.74,1)
     exitSide=plan.surface==='outside'?plan.side:0
     tvx=ux*pull+exitSide*Math.cos(rootYaw)*.35;tvz=uz*pull-exitSide*Math.sin(rootYaw)*.35
     collect=0;recovery=.39
@@ -244,7 +266,8 @@ function tick(input:Input){
     const base=Math.max(v,Math.min(desiredSpeed,v+.88))
     const strength=Math.abs(plan.cut)
     const releaseSpeed=base+Math.min(base*.64+.17,.72+.18*base)-strength*(.26+.14*base)
-    tvx=dir.x*releaseSpeed;tvz=dir.z*releaseSpeed
+    const cushion=1-strength*.21*smoothstep(.42-(time-(events.at(-1)?.time??-1)),0,.24)
+    tvx=dir.x*releaseSpeed*cushion;tvz=dir.z*releaseSpeed*cushion
    }
    const mass=body.mass()
    const dvx=tvx-ball.vx,dvz=tvz-ball.vz
@@ -266,6 +289,8 @@ function tick(input:Input){
  peakGap=Math.max(peakGap,Math.hypot(ball.x-p.x,ball.z-p.z))
  lastGap=Math.hypot(ball.x-p.x,ball.z-p.z)
 }
+let duel:Duel|undefined,trainingDuel=false
+const marker=shadows[0].clone();marker.visible=false;scene.add(marker)
 let previousBall=new T.Vector3(),ballReady=false
 function render(dt:number){
  const p=player
@@ -276,10 +301,12 @@ function render(dt:number){
  const displacement=Math.hypot(dx,dz)
  if(displacement>.00001&&displacement<1)ballMesh.rotateOnWorldAxis(offset.set(dz,0,-dx).normalize(),displacement/radius)
  previousBall.copy(center)
+ marker.visible=trainingDuel
+ if(duel)marker.position.set(duel.defender.x,.006,duel.defender.z)
  shadows[0].position.set(p.x,.006,p.z)
  shadows[1].position.set(ball.x,.009,ball.z)
  actor.feet.forEach((f,i)=>{shadows[i+2].position.set(f.x,.012,f.z);shadows[i+2].material.opacity=clamp(1-f.y*2,0,1)})
- const targetX=p.x+clamp(ball.x-p.x,-1,1)*.075, targetZ=p.z+clamp(ball.z-p.z,-1,1)*.075
+ const targetX=p.x+(trainingDuel?.8:0)+clamp(ball.x-p.x,-1,1)*.075, targetZ=p.z+clamp(ball.z-p.z,-1,1)*.075
  focus.x=T.MathUtils.damp(focus.x,targetX,10,dt)
  focus.z=T.MathUtils.damp(focus.z,targetZ,10,dt)
  const factor=Math.max(1,.77/cam.aspect)
@@ -304,6 +331,13 @@ async function start(){
  world.createCollider(R.ColliderDesc.ball(radius).setMass(.43).setRestitution(.48).setFriction(.05),body)
  reset();$('loading').hidden=true
  $('reset').onclick=reset
+ $('duel').onclick=()=>{
+  if(!duel){duel=new Duel(player);scene.add(duel.actor.root)}
+  trainingDuel=!trainingDuel;wide=trainingDuel
+  $('duel').textContent=trainingDuel?'Solo':'1 contre 1'
+  $('camera').textContent=wide?'Vue large':'Vue proche'
+  reset()
+ }
  $('foot').onclick=()=>{preferred=preferred===1?-1:1;$('foot').textContent='Pied fort : '+(preferred===1?'gauche':'droit')}
  $('camera').onclick=()=>{wide=!wide;$('camera').textContent=wide?'Vue large':'Vue proche'}
  $('slow').onclick=()=>{slow=!slow;$('slow').textContent=slow?'0,5×':'1×'}
@@ -329,5 +363,5 @@ async function start(){
  }
  requestAnimationFrame(animate)
 }
-function snapshot(){return {p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hit:plan.hit}:null}}
+function snapshot(){return {result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hit:plan.hit}:null}}
 start().catch(e=>{$('loading').textContent='Impossible de charger le laboratoire. Recharge la page.';console.error(e)})
