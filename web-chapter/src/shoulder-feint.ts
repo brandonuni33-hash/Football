@@ -2,7 +2,7 @@ const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v))
 const fade=(x:number)=>{const a=clamp(x);return a*a*(3-2*a)}
 export const feintDefaults={feintReach:1,feintSnap:1}
 type Tuning=typeof feintDefaults
-export type ShoulderPose={lean:number;turn:number;drop:number;unlock:number;beat:number;reversals:number}
+export type ShoulderPose={lean:number;turn:number;drop:number;unlock:number;beat:number;reversals:number;manual?:boolean}
 
 /** Pure, analog upper-body intent. A held stick doesn't loop. A reversal
  * can interrupt the first shoulder without putting a force on the root or ball. */
@@ -17,7 +17,16 @@ export class ShoulderFeint{
  reset(){
   this.prevX=this.prevZ=this.prevMag=this.announced=this.drive=0
   this.elapsed=20
+  this.pose.manual=false
   this.pose.lean=this.pose.turn=this.pose.drop=this.pose.unlock=this.pose.beat=this.pose.reversals=0
+ }
+ flick(side:1|-1,speed:number){
+  // Already in the player's local frame; the camera and facing can't erase the command.
+  if(this.elapsed<.070)return false
+  if(side!==this.announced&&this.announced&&this.elapsed<.43)this.pose.reversals++
+  this.announced=side;this.elapsed=0;this.pose.beat++;this.pose.manual=true
+  this.drive=side*.92*(1-.38*fade((speed-2.65)/2.8))
+  return true
  }
  step(dt:number,held:boolean,x:number,z:number,yaw:number,speed:number,t:Tuning){
   const o=this.pose
@@ -31,7 +40,7 @@ export class ShoulderFeint{
     (x*this.prevX+z*this.prevZ)/(Math.max(.001,m*previous))<.82
   const sameDrive=m>.10&&Math.abs(change)>.13
   const next=Math.sign(lateral)
-  if(held&&m>.17&&Math.abs(lateral)>.137&&
+  if(!o.manual&&held&&m>.17&&Math.abs(lateral)>.137&&
     (previous<=.13||sameDrive||different)&&this.elapsed>.052){
    if(next!==this.announced&&this.announced&&this.elapsed<.43){
     o.reversals++
@@ -40,7 +49,8 @@ export class ShoulderFeint{
    this.announced=next;this.elapsed=0;o.beat++
    this.drive=next*(.57+.43*fade((Math.abs(lateral)-.12)/.51))*(1-.38*fade((speed-2.65)/2.8))
   }
-  if(!held){this.drive=0;this.announced=0;this.elapsed=20;this.prevMag=this.prevX=this.prevZ=0}
+  if(o.manual&&this.elapsed>.24)o.manual=false
+  if(!held&&!o.manual){this.drive=0;this.announced=0;this.elapsed=20;this.prevMag=this.prevX=this.prevZ=0}
   else {this.prevMag=m;this.prevX=x;this.prevZ=z}
   o.unlock*=Math.exp(-dt*12.8)
   const envelope=1-fade((this.elapsed-.049)/.152)

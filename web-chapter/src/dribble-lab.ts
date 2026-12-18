@@ -240,7 +240,7 @@ let lastGap=0,peakGap=0,positionUpdates=0,freeSteps=0
 let arcX=0,arcZ=0,arcRate=0,arcHold=0,arcSign:Side=1,arcUntil=0
 const dualCapability={...labCapability}
 let stamina=1
-let technicalAt=-2,techX=0,techZ=0,techCode=0,techCombo=0,techCount=0,defenseInUse=false
+let buttonFeints=0,techCode=0,techCombo=0,techCount=0,defenseInUse=false
 let labAttacking=true
 let handover:'player'|'rival'|null=null,zoneControl=0,settledAt=-10,fineStanding=0
 let sweepFineBoot=false,sweepCloseBoot=false,solidBootHits=0,microNudges=0,lastMicroNudge=0
@@ -262,7 +262,7 @@ function syncBall(){
 function reset(){
  shownImpact=undefined
  stamina=1
- technicalAt=-2;techX=techZ=techCode=techCombo=techCount=0;defenseInUse=false
+ buttonFeints=techCode=techCombo=techCount=0;defenseInUse=false
  closeThumbX=closeThumbZ=fullTurnUntil=sideIntentUntil=0
  astraFrame=undefined;astraBeat=0;astraFeintAt=-2;astraPhaseBefore=0;astraSkin?.reset()
  shielding=false;shieldTime=messageUntil=0;viewDistance=0;hudGap=0;lead.set(0,0,0)
@@ -368,8 +368,7 @@ function tick(input:Input){
   $('touch').textContent='Appel de balle'
  }
  if(input.techGesture&&!receiveMode&&!aerial&&handover==='player'&&!input.sprint){
-  technicalAt=time;techX=input.techX??0;techZ=input.techZ??0;techCode=input.techGesture;techCombo=input.techCombo??0;techCount++
-  $('touch').textContent=techCombo?'Intention combinée':'Intention technique'
+  techCode=input.techGesture;techCombo=input.techCombo??0;techCount++
  }
  if(aerial&&(input.header||input.cushion)){
   flight={kind:input.header?'header':select('cushion-style').value as AerialKind,
@@ -443,9 +442,15 @@ function tick(input:Input){
  const ux=microIntent||fineMovement&&microMagnitude>tuning.appuiDead?input.x/rawLength:profile?.active?profile.x:magnitude>.05?input.x/magnitude:p.fx
  const uz=microIntent||fineMovement&&microMagnitude>tuning.appuiDead?input.z/rawLength:profile?.active?profile.z:magnitude>.05?input.z/magnitude:p.fz
  const vx=p.vx,vz=p.vz,speed=Math.hypot(vx,vz)
- const rightFeint=time-technicalAt<.20&&handover==='player'&&!input.sprint
- const feint=sharpFeint&&!receiveMode?shoulderFeint.step(step,(freeBody||rightFeint)&&!input.brake&&!input.sprint,
-  rightFeint?techX:input.x*tuning.sensitivity,rightFeint?techZ:input.z*tuning.sensitivity,heading.yaw,speed,tuning):undefined
+ const manualAllowed=sharpFeint&&labAttacking&&handover==='player'&&!rival?.carrying&&!receiveMode&&!defensive&&!aerial&&
+  !input.sprint&&!input.brake&&!input.shoot&&!input.pass&&!input.cross&&!plan?.strike&&entryGap<.70&&ball.y<.24
+ if(shoulderFeint.pose.manual&&!manualAllowed)shoulderFeint.pose.manual=false
+ if((input.techFeint===1||input.techFeint===-1)&&manualAllowed&&shoulderFeint.flick(input.techFeint===1?-1:1,speed)){
+  ++buttonFeints
+  $('touch').textContent=input.techFeint===1?'Feinte de corps · droite':'Feinte de corps · gauche'
+ }
+ const feint=sharpFeint&&!receiveMode?shoulderFeint.step(step,freeBody&&!input.brake&&!input.sprint,
+  input.x*tuning.sensitivity,input.z*tuning.sensitivity,heading.yaw,speed,tuning):undefined
  const flex=bodyMode?bodyStyle.step(step,freeBody,ux,uz,profile?.active?profile.m:0,vx,vz,heading.yaw,tuning):undefined
  const speedModifier=freeBody&&profile&&!input.sprint?bodyStyle.pace/(1-.46*profile.fine):1
  const baseSpeed=profile?profile.speed*speedModifier:input.brake?0:magnitude*(receiving?0:shielding?1.48:input.sprint?5.5:3.75)
@@ -1223,7 +1228,11 @@ function tick(input:Input){
    const follow=clamp((time-labAction.time)/.19,0,1)
    astraFrame={...astraFrame,at:(42+follow*23)/70,weight:.84*(1-smoothstep(follow,.55,1))}
   }else if(!flight&&!ct&&!shielding&&(!defending||defending.action==='none'||defending.action==='jockey')){
-   if(freeBody&&time-astraFeintAt<.37){
+   if(feint?.manual){
+    // The authored clip is a double feint. A single flick uses the existing
+    // procedural support and shoulder layers, without adding the opposite move.
+    astraFrame=undefined
+   }else if(freeBody&&time-astraFeintAt<.37){
     astraFrame={key:'feint',at:clamp((time-astraFeintAt)/.37,0,1),weight:.74,mirror:astraFeintMirror}
    }else if(freeBody&&microPose&&microPose.weight>.45&&v<.65&&Math.abs(heading.rate)>2.6){
     astraFrame={key:heading.rate>0?'turnRight':'turnLeft',at:microPose.phase,weight:.32}
@@ -1561,5 +1570,5 @@ async function start(){
  }
  requestAnimationFrame(animate)
 }
-function snapshot(){return {phase:labAttacking?'attack':'defend',technical:{code:techCode,combo:techCombo,count:techCount},defenseInUse,carrier:handover,zoneControl,fineStanding,fineAnchor:anchoredFine,fineLeft:fineSession.left,fineRemaining:fineSession.remaining,fineMoving:fineSession.moving,firstFineSupport,fineCue:cueUntil>time,fineExits,fineBurst:boostUntil>time,microNudges,lastMicroNudge,solidBootHits,workshop,labAction,rollSpin,gripNow,bodyFree:bodyStyle.held,bodyResume:bodyStyle.restart,slow,fine:finesse,microWeight:vertical.pose.weight,support:loadedSide,receive:receiveMode?{active:!!attempt,arrival:attempt?.arrived??null,report:receiveReport??null,miss:receiveMiss,launches:receiveLaunches}:null,shielding,duel:trainingDuel&&duel?{steals:duel.steals,beaten:duel.beaten,recoveries:duel.recoveries,carrying:duel.carrying,d:{...duel.defender}}:null,feints:shoulder.count,shoulder:shoulder.side,result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hold:plan.hold,hit:plan.hit,landing:plan.landing,possession:plan.possession}:null}}
+function snapshot(){return {phase:labAttacking?'attack':'defend',technical:{bodyFeints:buttonFeints,code:techCode,combo:techCombo,count:techCount},defenseInUse,carrier:handover,zoneControl,fineStanding,fineAnchor:anchoredFine,fineLeft:fineSession.left,fineRemaining:fineSession.remaining,fineMoving:fineSession.moving,firstFineSupport,fineCue:cueUntil>time,fineExits,fineBurst:boostUntil>time,microNudges,lastMicroNudge,solidBootHits,workshop,labAction,rollSpin,gripNow,bodyFree:bodyStyle.held,bodyResume:bodyStyle.restart,slow,fine:finesse,microWeight:vertical.pose.weight,support:loadedSide,receive:receiveMode?{active:!!attempt,arrival:attempt?.arrived??null,report:receiveReport??null,miss:receiveMiss,launches:receiveLaunches}:null,shielding,duel:trainingDuel&&duel?{steals:duel.steals,beaten:duel.beaten,recoveries:duel.recoveries,carrying:duel.carrying,d:{...duel.defender}}:null,feints:shoulder.count,shoulder:shoulder.side,result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hold:plan.hold,hit:plan.hit,landing:plan.landing,possession:plan.possession}:null}}
 start().catch(e=>{$('loading').textContent='Impossible de charger le laboratoire. Recharge la page.';console.error(e)})

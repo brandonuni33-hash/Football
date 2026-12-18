@@ -240,7 +240,11 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
    chest.rotateZ(-load*.275)
    chest.rotateY(turn)
    chest.rotateX(neckFeint.drop*2.7)
-   hips.position.y-=neckFeint.drop*.33
+   hips.position.y-=neckFeint.drop*(neckFeint.manual?.64:.33)
+   if(neckFeint.manual){
+    hips.position.x+=load*.052
+    hips.rotateY(turn*.29)
+   }
    neck.rotateZ(load*.091)
    const engaged=load>0?0:1
    arms[engaged].rotateZ(-load*.27)

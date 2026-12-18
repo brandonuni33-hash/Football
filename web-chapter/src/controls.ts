@@ -98,7 +98,7 @@ export class Controls {
     el.innerHTML = `
       <div class="stp-stick" id="move-joystick" aria-label="Déplacement et vitesse"><i></i></div>
       ${this.floatingStick?'<div class="stp-stick-target" aria-hidden="true"></div>':''}
-      ${dual?'<div class="stp-technical" role="application" aria-label="Joystick technique : maintenir le centre pour Toucher fin"><i></i><small>Fin</small></div>':''}
+      ${dual?'<div class="stp-technical" role="application" aria-label="Joystick technique : maintenir le centre pour Toucher fin, coup latéral pour Feinte de corps"><i></i><small>Fin</small></div>':''}
       <div class="stp-buttons">
         ${layouts.attack.map(()=>'<button type="button" tabindex="-1"><span></span><i></i></button>').join('')}
       </div>
@@ -448,6 +448,7 @@ export class Controls {
     if(tech){
       if(tech.fineTap)input.fineTap=true
       if(tech.fineRelease)input.fineRelease=true
+      if(tech.feint&&this.technicalLegal())input.techFeint=tech.feint
       if(tech.gesture&&this.technicalLegal()){
         input.techGesture=tech.gesture;input.techCombo=tech.combo;input.techX=tech.intentX;input.techZ=tech.intentZ
       }
