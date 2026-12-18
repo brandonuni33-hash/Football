@@ -1,3 +1,4 @@
+import {continuousPhaseAdvance} from './movement-continuity'
 import {AnimationClip,AnimationMixer,Group,MathUtils,Matrix4,Quaternion,Vector3} from 'three'
 import type {ShoulderPose} from './shoulder-feint'
 import type {VerticalFrame} from './vertical-appuis'
@@ -23,7 +24,7 @@ const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','
 export type LabPose={kind:'slide'|'header'|'chest'|'head'|'knee';weight:number;side?:1|-1}
 export type MotionInput={workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,keepFootLane?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
 import type {FineAccent} from './fine-phrasing'
-export type Frame={restartCycle?:boolean;fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,keepFootLane?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type Frame={continuousCarry?:boolean;restartCycle?:boolean;fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,keepFootLane?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -151,8 +152,9 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   const stanceBase=walking>.002?stance/walking:.33
   const support=tweak?MathUtils.lerp(stanceBase,.585,tweak.weight):stanceBase
   const size=Math.max(.82,Math.abs(model.scale.y*root.scale.y))
+  const phaseStart=phase
   const distance=frame?strideDistance:dt*velocity
-  phase=(phase+Math.min(distance/(strideLength*size),dt*2.52))%1
+  phase=(phase+(frame?.continuousCarry?continuousPhaseAdvance(dt,distance,strideLength*size):Math.min(distance/(strideLength*size),dt*2.52)))%1
   if(frame?.microPose&&frame.microPose.weight>.025){
    // Match the source gait to the moving leg while blending back to locomotion.
    const mp=frame.microPose,preferred=((mp.swing===1?.59:.09)+mp.phase*.41)%1
@@ -164,6 +166,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
    const error=((preferred-phase+1.5)%1)-.5
    phase=(phase+clamp(error,-dt*.68,dt*.68)*frame.contact.weight+1)%1
   }
+  if(frame?.continuousCarry&&((phase-phaseStart+1.5)%1)-.5<0)phase=phaseStart
   for(const tr of tracks){
    const a=tr.action
    a.enabled=tr.weight>0

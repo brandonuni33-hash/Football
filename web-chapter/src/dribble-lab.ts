@@ -1,3 +1,4 @@
+import {ContinuityBlend} from './movement-continuity'
 import {contactView} from './contact-view'
 import {contactReplays,replaySample,type ReplayId,type Replay} from './contact-replays'
 import {ContactJournal,ContactResolver,SupportPlanner,TouchPlanner,worldSurface,type TouchTicket} from './contact-foundation'
@@ -41,11 +42,14 @@ const step=1/60, {clamp,smoothstep}=T.MathUtils
 const $=(id:string)=>document.getElementById(id)!
 const canvas=$('lab-world') as HTMLCanvasElement
 const params=new URLSearchParams(location.search)
-const compareContacts=params.has('contact-fondation')
-const foundation=params.get('contact-fondation')==='1'
+const validation=params.has('mouvement')
+const continuous=params.get('mouvement')==='1'
+const compareContacts=validation||params.has('contact-fondation')
+const foundation=validation?params.get('mouvement')!=='origine':params.get('contact-fondation')==='1'
+const continuingBody=new ContinuityBlend()
 const supportPlanner=new SupportPlanner(),touchPlanner=new TouchPlanner(),contactResolver=new ContactResolver(),contactJournal=new ContactJournal()
 let labContactTrace:Record<string,unknown>={}
-let contactTick=0,visualContactTime=-10
+let contactTick=0,continuousImpulseCount=0,visualContactTime=-10
 const predictedContact=new T.Vector3(),lastContactPoint=new T.Vector3(),lastContactImpulse=new T.Vector3()
 const perfDiag=params.get('diag')==='1'
 const cadenceBefore=params.get('cadence')==='avant'
@@ -105,31 +109,96 @@ const contactOverlay=compareContacts?contactView(scene):undefined
 const viewShoe=new T.Vector3(),viewPad=new T.Vector3(),viewAxis=new T.Vector3(),viewBall=new T.Vector3(),viewEnd=new T.Vector3(),viewCollider=new T.Vector3(),viewRotation=new T.Quaternion()
 let inspectContacts=params.get('contact-vue')==='1'
 let replay:ReplayId|undefined,replayTick=0,replayLabel:HTMLElement|undefined
+let replayPaused=false,replayEnded=false,validationCam=params.get('vue')??'gameplay',cleanView=false
+function replayInput(id:ReplayId,i:number):Input {
+ const src=replaySample(id,i)
+ return {...src,z:preferred===1?-src.z:src.z,analogMovement:!id.startsWith('circle')&&!id.startsWith('offset')}
+}
+function advanceReplay(){
+ if(!replay||replayEnded)return false
+ const fixture=contactReplays[replay] as Replay
+ if(replayTick===fixture.count){replayEnded=true;replayPaused=true;refreshReplay();return false}
+ tick(replayInput(replay,replayTick++))
+ if(replayTick===fixture.count){replayEnded=true;replayPaused=true}
+ refreshReplay()
+ return true
+}
+function refreshReplay(){
+ if(!replayLabel)return
+ const active=replay?contactReplays[replay] as Replay:undefined
+ replayLabel.textContent=active?replayEnded?'Fin · '+replayTick:replayPaused?'Pause · '+replayTick:'Lecture · '+replayTick:'Jeu libre'
+ const toggle=document.getElementById('validation-pause')
+ if(toggle){toggle.textContent=replayPaused?'Lecture':'Pause';(toggle as HTMLButtonElement).disabled=!active||replayEnded}
+}
+function advanceExact(){
+ const selector=document.getElementById('contact-replay') as HTMLSelectElement
+ if(!replay||replayEnded)beginContactReplay(selector.value as ReplayId,true)
+ replayPaused=true
+ if(advanceReplay()){
+  previous.set(ball.x,ball.y,ball.z)
+  render(step,1)
+ }
+}
+function toggleCleanView(){
+ cleanView=!cleanView
+ document.body.classList.toggle('clean-validation',cleanView)
+ resize()
+ if(cleanView&&!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{})
+ if(!cleanView&&document.fullscreenElement)document.exitFullscreen?.().catch(()=>{})
+}
+
 let viewStamp=-1
-function beginContactReplay(id:ReplayId){
+function beginContactReplay(id:ReplayId,paused=false){
  reset()
  const config=contactReplays[id] as Replay
  if(config.ball){
-  const [x,z]=config.ball
+  const [x,offsetZ]=config.ball,z=validation&&preferred===1?-offsetZ:offsetZ
   body.setTranslation({x:player.x+x,y:radius+.001,z:player.z+z},true)
   body.setLinvel({x:0,y:0,z:0},true);syncBall();previous.set(ball.x,ball.y,ball.z)
  }
- replay=id;replayTick=0
- if(replayLabel)replayLabel.textContent=config.label
+ replay=id;replayTick=0;replayPaused=paused;replayEnded=false
+ if(validation)refreshReplay();else if(replayLabel)replayLabel.textContent=config.label
 }
 function initContactControls(){
  if(!compareContacts)return
  const aside=document.createElement('aside')
  aside.id='contact-lab-panel'
  aside.innerHTML='<header><b>LAB CONTACT · V1</b><span id="contact-run"></span></header><div class="contact-tools"><button id="contact-compare" type="button"></button><button id="contact-overlay" type="button">Vue contacts</button><button id="contact-export" type="button">Journal JSON</button></div><div class="contact-tools"><select id="contact-replay" aria-label="Replay de conduite"></select><button id="contact-play" type="button">Relancer</button></div><small id="contact-legend">Jaune : appui · violet : chaussure · bleu : collider · turquoise : surface · vert : prévision · orange : impulsion</small>'
+ if(validation){
+  aside.innerHTML='<header><b id="validation-mode"></b><span id="contact-run"></span></header><div class="contact-tools"><select id="contact-replay" aria-label="Replay"></select><button id="contact-play">Relancer</button><button id="validation-free">Jeu libre</button><button id="contact-compare">A/B</button></div><div class="contact-tools"><button id="validation-pause">Pause</button><button id="validation-frame" title="Avancer de 16,7 ms">+1 image</button><select id="validation-rate" aria-label="Vitesse"><option value="1">100 %</option><option value=".5">50 %</option><option value=".25">25 %</option></select><select id="validation-camera" aria-label="Caméra"><option value="gameplay">Gameplay</option><option value="side">Latérale</option><option value="feet">Jambes</option><option value="top">Dessus</option></select></div><details><summary>Options visuelles</summary><div class="contact-tools"><button id="contact-overlay">Contacts</button><button id="contact-export">Journal JSON</button><button id="validation-full">Plein écran</button><button id="validation-origin">Version d’origine</button></div><small id="contact-legend">Jaune : appui · violet : chaussure · bleu : collider · turquoise : surface · vert : prévision · orange : impulsion</small></details>'
+  document.body.classList.add('movement-validation')
+ }
  document.body.append(aside)
+ if(validation){
+  const reserve=()=>{document.body.style.setProperty('--validation-rail',(aside.offsetHeight+12)+'px');resize()}
+  new ResizeObserver(reserve).observe(aside);reserve()
+ }
  replayLabel=$('contact-run');const selector=$('contact-replay') as HTMLSelectElement
  for(const [id,r] of Object.entries(contactReplays))selector.add(new Option(r.label,id))
  const named=params.get('replay') as ReplayId
  if(Object.hasOwn(contactReplays,named))selector.value=named
- $('contact-compare').textContent=foundation?'Expérimental → Référence':'Référence → Expérimental'
+ if(validation){
+  $('validation-mode').textContent=continuous?'B · Mouvement continu':foundation?'A · Contact V1':'Origine · Lab'
+  const camSelect=$('validation-camera') as HTMLSelectElement
+  camSelect.value=validationCam
+  camSelect.onchange=()=>{validationCam=camSelect.value;if(replayPaused){previous.set(ball.x,ball.y,ball.z);render(step,1)}}
+  const rate=$('validation-rate') as HTMLSelectElement
+  rate.onchange=()=>{slow=Number(rate.value);$('slow').textContent=slow===1?'1×':slow===.5?'0,5×':'0,25×'}
+  $('validation-pause').onclick=()=>{replayPaused=!replayPaused;refreshReplay()}
+  $('validation-frame').onclick=advanceExact
+  $('validation-free').onclick=()=>{replay=undefined;replayPaused=false;replayEnded=false;refreshReplay()}
+  $('validation-full').title='Toucher le terrain ou Échap pour ressortir'
+  $('validation-full').onclick=toggleCleanView
+  canvas.addEventListener('click',()=>{if(cleanView)toggleCleanView()})
+  document.addEventListener('keydown',e=>{if(cleanView&&e.key==='Escape')toggleCleanView()})
+  $('validation-origin').onclick=()=>{
+   const url=new URL(location.href);url.searchParams.set('mouvement','origine');url.searchParams.set('replay',selector.value);url.searchParams.set('vue',validationCam);location.href=url.href
+  }
+  refreshReplay()
+ }
+ $('contact-compare').textContent=validation?(continuous?'A · Contact V1':'B · Mouvement continu'):foundation?'Expérimental → Référence':'Référence → Expérimental'
  $('contact-compare').onclick=()=>{
-  const url=new URL(location.href);url.searchParams.set('contact-fondation',foundation?'0':'1')
+  const url=new URL(location.href);if(validation){url.searchParams.set('mouvement',continuous?'0':'1');url.searchParams.set('vue',validationCam)}else url.searchParams.set('contact-fondation',foundation?'0':'1')
   url.searchParams.set('replay',selector.value);url.searchParams.set('contact-vue',inspectContacts?'1':'0');location.href=url.href
  }
  $('contact-overlay').setAttribute('aria-pressed',String(inspectContacts))
@@ -137,7 +206,7 @@ function initContactControls(){
  $('contact-legend').hidden=!inspectContacts
  $('contact-play').onclick=()=>beginContactReplay(selector.value as ReplayId)
  $('contact-export').onclick=()=>{
-  const blob=new Blob([JSON.stringify({version:1,mode:foundation?'experimental':'reference',reference:'1e78e497',replay:replay??selector.value,dominantFoot:preferred,contactJournal:contactJournal.read(),legacyContacts:events},null,2)],{type:'application/json'})
+  const blob=new Blob([JSON.stringify({version:1,mode:continuous?'mouvement':foundation?'contact-v1':'reference',reference:'48ff67a',replay:replay??selector.value,dominantFoot:preferred,contactJournal:contactJournal.read(),legacyContacts:events},null,2)],{type:'application/json'})
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='STP-contact-journal.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
  }
  if(Object.hasOwn(contactReplays,named))beginContactReplay(named)
@@ -325,7 +394,7 @@ function syncBall(){
  ball.x=b.x;ball.y=b.y;ball.z=b.z;ball.vx=v.x;ball.vy=v.y;ball.vz=v.z
 }
 function reset(){
- supportPlanner.reset();touchPlanner.reset();contactResolver.reset();contactJournal.reset();contactTick=0;visualContactTime=-10;replay=undefined;replayTick=0;viewStamp=-1;if(replayLabel)replayLabel.textContent='Jeu libre'
+ continuingBody.reset();supportPlanner.reset();touchPlanner.reset();contactResolver.reset();contactJournal.reset();contactTick=0;continuousImpulseCount=0;visualContactTime=-10;replay=undefined;replayPaused=false;replayEnded=false;replayTick=0;viewStamp=-1;if(replayLabel)replayLabel.textContent='Jeu libre'
  shownImpact=undefined
  stamina=1
  buttonFeints=techCode=techCombo=techCount=0;defenseInUse=false
@@ -945,6 +1014,7 @@ function tick(input:Input){
   plan=null;cooldown=0
  }
  const foundationCarry=foundation&&!trainingDuel&&!receiveMode&&workshop==='adaptive'&&!playingManual&&!shielding&&!freeBody&&!input.sprint&&!input.brake&&nearPossession&&handover==='player'&&ball.y<.180&&rawLength>secureDead&&rawLength<=.56&&v<1.6&&!stopping
+ const continuousCarry=continuous&&foundationCarry&&(!plan||!!plan.ticket)&&!input.techFeint
  if(!playingManual&&!defensive&&!aerial&&gripWanted<.69&&!freeBody&&!receiving&&(!rival?.carrying||(!rival.lock&&dist<=.37))&&!plan&&recovery<.17&&cooldown===0&&ball.y<.24){
   const along=dx*ux+dz*uz,closing=(p.vx-ball.vx)*ux+(p.vz-ball.vz)*uz
   const reach=sideChange&&magnitude<.59?.635:sideChange?.55-.032*sharp:(speedBall<.2?.47:.34)+.031*v+(recent&&dot<.8?.115:0)
@@ -1042,6 +1112,7 @@ function tick(input:Input){
    if(arcTouch||closeArc)arcUntil=time+.32
    plan={walk:walkTouch||walkingRecovery,secureWalk:walkingRecovery,possession:keepTouch||guideTouch,microTurn:arcTouch||closeArc,carryLane:straightCarry||strideCarry||sprintBoot?side:undefined,tight:keepTouch?Math.max(.7,zone):arcTouch?Math.max(.78,carryAssist):tightTouch?tightAssist:undefined,resume:resumeTouch,adaptive:useAdaptive||(strongInPocket||naturalStrong)&&!collect&&!stopping,cut:collect||stopping?0:intent,pivot:!!collect,ticket,side:ticket?.side??side,surface:ticket?.surface??surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
    if(ticket&&ticket.surface==='inside'&&!events.length&&lateral*ticket.side<.06){plan.yaw=ticket.side*.56}
+
   }
  }
  let ct:ContactTarget|undefined
@@ -1171,7 +1242,7 @@ function tick(input:Input){
  const poseTime=plan?.strike?plan.age:defending?.age??shieldTime
  const driveMs=driveAt<0?0:performance.now()-driveAt
  const locomotionAt=profiler?.start()??-1
- actor.update(step,v,request,0,poseTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,fineAccent:phrasing,fineGuard:fineStanding,preserveFoot:plantGuard&&freeBody,keepFootLane:dominantPocket&&closePivot&&keep,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:playingManual||verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
+ actor.update(step,v,request,0,poseTime,{continuousCarry,player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,fineAccent:phrasing,fineGuard:fineStanding,preserveFoot:plantGuard&&freeBody,keepFootLane:dominantPocket&&closePivot&&keep,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:playingManual||verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
  profiler?.end('locomotion',locomotionAt)
  loadedSide=actor.supportSide?.()??0
  if(compareContacts)supportPlanner.sample(loadedSide,actor.feet)
@@ -1187,10 +1258,11 @@ function tick(input:Input){
   const length=offset.length(),error=Math.abs(length-radius),alignment=offset.dot(normal)/Math.max(.0001,length)
   const ticket=plan.ticket
   const proof=ticket&&alignment>.62&&length<radius+.027?limbs.contactProof(plan.side,ballCollider,actionBallPrevious):undefined
+  const deepTarget=continuousCarry&&proof&&proof.proof==='overlap'&&proof.range<-.012
   const rooted=ticket&&loadedSide===plan.side&&v>.44&&foot.getWorldPosition(offset).y<.059
   if(compareContacts&&practice)Object.assign(labContactTrace,{time,weight:ct.weight,length,alignment,proof,rooted,side:plan.side,surface:plan.surface,age:plan.age,gap:dist})
   // Contact verified from the procedural contact skeleton, not a guessed root offset.
-  if((!ticket||proof&&!rooted)&&(!plan.defense||defending?.phase==='active')&&error<=.013&&(!(coupled>.45&&plan.possession)||length<=radius+(plan.microTurn?.010:.007))&&alignment>.86&&(!plan.receive||(dist<.39&&ball.y<.29))&&(!plan.adaptive||dist<.58)){
+  if((!ticket||proof&&!rooted&&!deepTarget)&&(!plan.defense||defending?.phase==='active')&&error<=.013&&(!(coupled>.45&&plan.possession)||length<=radius+(plan.microTurn?.010:.007))&&alignment>.86&&(!plan.receive||(dist<.39&&ball.y<.29))&&(!plan.adaptive||dist<.58)){
    const reception=plan.receive&&attempt?attempt:undefined
    shownImpact={side:plan.side,at:time}
    let tvx=0,tvy=0,tvz=0
@@ -1319,6 +1391,7 @@ function tick(input:Input){
     const impulse=contactResolver.resolve(ticket.id,contactTick,mass,{x:ball.vx,y:ball.vy,z:ball.vz},{x:tvx,y:ball.vy,z:tvz},2.15)
     if(impulse){
      body.applyImpulse({x:impulse[0],y:impulse[1],z:impulse[2]},true)
+     if(practice)continuousImpulseCount++
      contactJournal.add({tick:contactTick,id:ticket.id,kind:'touch',foot:plan.side,support:loadedSide,surface:plan.surface,
       toi:proof.toi,gap:proof.range,alignment,slip:supportPlanner.slip,proof:proof.proof,pre,impulse,physical:limbs.bootContact(ballCollider)})
      lastContactPoint.copy(pad);lastContactImpulse.set(...impulse);visualContactTime=time
@@ -1393,6 +1466,7 @@ function tick(input:Input){
   if(grip){const mass=body.mass();body.applyImpulse({x:mass*grip.dvx,y:0,z:mass*grip.dvz},true);gripNow=grip.strength}
  }
  if(latestAstra){
+  const bodyMotion=continuous?continuingBody.sample(step,continuousCarry,v,ct?.weight??0):0
   if(feint&&feint.beat!==astraBeat){
    astraBeat=feint.beat;if(!feint.manual){astraFeintAt=time;astraFeintMirror=feint.lean<0}
   }
@@ -1408,6 +1482,8 @@ function tick(input:Input){
    // Astra's actual upper-body performance, phased on the same supports.
    // Lower-body contact and root translation remain owned by the lab.
    astraFrame={key:'feint',at:studioFeintFrame(feint.manualAge),weight:.90*(1-.42*smoothstep(feint.manualAge,.246,.30)),mirror:feint.manualSide===1,quick:true}
+  }else if(continuousCarry&&bodyMotion>.006){
+   astraFrame={key:'dribble',at:gait,weight:bodyMotion}
   }else if(!flight&&!ct&&!shielding&&(!defending||defending.action==='none'||defending.action==='jockey')){
    if(freeBody&&time-astraFeintAt<.37){
     astraFrame={key:'feint',at:clamp((time-astraFeintAt)/.37,0,1),weight:.74,mirror:astraFeintMirror}
@@ -1514,7 +1590,12 @@ function render(dt:number,alpha=1){
    astraSkin?.update({...frame,at:phase%1},dt,ballFirst?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather)
   }else astraSkin?.update(frame,dt,ballFirst?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather)
  }
- cam.position.copy(eye);cam.lookAt(focus.x,focus.y,focus.z)
+ if(validation&&validationCam!=='gameplay'){
+  const tx=(p.x+center.x)*.5,tz=(p.z+center.z)*.5
+  if(validationCam==='side'){eye.set(tx,1.76,tz+3.65*factor);cam.position.copy(eye);cam.lookAt(tx,.72,tz)}
+  else if(validationCam==='feet'){eye.set(tx, .75,tz+1.96*factor);cam.position.copy(eye);cam.lookAt(tx,.38,tz)}
+  else {eye.set(tx,5.25*factor,tz+.07);cam.position.copy(eye);cam.lookAt(tx,0,tz)}
+ }else{cam.position.copy(eye);cam.lookAt(focus.x,focus.y,focus.z)}
  if(contactOverlay){
   contactOverlay.group.visible=false
   if(inspectContacts){
@@ -1636,8 +1717,9 @@ async function start(){
     tick(input)
     return {t:time,gap:lastGap,z:ball.z-player.z,v:Math.hypot(ball.vx,ball.vz),count:events.length,carrier:handover,phase:labAttacking?'attack':'defend',pace:Math.hypot(player.vx,player.vz),by:ball.y}
    }),advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
-   contactJournal:()=>contactJournal.read(),contactReplay:beginContactReplay,contactTrace:()=>({...labContactTrace}),
-   tuning,snapshot,view:()=>render(step),sample:()=>controls.sample(!receiveMode),
+   contactJournal:()=>contactJournal.read(),contactReplay:beginContactReplay,contactTrace:()=>({...labContactTrace}),continuityPose:()=>({phase:actor.gaitPhase?.()??0,appui:loadedSide,yaw:actor.root.rotation.y,feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],speed:Math.hypot(player.vx,player.vz),body:astraFrame?.weight??0,rig:canvas.dataset.rig,impulses:continuousImpulseCount}),replayState:()=>({id:replay,tick:replayTick,paused:replayPaused,ended:replayEnded,cam:validationCam,rate:slow,clean:cleanView}),
+   ballDepth:()=>{const q=ballCollider.translation(),r=ballCollider.rotation();return Math.max(0,...limbs.colliders.map(b=>-(ballCollider.shape.contactShape(q,r,b.shape.shape,b.body.translation(),b.body.rotation(),0)?.distance??0)))},
+   tuning,snapshot,view:()=>{previous.set(ball.x,ball.y,ball.z);render(step,1)},sample:()=>controls.sample(!receiveMode),
    pose:()=>({feintFeet:feintSteps.frame.weight,feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),rhythmSide:verticalMode?vertical.pose.swing:fineAppuis.side,beats:verticalMode?vertical.pose.beats:fineAppuis.count,
     feintLean:shoulderFeint.pose.lean,feintBeats:shoulderFeint.pose.beat,feintReversals:shoulderFeint.pose.reversals,feintUnlock:shoulderFeint.pose.unlock,
     anchorYaw:vertical.pose.feet.map(f=>f.yaw),microPlant:vertical.pose.feet.map(f=>f.planted),
@@ -1742,7 +1824,8 @@ async function start(){
    frameInput=input
    previous.set(ball.x,ball.y,ball.z)
    for(let i=0;i<activePoses;i++)poses[i].save()
-   if(replay){
+   if(replay&&validation){if(!replayPaused)advanceReplay()}
+   else if(replay){
     const fixture=contactReplays[replay] as Replay
     if(replayTick<fixture.count)tick({...replaySample(replay,replayTick++),analogMovement:!replay.startsWith('circle')&&!replay.startsWith('offset')})
     else{if(replayLabel)replayLabel.textContent='Terminé · '+fixture.label;replay=undefined}
@@ -1757,7 +1840,7 @@ async function start(){
    !fluidView&&lowWindows>=2&&quality!=='sharp'?.0315:0
   if((now-renderAt)/1000>=minInterval){
    const drawAt=perfDiag?performance.now():0
-   const visualDt=clamp((now-renderAt)/1000,0,.10),alpha=accum/step
+   const visualDt=clamp((now-renderAt)/1000,0,.10),alpha=validation&&replayPaused?1:accum/step
    const prepAt=profiler?.start()??-1
    for(let i=0;i<activePoses;i++)poses[i].display(alpha)
    const prepMs=prepAt<0?0:performance.now()-prepAt
