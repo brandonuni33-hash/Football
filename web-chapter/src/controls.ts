@@ -253,7 +253,7 @@ export class Controls {
       range=r.width*.43;this.rightRadius=range;x=e.clientX;z=e.clientY
       const dx=x-(r.x+r.width*.5),dz=z-(r.y+r.height*.5)
       const central=dx*dx+dz*dz<range*range*.37
-      gesture.down(e.timeStamp,this.technicalLegal(),central)
+      gesture.down(e.timeStamp,this.technicalLegal(),central,this.dualActive()&&this.labAttacking)
       pointer=e.pointerId
       root.setPointerCapture(pointer);root.classList.add('pressed')
     }
@@ -400,7 +400,7 @@ export class Controls {
     const separate = primary.x || primary.z
     const aim = this.aimPointer !== undefined || !separate ? this.aiming : arrows
     const tech=this.technical
-    const physicalFine=tech?.update(performance.now(),this.technicalLegal())??false
+    const physicalFine=tech?.update(performance.now(),this.technicalLegal(),this.dualActive()&&this.labAttacking)??false
     if(this.leftRoot&&(this.lastCentreX!==this.leftCentreX||this.lastCentreZ!==this.leftCentreZ)){
       this.lastCentreX=this.leftCentreX;this.lastCentreZ=this.leftCentreZ
       this.leftRoot.style.transform=`translate3d(${this.leftCentreX}px,${this.leftCentreZ}px,0)`
@@ -448,7 +448,7 @@ export class Controls {
     if(tech){
       if(tech.fineTap)input.fineTap=true
       if(tech.fineRelease)input.fineRelease=true
-      if(tech.feint&&this.technicalLegal())input.techFeint=tech.feint
+      if(tech.feint&&this.dualActive()&&this.labAttacking)input.techFeint=tech.feint
       if(tech.gesture&&this.technicalLegal()){
         input.techGesture=tech.gesture;input.techCombo=tech.combo;input.techX=tech.intentX;input.techZ=tech.intentZ
       }

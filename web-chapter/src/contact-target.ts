@@ -14,3 +14,9 @@ export function bootSurface(side:Side,surface:Surface){
  default:return {pad:new Vector3(0,-.045,.186),normal:new Vector3(0,0,1),yaw:0}
  }
 }
+
+/** In the player's local frame +X is left. For the selected shoe, an exit
+ * toward its own side uses the outer edge, toward the other side the inside. */
+export function directedBootSurface(side:Side,lateralIntent:number,dead=.26):Surface|undefined{
+ return Math.abs(lateralIntent)<dead?undefined:(side*lateralIntent>0?'outside':'inside')
+}

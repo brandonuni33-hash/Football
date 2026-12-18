@@ -30,6 +30,7 @@ type Binding = {
   shape:R.Collider
 }
 const up=new Vector3(0,1,0)
+const still=new Vector3()
 // Convex radius included gives half width .048, sole -.076 and toe .175.
 // Each is just inside the corresponding authored bootSurface control point.
 const BOOT_CENTER=new Vector3(0,-.033,.063)
@@ -45,6 +46,12 @@ export class LimbColliders {
   private readonly b=new Vector3()
   private readonly scale=new Vector3()
   private readonly q=new Quaternion()
+  private readonly priorRotation=new Quaternion()
+  private readonly delta=new Vector3()
+  private readonly center=new Vector3()
+  private readonly ballTravel=new Vector3()
+  private readonly predicted=new Vector3()
+  guards=0
   constructor(private readonly world:R.World, private readonly root:Object3D) {
     root.updateWorldMatrix(true,true)
     for(const side of [1,-1] as const){
@@ -84,9 +91,14 @@ export class LimbColliders {
       .setFriction(.08).setFrictionCombineRule(R.CoefficientCombineRule.Min),body)
     this.colliders.push({side,part,proximal,distal,body,shape})
   }
-  private sync(snap:boolean,sweepBoots=false,matricesReady=false) {
+  private sync(snap:boolean,sweepBoots=false,matricesReady=false,ball?:R.Collider) {
+    if(ball){
+      this.center.copy(ball.translation())
+      this.ballTravel.copy(ball.parent()?.linvel()??still).multiplyScalar(this.world.timestep)
+      this.predicted.copy(this.center).add(this.ballTravel)
+    }
     if(!matricesReady)this.root.updateWorldMatrix(true,true)
-    for(const {part,proximal,distal,body} of this.colliders){
+    for(const {part,proximal,distal,body,shape} of this.colliders){
       if(part==='boot'){
         // Decompose removes the reflective axis from model rotations. A boot
         // is symmetric about local X and so mirrors without reversing its toe.
@@ -98,7 +110,32 @@ export class LimbColliders {
         this.a.addScaledVector(this.b,.5)
         this.q.setFromUnitVectors(up,this.b.normalize())
       }
-      if(snap&&!(sweepBoots&&part==='boot')){
+      // Preserve the swept volume of the player's low-speed pose instead
+      // of teleporting the kinematic shoe or shin past a grounded ball.
+      // All correction is applied to limb targets; the ball stays dynamic.
+      const current=ball?body.translation():undefined
+      const near=current&&ball&&((current.x-this.center.x)**2+(current.y-this.center.y)**2+(current.z-this.center.z)**2<.39||
+       this.a.distanceToSquared(this.center)<.39)
+      if(near&&current&&ball){
+        const ballRotation=ball.rotation(),shape1=shape.shape,ballShape=ball.shape
+        this.priorRotation.copy(body.rotation())
+        const angle=this.priorRotation.angleTo(this.q)
+        if(angle>.19)this.q.slerp(this.priorRotation,1-.19/angle)
+        this.delta.copy(this.a).sub(current).clampLength(0,part==='boot'?.042:.036)
+        this.a.copy(current).add(this.delta)
+        if(this.delta.lengthSq()>.000004){
+          const hit=shape1.castShape(current,body.rotation(),this.delta,ballShape,this.center,ballRotation,this.ballTravel,.001,1,false)
+          if(hit&&hit.time_of_impact>0&&hit.time_of_impact<.998){
+            this.a.copy(current).addScaledVector(this.delta,Math.max(0,hit.time_of_impact-.025))
+            this.guards++
+          }
+        }
+        // Translation casts keep initial orientation. Recheck the *new*
+        // boot/tibia rotation separately to stop toe pivots through the shell.
+        this.separate(ballShape,ballRotation,shape1,this.predicted)
+        if(this.ballTravel.lengthSq()>.000001)this.separate(ballShape,ballRotation,shape1,this.center)
+      }
+      if(snap&&!near&&!(sweepBoots&&part==='boot')){
         body.setTranslation(this.a,true)
         body.setRotation(this.q,true)
       }
@@ -106,20 +143,27 @@ export class LimbColliders {
       body.setNextKinematicRotation(this.q)
     }
   }
+  private separate(ballShape:R.Shape,ballRotation:R.Rotation,limb:R.Shape,at:Vector3){
+    const end=ballShape.contactShape(at,ballRotation,limb,this.a,this.q,.004)
+    if(end&&end.distance<.001){
+      this.a.addScaledVector(this.b.copy(end.normal1),Math.min(.135,.001-end.distance))
+      this.guards++
+    }
+  }
   /** Teleport the collider with its actor rather than imparting swept velocity. */
-  reset() { this.sync(true) }
+  reset() { this.guards=0;this.sync(true) }
   /** Publish the latest posed transforms as position-based kinematic targets. */
-  publish(passive=false,sweepBoots=false,matricesReady=false) {
+  publish(passive=false,sweepBoots=false,matricesReady=false,ball?:R.Collider) {
     // The lab sizes deliberate impulses separately from the contact animation.
     // In passive mode we still register a solid obstacle at every physics tick
     // without treating the IK pose placement as an uncontrolled kicking speed.
-    this.sync(passive,sweepBoots,matricesReady)
+    this.sync(passive,sweepBoots,matricesReady,ball)
   }
   /** True only when the physical solver registered a boot impulse this tick. */
-  bootContact(ball:R.Collider){
+  bootContact(ball:R.Collider,allLimbs=false){
     let hit=false
     for(const limb of this.colliders){
-      if(limb.part!=='boot'||hit)continue
+      if((!allLimbs&&limb.part!=='boot')||hit)continue
       this.world.contactPair(ball,limb.shape,m=>{
         for(let i=0;i<m.numContacts();i++)if(m.contactDist(i)<.008&&m.contactImpulse(i)>.0001)hit=true
       })

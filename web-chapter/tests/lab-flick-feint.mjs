@@ -47,6 +47,23 @@ try {
   const both=await sample()
   assert(both.x>.18&&both.techFeint===1&&both.fineRelease&&!both.fine)
   await up()
+  await p.evaluate(()=>window.__lab.reset())
+  await down([l]);await move([{...l,x:l.x+95}])
+  let sprint
+  for(let i=0;i<9;i++)sprint=await sample()
+  assert(sprint.sprint&&sprint.x>.94,'tenir le bord déclenche réellement le sprint automatique : '+JSON.stringify(sprint))
+  await down([{...l,x:l.x+95},j])
+  await move([{...l,x:l.x+95},{...j,x:j.x-15,y:j.y+7}])
+  const sprintFlick=await sample()
+  assert(sprintFlick.sprint&&sprintFlick.techFeint===-1)
+  const running=await p.evaluate(input=>{
+   const a=window.__lab
+   const first=a.advance(1,input)
+   a.series(10,{x:input.x,z:input.z,sprint:input.sprint,analogMovement:true})
+   return {count:first.technical.bodyFeints,feet:a.pose().feintFeet,clip:a.astraBank().frame?.key}
+  },sprintFlick)
+  assert(running.count===1&&running.feet>.75&&running.clip==='feint',JSON.stringify(running))
+  await up()
   await p.evaluate(()=>{window.__lab.controlOwner(false);window.__lab.controlPhase(false)})
   await down([j]);await move([{...j,x:j.x+15}]);await up()
   assert(!(await sample()).techFeint)

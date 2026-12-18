@@ -22,7 +22,7 @@ export class ShoulderFeint{
  }
  flick(side:1|-1,speed:number){
   // Already in the player's local frame; the camera and facing can't erase the command.
-  if(this.elapsed<.070)return false
+  if(this.pose.manual&&this.elapsed<.070)return false
   if(side!==this.announced&&this.announced&&this.elapsed<.43)this.pose.reversals++
   this.announced=side;this.elapsed=0;this.pose.beat++;this.pose.manual=true;this.pose.manualSide=side;this.pose.manualAge=0
   this.drive=side*.92*(1-.38*fade((speed-2.65)/2.8))
