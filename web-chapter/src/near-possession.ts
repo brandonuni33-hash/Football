@@ -114,3 +114,19 @@ export function connectedTouchExit(thumb:Vec,delta:Vec,pace:number,side:number){
  const l=Math.max(.015,Math.hypot(x,z))
  return {x:x/l*pace,z:z/l*pace}
 }
+
+/** Outside the micro ring, keep a walking carrier in reach. The radius is
+ * managed by stride velocity, not by moving or pulling the ball. */
+export function retainSlowCarry(wanted:Vec,thumb:Vec,delta:Vec,roll:Vec,gap:number,side:number){
+ if(gap<.035)return wanted
+ const rx=delta.x/gap,rz=delta.z/gap
+ const along=wanted.x*rx+wanted.z*rz,rolling=roll.x*rx+roll.z*rz
+ const limitAway=clamp((gap-.365)*6.8,-1.15,1.30)
+ const limitIn=Math.max(limitAway,clamp((gap-.19)*7.5,-.30,1.9))
+ const next=clamp(along-rolling,limitAway,limitIn)+rolling
+ const align=thumb.x*rx+thumb.z*rz
+ const turn=thumb.x*rz-thumb.z*rx
+ const around=align<-.48&&Math.abs(turn)<.22?(1-ease(Math.abs(turn)/.22))*ease((-align-.48)/.45)*.38*side:0
+ const tighten=1-.78*ease((gap-.37)/.19)
+ return {x:rx*next+(wanted.x-rx*along)*tighten+rz*around,z:rz*next+(wanted.z-rz*along)*tighten-rx*around}
+}

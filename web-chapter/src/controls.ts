@@ -13,14 +13,15 @@ type Shot = 'pass' | 'shoot' | 'cross'
 type Hold = 'sprint' | 'shield' | 'brake' | 'fine' | 'jockey'
 type Button = Shot | Hold | 'call' | 'tackle' | 'feint' | 'slide' | 'intercept' | 'header' | 'cushion'
 export type LabControlsMode='adaptive'|'finish'|'lab-defense'|'aerial'
-type Mode = 'dual-attack'|'dual-defend'|LabControlsMode | 'training' | 'attack' | 'support' | 'defend' | 'free'
+type Mode = 'dual-attack'|'dual-support'|'dual-defend'|LabControlsMode | 'training' | 'attack' | 'support' | 'defend' | 'free'
 const labels: Record<Button, string> = {
   pass:'Passe', shoot:'Tir', cross:'Centre', call:'Appel', tackle:'Tacle', feint:'Feinte',
   shield:'Protéger', brake:'Freiner', sprint:'Sprint', fine:'Toucher fin',jockey:'Crabe',slide:'Glissé',intercept:'Intercepter',header:'Tête',cushion:'Amortir',
 }
 const layouts: Record<Mode, (Button | null)[]> = {
   'dual-attack':['cross','pass','shoot','shield','brake'],
-  'dual-defend':[null,'call','tackle','jockey',null],
+  'dual-support':['cross','pass','shoot','shield','call'],
+  'dual-defend':['intercept',null,'tackle','jockey',null],
   adaptive:['sprint','shield','fine','brake',null],
   finish:['sprint','pass','shoot','fine',null],
   'lab-defense':['slide','jockey','tackle','intercept',null],
@@ -62,7 +63,8 @@ export class Controls {
   private autoSprint=false
   private outerBlend=0
   private dualOwner=true
-  private ownershipEpoch=0
+  private labAttacking=true
+  private phaseEpoch=0
   private dualSuspended=false
   private desiredLayout:Mode|undefined
   private dualSettings?:DualSettings
@@ -217,12 +219,15 @@ export class Controls {
   private syncDualLayout(){
     const active=this.dualActive()
     this.el.classList.toggle('dual-active',active)
-    this.layout(active?(this.dualOwner?'dual-attack':'dual-defend'):this.labMode)
+    this.layout(active?(this.labAttacking?(this.dualOwner?'dual-attack':'dual-support'):'dual-defend'):this.labMode)
   }
-  setLabPossession(owner:boolean){
-    if(!this.dual||this.dualOwner===owner)return
-    this.dualOwner=owner;this.ownershipEpoch++
-    if(owner)this.holds.delete('jockey')
+  setLabContext(attacking:boolean,owner:boolean){
+    if(!this.dual)return
+    const ownerChanged=this.dualOwner!==owner
+    this.dualOwner=owner
+    if(this.labAttacking===attacking){if(ownerChanged&&attacking){if(!owner)this.holds.delete('brake');this.syncDualLayout()}return}
+    this.labAttacking=attacking;this.phaseEpoch++
+    if(attacking)this.holds.delete('jockey')
     else {this.holds.delete('shield');this.holds.delete('brake')}
     this.defensePress?.reset()
     this.syncDualLayout()
@@ -231,7 +236,7 @@ export class Controls {
     if(!this.dual||this.dualSuspended===on)return
     this.dualSuspended=on;this.technical?.reset();this.defensePress?.reset();this.syncDualLayout()
   }
-  private technicalLegal(){return this.dualActive()&&this.dualOwner}
+  private technicalLegal(){return this.dualActive()&&this.labAttacking&&this.dualOwner}
   private bindTechnical(root:HTMLElement){
     const gesture=this.technical!,knob=root.querySelector('i')!
     this.techDraw=knob;this.techVisual=root
@@ -265,10 +270,10 @@ export class Controls {
     root.onpointercancel=root.onlostpointercapture=e=>{if(pointer===e.pointerId)release(true)}
     root.oncontextmenu=()=>false
   }
-  private actionLegal(action:Button,owner:boolean){
+  private actionLegal(action:Button,attacking:boolean){
     if(!this.dualActive())return true
-    if(action==='pass'||action==='shoot'||action==='cross'||action==='shield'||action==='brake')return owner&&this.dualOwner
-    if(action==='tackle'||action==='slide'||action==='call'||action==='jockey')return !owner&&!this.dualOwner
+    if(action==='pass'||action==='shoot'||action==='cross'||action==='shield'||action==='brake'||action==='call')return attacking&&this.labAttacking
+    if(action==='tackle'||action==='slide'||action==='intercept'||action==='jockey')return !attacking&&!this.labAttacking
     return true
   }
 
@@ -278,7 +283,7 @@ export class Controls {
     let captured: number | undefined
     let action: Button | undefined
     let displayed=btn
-    let x = 0, z = 0, ownerAtDown=true, epochAtDown=0
+    let x = 0, z = 0, attackAtDown=true, epochAtDown=0
     const setAim = (ev: PointerEvent) => {
       if (ev.pointerId !== this.aimPointer || ev.pointerId !== captured) return
       const dx = ev.clientX - x, dz = ev.clientY - z
@@ -307,7 +312,7 @@ export class Controls {
       if ((next === 'pass' || next === 'shoot'||next==='cross') && this.aimPointer !== undefined) return
       captured = ev.pointerId
       action = next
-      ownerAtDown=this.dualOwner;epochAtDown=this.ownershipEpoch
+      attackAtDown=this.labAttacking;epochAtDown=this.phaseEpoch
       btn.setPointerCapture(captured)
       btn.classList.add('pressed')
       if(action==='fine')this.taps.fineTap=true
@@ -318,11 +323,11 @@ export class Controls {
         z = ev.clientY
       } else if(this.dualActive()&&action==='tackle'){
         const request=this.defensePress!.press(ev.timeStamp)
-        if(request!=='none'&&this.actionLegal(action,ownerAtDown)){
+        if(request!=='none'&&this.actionLegal(action,attackAtDown)){
           this.taps[request]=true
           if(request==='slide')this.taps.dualSlide=true
         }
-      } else if(this.actionLegal(action,ownerAtDown))this.taps[action] = true
+      } else if(this.actionLegal(action,attackAtDown))this.taps[action] = true
     }
     btn.onpointermove = ev=>{
       if(this.fineEnabled&&ev.pointerId===captured&&(action==='sprint'||action==='fine')){
@@ -339,7 +344,7 @@ export class Controls {
     }
     btn.onpointerup = ev => {
       if (ev.pointerId !== captured) return
-      if (action && (action === 'pass' || action === 'shoot'||action==='cross')&&this.actionLegal(action,ownerAtDown)&&(!this.dual||epochAtDown===this.ownershipEpoch)) {
+      if (action && (action === 'pass' || action === 'shoot'||action==='cross')&&this.actionLegal(action,attackAtDown)&&(!this.dual||epochAtDown===this.phaseEpoch)) {
         setAim(ev)
         this.taps[action] = true
         this.taps.aimX = this.aiming.x
@@ -450,8 +455,8 @@ export class Controls {
       tech.clearEdges()
     }
     if(this.dualActive()){
-      if(this.dualOwner){input.jockey=input.dualSlide=input.tackle=input.slide=input.call=undefined}
-      else {input.shield=input.cross=input.pass=input.shoot=undefined}
+      if(this.labAttacking){input.jockey=input.dualSlide=input.tackle=input.slide=input.intercept=undefined;if(this.dualOwner)input.call=undefined}
+      else {input.shield=input.cross=input.pass=input.shoot=input.call=undefined}
     }
     this.taps = {}
     return input
