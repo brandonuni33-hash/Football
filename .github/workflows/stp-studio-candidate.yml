@@ -38,6 +38,7 @@ jobs:
       - run: node --import tsx --test tests/dual-analog.ts
       - run: node tests/stp-studio-flow.mjs
       - run: node tests/stp-production-flow.mjs
+      - run: node --import tsx tests/stp-candidate-publication.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: stp-studio-candidate

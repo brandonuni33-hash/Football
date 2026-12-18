@@ -8,6 +8,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||await 
 try {
  const context=await browser.newContext({...devices['iPhone 13 landscape'],deviceScaleFactor:1})
  const p=await context.newPage()
+ await p.route('https://raw.githubusercontent.com/**',r=>r.abort())
  const urls=[];const errors=[]
  p.on('request',req=>urls.push(req.url()));p.on('pageerror',err=>errors.push(String(err)))
  await p.goto(base+'studio/')

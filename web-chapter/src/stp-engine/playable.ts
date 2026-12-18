@@ -65,7 +65,7 @@ export async function loadPlayable(selection:Selection){
  const result=await new GLTFLoader().parseAsync(bytes,'/')
  const bones=validateRig(result.scene)
  if(selection.pack){
-  const clips=decodePack(await readVerified(selection.pack.file,selection.pack.sha256,1_400_000),bones,selection)
+  const clips=decodePack(await readVerified(selection.pack.file,selection.pack.sha256,1_400_000,selection.pack.published===true),bones,selection)
   // Publication may replace only a subset. Remaining clips stay pinned to the character revision.
   const replace=new Map(clips.map(c=>[c.name,c]))
   result.animations=result.animations.filter(c=>!replace.has(c.name)).concat(clips)
