@@ -1,7 +1,7 @@
 import {keepBallAhead,loadedFineStep} from './fine-approach'
 import {FinePhrasing,fineCueWindow} from './fine-phrasing'
 import {FineSession} from './fine-session'
-import {connectedTouchExit,connectedWalkVelocity,approachToKeep,controlPocketExit,fineStandVelocity,possessionWeight,secureDead} from './near-possession'
+import {connectedTouchExit,connectedWalkVelocity,approachToKeep,controlPocketExit,fineStandVelocity,possessionWeight,secureDead,secureStick} from './near-possession'
 import {strongFootGrip,gripStrength,shortCarryExit,shotProfile,strikeVelocity,strikeLabels,curveImpulse,type StrikeStyle} from './ball-actions'
 import {LabDefense,type DefenseContact} from './lab-defense'
 import {solveAerialContact,type AerialKind} from './lab-aerial'
@@ -39,6 +39,7 @@ const fluidView=params.get('fluidite')!=='v2'
 const newYanis=params.get('yanis')!=='v1.5'&&params.get('skin')!=='astra-v1'
 const latestAstra=newYanis&&!['v1','v1.6','legacy'].includes(params.get('yanis')??'')
 const plantGuard=params.get('yanis')!=='v1.5'&&params.get('guard')!=='off'
+const firstAppui=params.get('appui')!=='avant'
 const adaptive=params.get('dribble')!=='v6'
 const cadenceUpdate=adaptive&&params.get('appuis')!=='v1'
 const bodyMode=cadenceUpdate&&params.get('body')!=='v1.1'
@@ -66,6 +67,7 @@ const labTitle=skillDrills?(latestAstra?'LAB FOOTBALL · YANIS 05':fluidView?'LA
 const fineAppuis=new FineAppuis()
 const adapt=new AdaptiveIntent(),tuning={...adaptiveDefaults}
 const controls=new Controls($('lab-pad'),true,adaptive)
+if(firstAppui)$('lab-pad').style.setProperty('--close-ring-inset',`${50-100*.34*secureStick}%`)
 const player:Player={id:0,name:'Toi',team:0,x:0,z:0,vx:0,vz:0,fx:1,fz:0,keeper:false,action:'idle',actionTime:0,hasBall:false,calling:false}
 const ball={x:0,y:radius,z:0,vx:0,vy:0,vz:0}
 const scene=new T.Scene()
@@ -121,7 +123,7 @@ let airSerial=0,airMemo=new T.Vector3(),airMemoSerial=-1
 let gripNow=0,labAction:null|{kind:string;time:number;vx:number;vy:number;vz:number;spin?:number;error?:number}=null
 const actionBallPrevious=new T.Vector3(),aerialSurface=new T.Vector3()
 type Plan={walk?:boolean;possession?:boolean;microTurn?:boolean;landing?:{x:number;z:number;yaw:number};carryLane?:Side;tight?:number;strike?:StrikeStyle;defense?:DefenseContact;resume?:boolean;adaptive?:boolean;receive?:ReceiveGesture,cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
-type Hit={exitDir?:{x:number;z:number};action?:string;intentionalFine?:boolean;exit?:number;pivot:boolean,time:number,side:Side,surface:Surface,error:number,alignment:number,bootGap?:number,gap:number,speed:number,deltaV:number}
+type Hit={requestX?:number;requestZ?:number;exitDir?:{x:number;z:number};action?:string;intentionalFine?:boolean;exit?:number;pivot:boolean,time:number,side:Side,surface:Surface,error:number,alignment:number,bootGap?:number,gap:number,speed:number,deltaV:number}
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
 let poses:ReturnType<typeof poseBuffer>[]=[],shielding=false
@@ -229,6 +231,7 @@ let visualSpeed=0,speedFX=0,sprintFrame=false,latestSpeed=0,previousFx=-1
 const groundFlow=document.querySelector<HTMLElement>('#ground-flow')
 let cueUntil=0,cueBeat=-1,cueX=0,cueZ=0,cueMag=0,cueUX=0,cueUZ=0,exitUntil=0,boostUntil=0,fineExits=0
 let firstFineSupport:Side|0=0
+let closeThumbX=0,closeThumbZ=0,fullTurnUntil=0,sideIntentUntil=0
 const center=new T.Vector3(),pad=new T.Vector3(),normal=new T.Vector3(),offset=new T.Vector3()
 const focus=new T.Vector3(),eye=new T.Vector3()
 const practice=new URLSearchParams(location.search).has('test')
@@ -238,6 +241,7 @@ function syncBall(){
  ball.x=b.x;ball.y=b.y;ball.z=b.z;ball.vx=v.x;ball.vy=v.y;ball.vz=v.z
 }
 function reset(){
+ closeThumbX=closeThumbZ=fullTurnUntil=sideIntentUntil=0
  astraFrame=undefined;astraBeat=0;astraFeintAt=-2;astraPhaseBefore=0;astraSkin?.reset()
  shielding=false;shieldTime=messageUntil=0;viewDistance=0;hudGap=0;lead.set(0,0,0)
  defense.reset();flight=null;rollSpin=0;labAction=null;gripNow=0;airMemoSerial=-1
@@ -257,7 +261,7 @@ function reset(){
  body.setRotation({x:0,y:0,z:0,w:1},true);positionUpdates++
  syncBall();snap=true
  actor.root.position.set(player.x,0,player.z)
- actor.update(step,0,'idle',0,0,{player,ball,snap:true,quality:2});actor.root.updateMatrixWorld(true)
+ actor.update(step,0,'idle',0,0,{player,ball,snap:true,restartCycle:true,quality:2});actor.root.updateMatrixWorld(true)
  focus.set(player.x,.75,player.z)
  if(duel){
   duel.actor.root.visible=trainingDuel;duel.reset(ball)
@@ -329,6 +333,13 @@ function tick(input:Input){
  }
  if(flight&&time>flight.ends)flight=null
  const rawLength=Math.hypot(input.x,input.z)
+ if(firstAppui&&rawLength>secureDead&&rawLength<.247&&!input.sprint){
+  const x=input.x/rawLength,z=input.z/rawLength
+  const shift=x*closeThumbX+z*closeThumbZ
+  if(shift<-.65){fullTurnUntil=time+.47;sideIntentUntil=0}
+  else if(Math.abs(closeThumbX)+Math.abs(closeThumbZ)>.9&&shift<.80)sideIntentUntil=time+.22
+  closeThumbX=x;closeThumbZ=z
+ }else closeThumbX=closeThumbZ=0
  const microIntent=nearPossession&&rawLength>secureDead&&rawLength<.247&&!receiveMode&&!defensive&&!aerial&&!input.brake&&!input.sprint
  const wasMovingFine=fineSession.moving
  const entryGap=Math.hypot(ball.x-p.x,ball.z-p.z)
@@ -733,6 +744,16 @@ function tick(input:Input){
    yaw:bootSurface(side,surf).yaw,point:new T.Vector3(),dirX:defending.contact.vx/d,dirZ:defending.contact.vz/d}
  }
  if(delicate&&profile?.entry&&plan?.hit&&!plan.adaptive&&!plan.receive&&plan.hold>.032){plan=null;cooldown=0}
+ const priorCarry=events.at(-1)
+ const lastThumbDot=priorCarry?.requestX===undefined?1:priorCarry.requestX*ux+(priorCarry.requestZ??0)*uz
+ const lateralRetarget=time>=fullTurnUntil&&ux*p.fx+uz*p.fz>-.38&&lastThumbDot>-.48
+ const newSideIntent=time<sideIntentUntil&&lateralRetarget&&lastThumbDot<.80
+ const cutRequest=firstAppui&&newSideIntent&&coupled>.55&&dist>.17&&dist<.43&&forward>-.19&&
+  !!priorCarry?.exitDir&&!priorCarry.action&&priorCarry.exitDir.x*ux+priorCarry.exitDir.z*uz<.62&&
+  time-settledAt>=.100&&speedBall<.9&&!collect&&!noGather&&!stopping
+ if(cutRequest&&(!plan||plan.hit&&plan.possession&&!plan.landing&&!plan.pivot&&plan.hold>=.043)){
+  plan=null;cooldown=0
+ }
  if(!defensive&&!aerial&&gripWanted<.69&&!freeBody&&!receiving&&(!rival?.carrying||(!rival.lock&&dist<=.37))&&!plan&&recovery<.17&&cooldown===0&&ball.y<.24){
   const along=dx*ux+dz*uz,closing=(p.vx-ball.vx)*ux+(p.vz-ball.vz)*uz
   const reach=sideChange&&magnitude<.59?.635:sideChange?.55-.032*sharp:(speedBall<.2?.47:.34)+.031*v+(recent&&dot<.8?.115:0)
@@ -776,7 +797,7 @@ function tick(input:Input){
    (opening<=.055||dist<.34&&speedBall<.20||dist<.245)
   const walkTouch=settle&&walkReady&&radial>-.19&&dist>.17&&dist<.49+.029*v&&forward>-.15&&
    (v>.09||microIntent)&&speedBall<v+.68
-  const guideTouch=coupled>.45&&freshCut&&(!microTurn||Math.abs(arcRate)>3.4)&&time-settledAt>=.166&&dist>.17&&dist<.47&&
+  const guideTouch=cutRequest||coupled>.45&&freshCut&&(!microTurn||Math.abs(arcRate)>3.4)&&time-settledAt>=.166&&dist>.17&&dist<.47&&
    (forward>-.23||dist<.34&&Math.abs(lateral)>.12)&&lateral*arcSide<.32&&speedBall<.9
   if(resumeTouch||guideTouch||walkReady&&(walkTouch||(keep?keepTouch:microTurn?arcTouch:tightAssist>0?tightTouch:(delicate&&!collect?shortTouch:acceptable)))){
    const cut=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
@@ -802,7 +823,12 @@ function tick(input:Input){
    const chosen=tightTouch&&boot?.surface==='sole'?'inside':boot?.surface==='sole'&&stopAutoSole&&(resumeTouch||!requestedSole(!!profile?.fineRequested,profile?.m??0,ux*Math.sin(rootYaw)+uz*Math.cos(rootYaw)))?'inside':boot?.surface
    const closeSurface:Surface=closeArc?arcSurface:insideLane?'inside':
     coupled>.35?(cut*side<-.23||lateral*side<.062?'inside':'outside'):lateral*side>.084?'outside':'laces'
-   const surface:Surface=guideTouch&&!keepTouch?(cut*side>.13?'outside':'inside'):keepTouch?closeSurface:arcTouch?arcSurface:straightCarry||strideCarry||sprintBoot?(lateral*side>=.073?'outside':'laces'):wideBootCarry&&turnOutsideBoot&&(tightTouch&&insideLane||shielding&&!stopping&&!collect)?'inside':chosen??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces')
+   // For clear side input, use the corresponding edge of the selected boot.
+   // Keep the arc's surface for ambiguous near-straight thumb directions.
+   const directedSide=cut*side
+   const directedSurface=firstAppui&&newSideIntent&&coupled>.55&&!resumeTouch&&(keepTouch||guideTouch)&&Math.abs(directedSide)>.34?
+    (directedSide>0?'outside':'inside'):undefined
+   const surface:Surface=directedSurface??(guideTouch&&!keepTouch?(cut*side>.13?'outside':'inside'):keepTouch?closeSurface:arcTouch?arcSurface:straightCarry||strideCarry||sprintBoot?(lateral*side>=.073?'outside':'laces'):wideBootCarry&&turnOutsideBoot&&(tightTouch&&insideLane||shielding&&!stopping&&!collect)?'inside':chosen??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'))
    const spec=bootSurface(side,surface)
    if(arcTouch||closeArc)arcUntil=time+.32
    plan={walk:walkTouch,possession:keepTouch||guideTouch,microTurn:arcTouch||closeArc,carryLane:straightCarry||strideCarry||sprintBoot?side:undefined,tight:keepTouch?Math.max(.7,zone):arcTouch?Math.max(.78,carryAssist):tightTouch?tightAssist:undefined,resume:resumeTouch,adaptive:useAdaptive,cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
@@ -847,6 +873,16 @@ function tick(input:Input){
       const across=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
       plan.surface=across*plan.side>0?'outside':'inside'
       plan.yaw=bootSurface(plan.side,plan.surface).yaw
+     }
+     if(firstAppui&&newSideIntent&&plan.possession&&coupled>.55&&plan.dirX*ux+plan.dirZ*uz<.80){
+      const crossThumb=(ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw))*plan.side
+      if(Math.abs(crossThumb)>.34){
+       const redirected=crossThumb>0?'outside':'inside'
+       if(redirected!==plan.surface){
+        plan.surface=redirected;plan.yaw=bootSurface(plan.side,redirected).yaw
+        plan.age=Math.min(plan.age,.052);plan.carryLane=undefined
+       }
+      }
      }
      plan.dirX=ux;plan.dirZ=uz
      const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
@@ -1041,7 +1077,7 @@ function tick(input:Input){
    }
    if(bodyStyle.restart)bodyStyle.landedTouch()
    if(events.length>=512)events.shift()
-   events.push({exitDir:{x:tvx/Math.max(.001,Math.hypot(tvx,tvz)),z:tvz/Math.max(.001,Math.hypot(tvx,tvz))},action:plan.strike??plan.defense?.kind,intentionalFine:plan.adaptive?finesse>.2:undefined,exit:Math.hypot(tvx,tvz),pivot:plan.pivot,time,side:plan.side,surface:plan.surface,error,alignment,bootGap:length-radius,gap:dist,speed:v,deltaV:Math.hypot(dvx,dvz)})
+   events.push({requestX:plan.dirX,requestZ:plan.dirZ,exitDir:{x:tvx/Math.max(.001,Math.hypot(tvx,tvz)),z:tvz/Math.max(.001,Math.hypot(tvx,tvz))},action:plan.strike??plan.defense?.kind,intentionalFine:plan.adaptive?finesse>.2:undefined,exit:Math.hypot(tvx,tvz),pivot:plan.pivot,time,side:plan.side,surface:plan.surface,error,alignment,bootGap:length-radius,gap:dist,speed:v,deltaV:Math.hypot(dvx,dvz)})
    $('touch').textContent=(plan.strike?strikeLabels[plan.strike]:plan.defense?{stand:'Tacle debout',slide:'Tacle glissé',intercept:'Interception'}[plan.defense.kind]:label[plan.surface])+' · '+(plan.side===1?'G':'D')
    if(reception&&receiveReport){
     if(receiveReport.gesture==='cushion'&&reception.arrived===undefined&&!reception.stick.brake){

@@ -23,7 +23,7 @@ const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','
 export type LabPose={kind:'slide'|'header'|'chest'|'head'|'knee';weight:number;side?:1|-1}
 export type MotionInput={workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
 import type {FineAccent} from './fine-phrasing'
-export type Frame={fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type Frame={restartCycle?:boolean;fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -53,6 +53,12 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
  const mirror=Math.sign(model.scale.x)
  function update(dt:number,speed:number,request='idle',_turn=0,actionTime=0,frame?:Frame){
   dt=clamp(dt,0,.1)
+  if(frame?.restartCycle){
+   phase=(.16+index*.287)%1;elapsed=index*.87
+   shift=rhythmHip=rhythmChest=shoulders=bracing=lean=yawRate=bank=drive=focus=0
+   state='idle';age=0
+   for(const tr of tracks){tr.weight=tr.age=0;tr.action.enabled=false}
+  }
   const p=frame?.player
   const dx=root.position.x-lastX,dz=root.position.z-lastZ
   const teleport=!ready||frame?.snap||dx*dx+dz*dz>1.8
