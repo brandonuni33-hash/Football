@@ -16,7 +16,7 @@ bpy.context.view_layer.objects.active=r
 r.select_set(True)
 old=r.animation_data.action
 old.use_fake_user=True
-r.data.name='STP Humanoid V1.1'
+r.data.name='STP Humanoid V2'
 r.show_in_front=True
 r.data.display_type='OCTAHEDRAL'
 ctrl=r.data.collections.new('STP • Controls')
@@ -33,6 +33,13 @@ bone('COG',(0,0,.868),(0,0,1.04),None,False)
 sides=[('.L',1),('.R',-1)]
 bone('Torso',(0,.17,1.12),(0,.17,1.27),None,False)
 bone('Look',(0,-.25,1.46),(0,-.25,1.58),None,False)
+# Preserve bind hierarchy of the original motion channels.
+spinal=[('Lumbar','Spine'),('Thoracic','Chest')]
+for n,src in spinal:
+ b=B[src]
+ a=bone(n,b.head,b.head.lerp(b.tail,.54),b.parent.name);a.roll=b.roll
+pads={'HeelPad':(.124,.077,.003),'Forefoot':(.151,-.087,.002),'Tip':(.162,-.154,.047),'Inside':(.094,-.046,.058),'Outside':(.202,-.065,.058),'Laces':(.148,-.066,.105),'Sole':(.146,-.025,.016)}
+contact=r.data.collections.new('Football • Contact guides')
 digits={'Thumb':(.281,-.084,.884,.266,-.088,.844),'Index':(.307,-.081,.85,.308,-.081,.79),'Middle':(.323,-.069,.85,.324,-.069,.778),'Ring':(.333,-.053,.852,.334,-.053,.786),'Little':(.334,-.036,.855,.335,-.036,.804)}
 for u,d in sides:
  bone('Heel'+u,(d*.121,.092,0),(d*.121,.092,.065),None,False)
@@ -51,6 +58,11 @@ for u,d in sides:
  a=bone('Twist'+u,b.head.lerp(b.tail,.42),b.tail,'Forearm'+u);a.roll=b.roll
  b=B['Shin'+u]
  a=bone('Knee'+u,b.head,b.head.lerp(b.tail,.18),'Thigh'+u);a.roll=b.roll
+for u,d in sides:
+ for name,(x,y,z) in pads.items():
+  g=bone(name+u,(d*x,y,z),(d*x,y,z+.018),('Toe' if name=='Tip' else 'Foot')+u,False)
+  ctrl.unassign(g);contact.assign(g)
+contact.is_visible=False
 bpy.ops.object.mode_set(mode='OBJECT')
 P=r.pose.bones
 def copy(n,t,typ='COPY_ROTATION',space='LOCAL'):
@@ -60,6 +72,7 @@ copy('Hips','COG','COPY_LOCATION','POSE').use_offset=True
 # COG rest position must not add another hip height.
 P['Hips'].constraints[-1].owner_space=P['Hips'].constraints[-1].target_space='LOCAL'
 copy('Hips','COG').mix_mode='BEFORE'
+for n,src in spinal:copy(n,src).influence=.5
 for target,control,w in [('Spine','Torso',.38),('Chest','Torso',.62),('Neck','Look',.32),('Head','Look',.68)]:
  c=copy(target,control);c.mix_mode='BEFORE';c.influence=w
 for u,d in sides:
@@ -82,6 +95,10 @@ for o in s.objects:
  for v in o.data.vertices:
   x,y,z=o.matrix_world@v.co;u='.L' if x>0 else '.R';x=abs(x)
   weights={o.vertex_groups[g.group].name:g.weight for g in v.groups if g.weight>0}
+  if o.name.startswith('11'):
+   for name,src,h in [('Lumbar','Spine',.978),('Thoracic','Chest',1.171)]:
+    w=weights.get(src,0)*.78*smooth(1-abs(z-h)/.101)
+    if w>.00001:weights[src]-=w;weights[name]=w
   def transfer(src,dst,a):
    k=src+u;w=weights.get(k,0)*a
    if w>1e-5:
@@ -98,7 +115,7 @@ for o in s.objects:
    for n in ('Shin','Foot'):transfer(n,'Ankle',.77*smooth(1-abs(z-.106)/.078))
    for n in ('Shin','Thigh'): transfer(n,'Knee',.946*smooth(1-abs(z-.538)/.072))
   elif o.name.startswith(('24','25','26','27','28')):transfer('Foot','Toe',smooth((-.059-y)/.054))
-  if not any(k.split('.')[0] in {*digits,'Toe','Knee','Twist','Ankle','Hip','Deltoid'} for k in weights):continue
+  if not any(k.split('.')[0] in {*digits,'Lumbar','Thoracic','Toe','Knee','Twist','Ankle','Hip','Deltoid'} for k in weights):continue
   for g in list(weights):
    if o.vertex_groups.get(g):o.vertex_groups[g].remove([v.index])
   top=sorted(((w,n) for n,w in weights.items() if w>0),reverse=True)[:4]
@@ -108,7 +125,7 @@ for o in s.objects:
    counts[n]=counts.get(n,0)+1
 print('Skin',counts,flush=True)
 names=[b.name for b in r.data.bones if b.use_deform]
-assert len(names)==43 and all(counts.get(n,0)>0 for n in names if extra.bones.get(n))
+assert len(names)==45 and all(counts.get(n,0)>0 for n in names if extra.bones.get(n))
 def clear():
  r.animation_data.action=None
  for b in P:b.matrix_basis=Matrix.Identity(4)
@@ -173,6 +190,21 @@ for i,label in enumerate(tests):
   floor=min(sum(w*(skin[n]@xyz).z for n,w,xyz in row) for row in studs)
   basis['Hips'].translation+=P['Hips'].bone.matrix_local.to_3x3().inverted()@Vector((0,0,max(0,.0007-floor)))
   frames.append(basis)
+ # Guard against penetration between baked keys, not only on keyframes.
+ def middle(A,B):
+  mats={}
+  for n in names:
+   b=P[n].bone;parent=b.parent
+   mat=A[n].lerp(B[n],.5)
+   mats[n]=(mats[parent.name] if parent else Matrix.Identity(4))@b.matrix_local@mat@b.matrix_local.inverted()
+  return min(sum(w*(mats[n]@xyz).z for n,w,xyz in row) for row in studs)
+ if i in (4,5,6,8):
+  lift=[0.]*len(frames)
+  for j in range(len(frames)-1):
+   need=.0003-middle(frames[j],frames[j+1])
+   for k in (j,j+1):lift[k]=max(lift[k],need)
+  for frame,dy in zip(frames,lift):
+   frame['Hips'].translation+=Vector((0,dy,0))
  secondary[label]=frames
  clear()
  act=bpy.data.actions.new(label);actions.append(act);act.use_fake_user=True
@@ -189,23 +221,20 @@ s.timeline_markers.clear()
 s.frame_start=1;s.frame_end=91;s.frame_set(1)
 s.tool_settings.use_keyframe_insert_auto=False
 # Baked helper rotations are used directly during replay, live during authoring.
-for u,d in sides:
- for n in ('Twist','Knee','Hip','Ankle','Deltoid'):
-  c=P[n+u].constraints[0]
-  for a in actions:
-   for fc in list(a.fcurves):
-    if fc.group and fc.group.name==n+u:a.fcurves.remove(fc)
+helpers=[n+u for u,d in sides for n in ('Twist','Knee','Hip','Ankle','Deltoid')]+[n for n,_ in spinal]
+for a in actions:
+ for fc in list(a.fcurves):
+  if fc.group and fc.group.name in helpers:a.fcurves.remove(fc)
 bpy.context.view_layer.update()
 bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'Yanis-STP-Humanoid-V1.1.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'Yanis-STP-Humanoid-V2.blend'),compress=True)
 # Restore the originally sampled helper transforms exactly once.
 for a in actions:
  clear();r.animation_data.action=a
  for f,frame in enumerate(secondary[a.name],1):
-  for u,d in sides:
-   for n in ('Twist','Knee','Hip','Ankle','Deltoid'):
-    b=P[n+u];b.rotation_quaternion=frame[b.name].to_quaternion()
-    b.keyframe_insert('rotation_quaternion',frame=f,group=b.name)
+  for n in helpers:
+   b=P[n];b.rotation_quaternion=frame[n].to_quaternion()
+   b.keyframe_insert('rotation_quaternion',frame=f,group=n)
 clear()
 bpy.data.actions.remove(old)
 for f in list(r.animation_data.drivers):r.animation_data.drivers.remove(f)

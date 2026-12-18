@@ -3,13 +3,13 @@ from pathlib import Path
 for name in ['Yanis-Runtime']:
  f=Path('humanoid/out/'+name+'.glb')
  data=f.read_bytes();doc=json.loads(data[20:20+struct.unpack_from('<I',data,12)[0]])
- assert len(doc['skins'][0]['joints'])==43
+ assert len(doc['skins'][0]['joints'])==45
  assert len(doc['animations'])==10
  assert all('bufferView' in img for img in doc['images'])
  bpy.ops.wm.read_factory_settings(use_empty=True)
  bpy.ops.import_scene.gltf(filepath=str(f.absolute()))
  arm=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE')
- assert len(arm.data.bones)==43
+ assert len(arm.data.bones)==45
  meshes=[o for o in bpy.context.scene.objects if o.type=='MESH' and o.find_armature()==arm]
  assert len(meshes)==len(doc['meshes'])
  for o in meshes:

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 assert.equal(g.animations.length,10)
 for(const cfg of [standard,small,tall]){
  const rig=fit(g,cfg)
- assert.equal(rig.joints.length,43)
+ assert.equal(rig.joints.length,45)
  assert.equal(rig.soles.length,2)
  const h=rig.model.getObjectByName('Hips')
  const foot=rig.model.getObjectByName('FootL')
@@ -19,6 +19,7 @@ for(const cfg of [standard,small,tall]){
   for(let i=0;i<=Math.round(c.duration*60);i++){
    const {raw,heights,lift}=rig.sample(c.name,i/60)
    assert(Math.min(...heights)>=-1e-6)
+   for(const pads of rig.contacts){assert.equal(pads.length,7);for(const pad of pads)assert(pad.point(new T.Vector3()).toArray().every(Number.isFinite))}
    low=Math.min(raw,low);max=Math.max(max,lift)
    if(c.name==='Flexion'){
     const p=vec(foot);ref??=p
@@ -53,7 +54,7 @@ assert.equal(steps,90)
 console.log('Dot',steps,source.animations.slice(0,3).map(c=>c.name).join(' '))
 // Confirm that the corrective bones actually move in the exported clips.
 const test=fit(g,standard)
-const axes=['Spine','Chest','Head','Neck','ShoulderL','DeltoidL','HipL','AnkleL','KneeL','ToeL','FootR']
+const axes=["Lumbar","Thoracic",'Spine','Chest','Head','Neck','ShoulderL','DeltoidL','HipL','AnkleL','KneeL','ToeL','FootR']
 const rest=axes.map(n=>test.model.getObjectByName(n).quaternion.clone())
 const peak=axes.map(()=>0)
 for(const name of ['Dissociation','Flexion','Equilibre','Deroule','Micro']){

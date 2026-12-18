@@ -1,38 +1,40 @@
-170 Coupe -0.31 0.31 0.00 0.00
-170 Course -1.03 1.03 0.00 0.00
+170 Coupe 0.29 0.00 0.00 0.00
+170 Course 0.29 0.00 0.00 0.00
 170 Deroule 0.52 0.00 0.00 0.00
 170 Dissociation 0.68 0.00 0.00 0.00
 170 Equilibre 0.65 0.00 0.00 0.00
 170 Flexion 0.50 0.00 0.09 209.97
 170 Frappe 0.62 0.00 0.00 0.00
 170 Micro 0.63 0.00 0.00 0.00
-170 Relance -3.02 3.02 0.00 0.00
+170 Relance 0.29 0.00 0.00 0.00
 170 Transfert 0.55 0.00 0.00 0.00
-158 Coupe -0.73 0.73 0.00 0.00
-158 Course -1.25 1.25 0.00 0.00
+158 Coupe -0.52 0.52 0.00 0.00
+158 Course -0.09 0.09 0.00 0.00
 158 Deroule -2.10 2.10 0.00 0.00
 158 Dissociation 0.46 0.00 0.00 0.00
 158 Equilibre -0.29 0.29 0.00 0.00
 158 Flexion 0.32 0.00 0.48 183.44
 158 Frappe -0.04 0.04 0.00 0.00
 158 Micro 0.27 0.00 0.00 0.00
-158 Relance -2.99 2.99 0.00 0.00
+158 Relance -0.09 0.09 0.00 0.00
 158 Transfert -0.23 0.23 0.00 0.00
-190 Coupe -0.30 0.30 0.00 0.00
-190 Course -0.75 0.75 0.00 0.00
+190 Coupe 0.17 0.00 0.00 0.00
+190 Course 0.81 0.00 0.00 0.00
 190 Deroule 0.42 0.00 0.00 0.00
 190 Dissociation 0.96 0.00 0.00 0.00
 190 Equilibre 0.81 0.00 0.00 0.00
 190 Flexion 0.67 0.00 0.67 248.75
 190 Frappe 1.05 0.00 0.00 0.00
 190 Micro 0.99 0.00 0.00 0.00
-190 Relance -3.11 3.11 0.00 0.00
+190 Relance 0.81 0.00 0.00 0.00
 190 Transfert 0.04 0.00 0.00 0.00
 Dot 90 walk jog run
 support_mm Dissociation 0.00
 support_mm Flexion 0.09
 support_mm Equilibre 0.02
 support_mm Micro 0.20
+local_deg Lumbar 12.45
+local_deg Thoracic 16.13
 local_deg Spine 24.90
 local_deg Chest 32.25
 local_deg Head 18.36

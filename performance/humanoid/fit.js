@@ -1,3 +1,4 @@
+import {bootMarkers} from './boots.js'
 import * as T from 'three'
 import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js'
 export const standard={height:170,legs:100,arms:100,width:100,build:100}
@@ -68,6 +69,7 @@ export function fit(file,shape){
    m.skeleton.calculateInverses()
    if(m.name.startsWith('26'))soles.push(m)
  }
+ const contacts=bootMarkers(meshes)
  const group=new T.Group();group.add(model);group.scale.setScalar(scale)
  const mixer=new T.AnimationMixer(model)
  let active
@@ -93,5 +95,5 @@ export function fit(file,shape){
    group.position.y=lift;group.updateMatrixWorld(true)
    return {lift,heights:ys.map(y=>y+lift),raw:min}
  }
- return {group,model,joints,meshes,clips,sample,soles}
+ return {contacts,group,model,joints,meshes,clips,sample,soles}
 }

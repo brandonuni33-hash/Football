@@ -14,10 +14,18 @@ export function bindHumanoid(actor,scene){
   return {correctives,shin,hand,knee,twist,shinInv:shin.quaternion.clone().invert(),
    handInv:hand.quaternion.clone().invert(),k0:knee.quaternion.clone(),t0:twist.quaternion.clone()}
  })
+ const spine=[['Lumbar','Spine'],['Thoracic','Chest']].map(([n,src])=>{
+  const a=scene.getObjectByName(src),b=scene.getObjectByName(n)
+  return {a,b,inv:a.quaternion.clone().invert(),rest:b.quaternion.clone()}
+ })
  const base=bindMaster(actor,scene)
  const q=new Quaternion(),tmp=new Quaternion()
  return {...base,update(){
   base.update()
+  for(const {a,b,inv,rest} of spine){
+   q.multiplyQuaternions(inv,a.quaternion)
+   b.quaternion.copy(rest).multiply(tmp.identity().slerp(q,.5))
+  }
   for(const c of chains){
    for(const {a,b,w,inv,rest} of c.correctives){
     q.multiplyQuaternions(inv,a.quaternion)

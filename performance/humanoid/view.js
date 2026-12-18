@@ -1,3 +1,4 @@
+import {zones} from './boots.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {fit,standard,small,tall} from './fit.js'
@@ -10,9 +11,10 @@ async function start(){
  const ctx=renderer?null:canvas.getContext('2d')
  box.prepend(canvas)
  $('actor').textContent=gl?'YANIS  /  STP HUMANOID':'YANIS  /  ARTICULATIONS'
- $('details').textContent=gl?'43 os de déformation. Active le maillage pour examiner les plis et le squelette pour afficher les articulations.':'WebGL 2 indisponible. Seules les articulations sont projetées. Ouvre le lien dans Safari pour inspecter la peau.'
+ $('details').textContent=gl?'45 os de déformation. Active le maillage pour examiner les plis et le squelette pour afficher les articulations.':'WebGL 2 indisponible. Seules les articulations sont projetées. Ouvre le lien dans Safari pour inspecter la peau.'
  if(!gl){$('wire').closest('label').hidden=true;$('bones').checked=true;$('bones').disabled=true}
- const file=await new GLTFLoader().loadAsync('./Yanis-Runtime.glb',e=>window.stpStartup.status('Yanis · '+(e.loaded/1e6).toFixed(1)+' Mo'))
+ const file=await new GLTFLoader().loadAsync('./Yanis-Runtime.glb?v=2',e=>window.stpStartup.status('Yanis · '+(e.loaded/1e6).toFixed(1)+' Mo'))
+ for(const pad of Object.keys(zones))$('zone').add(new Option(pad,pad))
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.04,60)
  const sun=new T.DirectionalLight(0xffefd7,2.3);sun.position.set(3,5,4)
  const fill=new T.DirectionalLight(0xc9eaff,2);fill.position.set(-4,3,-2)
@@ -22,15 +24,19 @@ async function start(){
   helper.material.depthTest=false;helper.renderOrder=10
   const points=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({color:0xe1ff7f,size:.023,depthTest:false,transparent:true}))
   points.renderOrder=11
-  points.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(111),3))
+  points.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(rig.joints.length*3),3))
   points.frustumCulled=false
   const rings=rig.soles.map(()=>{const ring=new T.Mesh(new T.RingGeometry(.099,.11,32),new T.MeshBasicMaterial({side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;scene.add(ring);return ring})
+  const dots=rig.contacts.map(()=>{
+   const dot=new T.Mesh(new T.SphereGeometry(.02,12,8),new T.MeshBasicMaterial({color:0xffae39,depthTest:false,transparent:true}))
+   dot.renderOrder=15;scene.add(dot);return dot
+  })
   scene.add(rig.group,helper,points)
-  return {...rig,helper,points,rings}
+  return {...rig,helper,points,rings,dots}
  }
  function remove(r){
-  scene.remove(r.group,r.helper,r.points,...r.rings)
-  for(const m of [...r.meshes,r.helper,r.points,...r.rings]){m.geometry.dispose();m.material.dispose();m.skeleton?.dispose()}
+  scene.remove(r.group,r.helper,r.points,...r.rings,...r.dots)
+  for(const m of [...r.meshes,r.helper,r.points,...r.rings,...r.dots]){m.geometry.dispose();m.material.dispose();m.skeleton?.dispose()}
  }
  let active=make(standard),ref,config={...standard},yaw=.35,playing=true,t=0,last=0,dirty=false
  for(const [k,v] of Object.entries(labels))$('clip').add(new Option(v,k))
@@ -86,6 +92,13 @@ async function start(){
    ring.material.color.set(color)
    if(ctx&&ring.visible){ring.updateMatrixWorld();ctx.strokeStyle=color;ctx.beginPath();ctx.ellipse(...project(ring),18,5,0,0,2*Math.PI);ctx.stroke()}
   })
+  const distances=r.dots.map((dot,j)=>{
+   dot.visible=$('feet').checked
+   r.contacts[j][$('zone').selectedIndex].point(dot.position)
+   if(ctx&&dot.visible){dot.updateMatrixWorld();ctx.fillStyle='#ffae39';ctx.beginPath();ctx.arc(...project(dot),5,0,Math.PI*2);ctx.fill()}
+   return Math.round(dot.position.y*1000)
+  })
+  $('padHeight').textContent='G '+distances[0]+' mm   D '+distances[1]+' mm'
   return m
  }
  function frame(now){

@@ -2,8 +2,8 @@ import bpy
 from mathutils import Vector
 s=bpy.context.scene
 r=next(o for o in s.objects if o.type=='ARMATURE')
-assert len(r.data.bones)==62
-assert len([b for b in r.data.bones if b.use_deform])==43
+assert len(r.data.bones)==78
+assert len([b for b in r.data.bones if b.use_deform])==45
 print('unpacked',[(im.name,im.filepath) for im in bpy.data.images if im.filepath and not im.packed_file][:8])
 for side in ['.L','.R']:
  for part in ['Hand','Foot']:
