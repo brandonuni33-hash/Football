@@ -70,7 +70,7 @@ async function run(server,name,seconds,mode,allocations=false){
    },sec*1000))
   }
  })
- await page.goto(server.resolvedUrls.local[0]+'lab.html?test&trace'+(name==='historical'?'':'&profil=1'))
+ await page.goto(server.resolvedUrls.local[0]+'lab.html?test&trace'+(name==='historical'?'':name==='single-control'?'&profil=1&commandes=simples':'&profil=1'))
  await page.waitForFunction(()=>window.__lab&&window.__renderTrace?.length>5&&(window.__lab.pose().astra||document.querySelector('#lab-world')?.dataset.actor==='proxy'),null,{polling:100})
  // Same fixed quality and therefore same drawing buffer; no resolution feedback.
  await page.locator('#quality').click();await page.locator('#quality').click()
@@ -101,7 +101,9 @@ async function run(server,name,seconds,mode,allocations=false){
  console.log(JSON.stringify({name,seconds,mode,fps:report.display?.fps??null,p95:report.display?.p95Ms??null,raf:report.callback?.fps??null}))
 }
 try{
- if(!longOnly){
+ if(process.env.STP_COMPARE_CONTROLS==='1'){
+  for(const name of ['single-control','dual-control','dual-control','single-control'])await run(current,name,8,'normal')
+ }else if(!longOnly){
   if(old)await run(old,'historical',Math.max(15,stageTime),'normal')
   if(process.env.STP_BASELINE_ONLY!=='1')for(const mode of stages)await run(current,'current',mode==='normal'?Math.max(15,stageTime):stageTime,mode)
  }

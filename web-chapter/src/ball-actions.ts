@@ -22,13 +22,14 @@ export function strongFootGrip(p:GripActor,b:GripBall,side:Side,stick:number,dt:
  return {dvx:ax*bound,dvz:az*bound,strength}
 }
 
-export type StrikeStyle='laces'|'ground'|'curl'|'curl-ground'|'outside'|'outside-ground'|'pass'|'pass-outside'
+export type StrikeStyle='laces'|'ground'|'curl'|'curl-ground'|'outside'|'outside-ground'|'pass'|'pass-outside'|'cross'
 export const strikeLabels:Record<StrikeStyle,string>={
  laces:'Frappe',ground:'Tir ras de terre',curl:'Tir enroulé','curl-ground':'Enroulé au sol',
- outside:'Tir extérieur','outside-ground':'Extérieur au sol',pass:'Passe','pass-outside':'Passe extérieur',
+ cross:'Centre',outside:'Tir extérieur','outside-ground':'Extérieur au sol',pass:'Passe','pass-outside':'Passe extérieur',
 }
 export function shotProfile(style:StrikeStyle):{surface:Surface;pace:number;lift:number;spin:number}{
  switch(style){
+ case 'cross':return {surface:'inside',pace:8.8,lift:5.1,spin:2.1}
  case 'pass':return {surface:'inside',pace:6.7,lift:.065,spin:0}
  case 'pass-outside':return {surface:'outside',pace:6.9,lift:.09,spin:-2.7}
  case 'ground':return {surface:'laces',pace:12.9,lift:.055,spin:0}

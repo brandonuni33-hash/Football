@@ -10,6 +10,7 @@ export type DefenseInput = {
   z: number
   jockey?: boolean
   tackle?: 'stand' | 'slide'
+  upgradeStand?:boolean
   intercept?: boolean
   /** Optional absolute attacker position. Otherwise retain the current heading. */
   focusX?: number
@@ -118,7 +119,9 @@ export class LabDefense {
       this.usedContact = false
       this.slideSpeed = clamp(dot(heading, {x: player.vx, z: player.vz}), 0, 4)
     }
-    if (!this.kind && tackle) start(tackle, magnitude > .21 ? direction : track)
+    if (tackle&&(!this.kind||input.upgradeStand&&tackle==='slide'&&this.kind==='stand'&&!this.usedContact)){
+      start(tackle, magnitude > .21 ? direction : track)
+    }
     if (!this.kind && (input.intercept ?? input.jockey)) {
       const lane = interceptionLane(player, ball, track)
       if (lane) {

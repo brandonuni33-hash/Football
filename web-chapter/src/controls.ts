@@ -1,19 +1,26 @@
 import {touchscreen} from './touch'
 import './controls.css'
+import {MovementAnchor,movementPace} from './movement-stick'
+import {makeFootballPaceProfile,type FootballPaceProfile} from './lab-physical-profile'
+import {TechnicalStick} from './technical-stick'
+import {DefensivePress} from './defensive-press'
+import {attachDualPanel,loadDual,type DualSettings} from './lab-control-panel'
 import type { Input, Match } from './sim'
 
 export const LAB_STICK_TRAVEL=.43
 
-type Shot = 'pass' | 'shoot'
+type Shot = 'pass' | 'shoot' | 'cross'
 type Hold = 'sprint' | 'shield' | 'brake' | 'fine' | 'jockey'
 type Button = Shot | Hold | 'call' | 'tackle' | 'feint' | 'slide' | 'intercept' | 'header' | 'cushion'
 export type LabControlsMode='adaptive'|'finish'|'lab-defense'|'aerial'
-type Mode = LabControlsMode | 'training' | 'attack' | 'support' | 'defend' | 'free'
+type Mode = 'dual-attack'|'dual-defend'|LabControlsMode | 'training' | 'attack' | 'support' | 'defend' | 'free'
 const labels: Record<Button, string> = {
-  pass:'Passe', shoot:'Tir', call:'Appel', tackle:'Tacle', feint:'Feinte',
+  pass:'Passe', shoot:'Tir', cross:'Centre', call:'Appel', tackle:'Tacle', feint:'Feinte',
   shield:'Protéger', brake:'Freiner', sprint:'Sprint', fine:'Toucher fin',jockey:'Crabe',slide:'Glissé',intercept:'Intercepter',header:'Tête',cushion:'Amortir',
 }
 const layouts: Record<Mode, (Button | null)[]> = {
+  'dual-attack':['cross','pass','shoot','shield','brake'],
+  'dual-defend':[null,'call','tackle','jockey',null],
   adaptive:['sprint','shield','fine','brake',null],
   finish:['sprint','pass','shoot','fine',null],
   'lab-defense':['slide','jockey','tackle','intercept',null],
@@ -25,7 +32,7 @@ const layouts: Record<Mode, (Button | null)[]> = {
   free:   ['sprint','pass','shoot','brake',null],
 }
 const tapKeys: Record<string, Button> = {
-  KeyJ:'pass', KeyK:'shoot', KeyL:'feint', Space:'tackle', KeyE:'call',KeyV:'slide',KeyB:'intercept',KeyH:'header',KeyU:'cushion',
+  KeyJ:'pass', KeyK:'shoot',KeyX:'cross', KeyL:'feint', Space:'tackle', KeyE:'call',KeyV:'slide',KeyB:'intercept',KeyH:'header',KeyU:'cushion',
 }
 const heldKeys = new Set([
   'KeyA','KeyS','KeyW','KeyD','ArrowLeft','ArrowUp','ArrowDown','ArrowRight',
@@ -54,10 +61,27 @@ export class Controls {
   private outerSteps=0
   private autoSprint=false
   private outerBlend=0
+  private dualOwner=true
+  private ownershipEpoch=0
+  private dualSuspended=false
+  private desiredLayout:Mode|undefined
+  private dualSettings?:DualSettings
+  private physicalProfile?:FootballPaceProfile
+  readPaceProfile(){return this.physicalProfile}
+  private technical?:TechnicalStick
+  private defensePress?:DefensivePress
+  private techDraw?:HTMLElement
+  private techVisual?:HTMLElement
+  private rightRadius=0
+  private lastTechX=0;private lastTechZ=0
+  private leftDraw?:HTMLElement
+  private leftRoot?:HTMLElement
+  private leftCentreX=0;private leftCentreZ=0;private lastCentreX=0;private lastCentreZ=0
+  private leftRadius=0;private lastLeftX=0;private lastLeftZ=0
   private labMode:LabControlsMode='adaptive'
 
   showFineCount(remaining:number){
-    const button=this.buttons.find(b=>b.dataset.act==='fine')
+    const button=this.dualActive()?this.techVisual:this.buttons.find(b=>b.dataset.act==='fine')
     if(!button)return
     const value=remaining?String(remaining):undefined
     if(button.dataset.remaining===value)return
@@ -65,13 +89,15 @@ export class Controls {
     else delete button.dataset.remaining
   }
 
-  constructor(el: HTMLElement, training=false, private fineEnabled=false, private joystickSprint=false, private floatingStick=false) {
+  constructor(el: HTMLElement, training=false, private fineEnabled=false, private joystickSprint=false, private floatingStick=false, private dual=false) {
     this.el = el
+    if(dual){this.dualSettings=loadDual();this.technical=new TechnicalStick();this.defensePress=new DefensivePress()}
     el.classList.add('stp-pad')
     el.classList.toggle('has-touch', touchscreen())
     el.innerHTML = `
       <div class="stp-stick" id="move-joystick" aria-label="Déplacement et vitesse"><i></i></div>
       ${this.floatingStick?'<div class="stp-stick-target" aria-hidden="true"></div>':''}
+      ${dual?'<div class="stp-technical" role="application" aria-label="Joystick technique : maintenir le centre pour Toucher fin"><i></i><small>Fin</small></div>':''}
       <div class="stp-buttons">
         ${layouts.attack.map(()=>'<button type="button" tabindex="-1"><span></span><i></i></button>').join('')}
       </div>
@@ -85,7 +111,13 @@ export class Controls {
     if(this.floatingStick)el.classList.add('floating-stick')
     this.bindStick(el.querySelector<HTMLElement>('.stp-stick')!,el.querySelector<HTMLElement>('.stp-stick-target')??undefined)
     for (const btn of this.buttons) this.bindButton(btn)
-    this.layout(training?(this.fineEnabled?'adaptive':'training'):'support')
+    if(dual){
+      this.bindTechnical(el.querySelector<HTMLElement>('.stp-technical')!)
+      this.syncDualLayout()
+      attachDualPanel(el,this.dualSettings!,()=>{this.physicalProfile=makeFootballPaceProfile(this.dualSettings!)})
+      document.addEventListener('visibilitychange',this.onVisibility)
+      window.addEventListener('resize',this.reset)
+    }else this.layout(training?(this.fineEnabled?'adaptive':'training'):'support')
     if(this.fineEnabled){
       const hints=el.querySelector('.stp-keys')!
       hints.innerHTML='<span><b>Flèches</b> Bouger</span><span><b>Maj</b> Sprint</span><span><b>R</b> Toucher fin</span><span><b>F</b> Protéger</span><span><b>C</b> Freiner</span>'
@@ -115,10 +147,19 @@ export class Controls {
   private bindStick(root: HTMLElement, target=root){
     const knob = root.querySelector('i')!
     const floating=target!==root
+    if(this.dual){this.leftDraw=knob;this.leftRoot=root}
     let captured: number | undefined
-    let x0=0,y0=0,radius=1,vw=0,vh=0
+    let x0=0,y0=0,radius=1,vw=0,vh=0,cx=0,cy=0
+    const anchor=new MovementAnchor()
     const sample = (ev: PointerEvent) => {
       if (captured !== ev.pointerId) return
+      if(this.dualSettings){
+        anchor.move(this.dualSettings.kind,ev.clientX,ev.clientY,radius,this.dualSettings.recentre/100,vw,vh)
+        if(anchor.x!==x0||anchor.y!==y0){
+         x0=anchor.x;y0=anchor.y
+         this.leftCentreX=x0-cx;this.leftCentreZ=y0-cy
+        }
+      }
       const x=ev.clientX-x0,z=ev.clientY-y0,len=Math.hypot(x,z)
       let travel=radius
       if(floating&&len>.001){
@@ -128,13 +169,20 @@ export class Controls {
          Math.abs(x)>.01?(ex-5)*len/Math.abs(x):Infinity,
          Math.abs(z)>.01?(ez-5)*len/Math.abs(z):Infinity))
       }
-      this.move=axis(x/travel,z/travel)
-      knob.style.transform=`translate3d(${this.move.x*radius}px,${this.move.z*radius}px,0)`
+      if(this.dualSettings){
+        const m=len/travel*this.dualSettings.leftSensitivity/100,dead=this.dualSettings.leftDead/100
+        const norm=m<=dead?0:Math.min(1,(m-dead)/(1-dead))/Math.max(.001,len)
+        this.move.x=x*norm;this.move.z=z*norm
+      }else {
+        this.move=axis(x/travel,z/travel)
+        knob.style.transform=`translate3d(${this.move.x*radius}px,${this.move.z*radius}px,0)`
+      }
     }
     const clear = () => {
       this.move=axis(0,0)
       knob.style.transform=''
       root.style.transform=''
+      this.leftCentreX=this.leftCentreZ=this.lastCentreX=this.lastCentreZ=0
       root.classList.remove('pressed')
       captured=undefined
     }
@@ -143,14 +191,18 @@ export class Controls {
       ev.preventDefault()
       if(captured!==undefined)return
       const rect=root.getBoundingClientRect()
-      const cx=rect.x+rect.width*.5,cy=rect.y+rect.height*.5
-      radius=rect.width*(floating?LAB_STICK_TRAVEL:.34)
-      x0=floating?ev.clientX:cx;y0=floating?ev.clientY:cy
+      cx=rect.x+rect.width*.5;cy=rect.y+rect.height*.5
+      radius=rect.width*(floating?LAB_STICK_TRAVEL:.34);this.leftRadius=radius
+      if(this.dualSettings){anchor.begin(this.dualSettings.kind,ev.clientX,ev.clientY,cx,cy);x0=anchor.x;y0=anchor.y}
+      else {x0=floating?ev.clientX:cx;y0=floating?ev.clientY:cy}
       vw=window.innerWidth;vh=window.innerHeight
       captured=ev.pointerId
       target.setPointerCapture(captured)
       root.classList.add('pressed')
-      if(floating)root.style.transform=`translate3d(${x0-cx}px,${y0-cy}px,0)`
+      if(floating){
+       this.leftCentreX=this.lastCentreX=x0-cx;this.leftCentreZ=this.lastCentreZ=y0-cy
+       root.style.transform=`translate3d(${x0-cx}px,${y0-cy}px,0)`
+      }
       sample(ev)
     }
     target.onpointermove=sample
@@ -160,13 +212,73 @@ export class Controls {
     target.oncontextmenu=()=>false
   }
 
+  private onVisibility=()=>{if(document.hidden)this.reset()}
+  private dualActive(){return this.dual&&!this.dualSuspended&&this.labMode!=='aerial'}
+  private syncDualLayout(){
+    const active=this.dualActive()
+    this.el.classList.toggle('dual-active',active)
+    this.layout(active?(this.dualOwner?'dual-attack':'dual-defend'):this.labMode)
+  }
+  setLabPossession(owner:boolean){
+    if(!this.dual||this.dualOwner===owner)return
+    this.dualOwner=owner;this.ownershipEpoch++
+    if(owner)this.holds.delete('jockey')
+    else {this.holds.delete('shield');this.holds.delete('brake')}
+    this.defensePress?.reset()
+    this.syncDualLayout()
+  }
+  suspendDual(on:boolean){
+    if(!this.dual||this.dualSuspended===on)return
+    this.dualSuspended=on;this.technical?.reset();this.defensePress?.reset();this.syncDualLayout()
+  }
+  private technicalLegal(){return this.dualActive()&&this.dualOwner}
+  private bindTechnical(root:HTMLElement){
+    const gesture=this.technical!,knob=root.querySelector('i')!
+    this.techDraw=knob;this.techVisual=root
+    let pointer:number|undefined,x=0,z=0,range=1
+    const release=(cancel:boolean)=>{
+      gesture.up(cancel)
+      pointer=undefined
+      root.classList.remove('pressed')
+      knob.style.transform=''
+    }
+    this.releases.push(()=>release(true))
+    root.onpointerdown=e=>{
+      if(pointer!==undefined||!this.dualActive())return
+      e.preventDefault()
+      const r=root.getBoundingClientRect()
+      range=r.width*.43;this.rightRadius=range;x=e.clientX;z=e.clientY
+      const dx=x-(r.x+r.width*.5),dz=z-(r.y+r.height*.5)
+      const central=dx*dx+dz*dz<range*range*.37
+      gesture.down(e.timeStamp,this.technicalLegal(),central)
+      pointer=e.pointerId
+      root.setPointerCapture(pointer);root.classList.add('pressed')
+    }
+    root.onpointermove=e=>{
+      if(e.pointerId!==pointer)return
+      const dx=e.clientX-x,dz=e.clientY-z,d=Math.hypot(dx,dz)
+      const v=d/range*this.dualSettings!.rightSensitivity/100,dead=this.dualSettings!.rightDead/100
+      const scale=v<=dead?0:Math.min(1,(v-dead)/(1-dead))/Math.max(.001,d)
+      gesture.move(e.timeStamp,dx*scale,dz*scale)
+    }
+    root.onpointerup=e=>{if(pointer===e.pointerId)release(false)}
+    root.onpointercancel=root.onlostpointercapture=e=>{if(pointer===e.pointerId)release(true)}
+    root.oncontextmenu=()=>false
+  }
+  private actionLegal(action:Button,owner:boolean){
+    if(!this.dualActive())return true
+    if(action==='pass'||action==='shoot'||action==='cross'||action==='shield'||action==='brake')return owner&&this.dualOwner
+    if(action==='tackle'||action==='slide'||action==='call'||action==='jockey')return !owner&&!this.dualOwner
+    return true
+  }
+
   private bindButton(btn: HTMLButtonElement) {
     // Capture the meaning on contact. A turnover mid-drag must never convert
     // a shot into a tackle, and pointer cancellation must never fire a kick.
     let captured: number | undefined
     let action: Button | undefined
     let displayed=btn
-    let x = 0, z = 0
+    let x = 0, z = 0, ownerAtDown=true, epochAtDown=0
     const setAim = (ev: PointerEvent) => {
       if (ev.pointerId !== this.aimPointer || ev.pointerId !== captured) return
       const dx = ev.clientX - x, dz = ev.clientY - z
@@ -184,25 +296,33 @@ export class Controls {
       captured = action = undefined
       displayed.classList.remove('pressed','aiming')
       displayed=btn
-      this.mode = undefined
+      if(this.dual&&this.desiredLayout){this.mode=undefined;this.layout(this.desiredLayout)}
+      else this.mode = undefined
     }
     this.releases.push(clear)
     btn.onpointerdown = ev => {
       ev.preventDefault()
       if (captured !== undefined) return
       const next = btn.dataset.act as Button
-      if ((next === 'pass' || next === 'shoot') && this.aimPointer !== undefined) return
+      if ((next === 'pass' || next === 'shoot'||next==='cross') && this.aimPointer !== undefined) return
       captured = ev.pointerId
       action = next
+      ownerAtDown=this.dualOwner;epochAtDown=this.ownershipEpoch
       btn.setPointerCapture(captured)
       btn.classList.add('pressed')
       if(action==='fine')this.taps.fineTap=true
       if (action === 'sprint' || action === 'shield' || action === 'brake' || action === 'fine' || action === 'jockey') this.holds.add(action)
-      else if (action === 'pass' || action === 'shoot') {
+      else if (action === 'pass' || action === 'shoot'||action==='cross') {
         this.aimPointer = captured
         x = ev.clientX
         z = ev.clientY
-      } else this.taps[action] = true
+      } else if(this.dualActive()&&action==='tackle'){
+        const request=this.defensePress!.press(ev.timeStamp)
+        if(request!=='none'&&this.actionLegal(action,ownerAtDown)){
+          this.taps[request]=true
+          if(request==='slide')this.taps.dualSlide=true
+        }
+      } else if(this.actionLegal(action,ownerAtDown))this.taps[action] = true
     }
     btn.onpointermove = ev=>{
       if(this.fineEnabled&&ev.pointerId===captured&&(action==='sprint'||action==='fine')){
@@ -219,7 +339,7 @@ export class Controls {
     }
     btn.onpointerup = ev => {
       if (ev.pointerId !== captured) return
-      if (action === 'pass' || action === 'shoot') {
+      if (action && (action === 'pass' || action === 'shoot'||action==='cross')&&this.actionLegal(action,ownerAtDown)&&(!this.dual||epochAtDown===this.ownershipEpoch)) {
         setAim(ev)
         this.taps[action] = true
         this.taps.aimX = this.aiming.x
@@ -234,6 +354,7 @@ export class Controls {
   }
 
   private layout(mode: Mode) {
+    this.desiredLayout=mode
     if (mode === this.mode) return
     this.mode = mode
     this.buttons.forEach((btn, i) => {
@@ -249,7 +370,7 @@ export class Controls {
   setLabMode(mode:LabControlsMode){
     this.labMode=mode
     this.reset()
-    this.layout(mode)
+    if(this.dual)this.syncDualLayout();else this.layout(mode)
     this.el.dataset.labMode=mode
     const hints=this.el.querySelector('.stp-keys')!
     const label=mode==='finish'?'<b>J</b> Passe · <b>K</b> Tir':mode==='lab-defense'?'<b>G</b> Crabe · <b>Espace</b> Tacle · <b>V</b> Glissé · <b>B</b> Intercepter':mode==='aerial'?'<b>H</b> Tête · <b>U</b> Amortir':'<b>R</b> Toucher fin · <b>F</b> Protéger · <b>C</b> Freiner'
@@ -274,7 +395,21 @@ export class Controls {
     const primary = (this.move.x || this.move.z) ? this.move : wasd
     const separate = primary.x || primary.z
     const aim = this.aimPointer !== undefined || !separate ? this.aiming : arrows
-    const fine=this.holds.has('fine') || this.keys.has('KeyR') || this.keys.has('F1')
+    const tech=this.technical
+    const physicalFine=tech?.update(performance.now(),this.technicalLegal())??false
+    if(this.leftRoot&&(this.lastCentreX!==this.leftCentreX||this.lastCentreZ!==this.leftCentreZ)){
+      this.lastCentreX=this.leftCentreX;this.lastCentreZ=this.leftCentreZ
+      this.leftRoot.style.transform=`translate3d(${this.leftCentreX}px,${this.leftCentreZ}px,0)`
+    }
+    if(this.leftDraw&&(this.lastLeftX!==this.move.x||this.lastLeftZ!==this.move.z)){
+      this.lastLeftX=this.move.x;this.lastLeftZ=this.move.z
+      this.leftDraw.style.transform=`translate3d(${this.move.x*this.leftRadius}px,${this.move.z*this.leftRadius}px,0)`
+    }
+    if(this.techDraw&&tech&&(this.lastTechX!==tech.x||this.lastTechZ!==tech.z)){
+      this.lastTechX=tech.x;this.lastTechZ=tech.z
+      this.techDraw.style.transform=`translate(${tech.x*this.rightRadius}px,${tech.z*this.rightRadius}px)`
+    }
+    const fine=physicalFine || this.holds.has('fine') || this.keys.has('KeyR') || this.keys.has('F1')
     const brake=this.holds.has('brake') || this.keys.has('KeyC')
     const shield=this.holds.has('shield') || this.keys.has('KeyF')
     if(this.joystickSprint){
@@ -284,7 +419,7 @@ export class Controls {
       const eligible=allowAutoSprint&&(this.labMode==='adaptive'||this.labMode==='finish')
       if(!eligible||brake||shield||tilt2<.86*.86){this.autoSprint=false;this.outerSteps=0}
       else if(!this.autoSprint){
-        this.outerSteps=tilt2>=.94*.94&&!fine&&!this.taps.fineTap?this.outerSteps+1:0
+        this.outerSteps=tilt2>=.94*.94&&!fine&&!this.taps.fineTap&&!tech?.fineTap?this.outerSteps+1:0
         this.autoSprint=this.outerSteps>=7
       }
     }
@@ -301,6 +436,23 @@ export class Controls {
       ...(this.fineEnabled&&{fine,jockey:this.holds.has('jockey') || this.keys.has('KeyG')}),
       ...this.taps,
     }
+    if(this.dualSettings&&(this.move.x!==0||this.move.z!==0)){
+      const pace=movementPace(Math.hypot(this.move.x,this.move.z),this.dualSettings.curve/100,this.outerBlend)
+      if(pace>=0)input.movePace=pace
+      input.analogMovement=true
+    }
+    if(tech){
+      if(tech.fineTap)input.fineTap=true
+      if(tech.fineRelease)input.fineRelease=true
+      if(tech.gesture&&this.technicalLegal()){
+        input.techGesture=tech.gesture;input.techCombo=tech.combo;input.techX=tech.intentX;input.techZ=tech.intentZ
+      }
+      tech.clearEdges()
+    }
+    if(this.dualActive()){
+      if(this.dualOwner){input.jockey=input.dualSlide=input.tackle=input.slide=input.call=undefined}
+      else {input.shield=input.cross=input.pass=input.shoot=undefined}
+    }
     this.taps = {}
     return input
   }
@@ -309,8 +461,10 @@ export class Controls {
     this.taps = {}
     this.keys.clear()
     this.holds.clear()
+    this.defensePress?.reset();this.technical?.reset()
     this.outerSteps=0;this.autoSprint=false;this.outerBlend=0
     this.releases.forEach(clear => clear())
+    this.technical?.reset()
   }
 
   dispose() {
@@ -318,6 +472,7 @@ export class Controls {
     window.removeEventListener('keydown', this.key)
     window.removeEventListener('keyup', this.key)
     window.removeEventListener('blur', this.reset)
+    window.removeEventListener('resize',this.reset);document.removeEventListener('visibilitychange',this.onVisibility)
     this.el.replaceChildren()
     this.el.classList.remove('stp-pad','has-touch')
   }

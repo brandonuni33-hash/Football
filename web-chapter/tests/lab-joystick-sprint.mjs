@@ -17,7 +17,7 @@ try{
    for(let i=0;i<n;i++){clock+=ms;const frame=queue;queue=[];for(const f of frame)f(clock)}
   }
  })
- await page.goto(server.resolvedUrls.local[0]+'lab.html?test&trace')
+ await page.goto(server.resolvedUrls.local[0]+'lab.html?test&trace&commandes=simples')
  await page.waitForFunction(()=>window.__lab,null,{polling:100})
  assert.equal(await page.locator('#lab-pad [data-act="sprint"]').count(),0)
  const box=await page.locator('.stp-stick').boundingBox()
@@ -58,14 +58,14 @@ try{
  assert(metrics.normal.draws>=59&&metrics.normal.draws<=61)
  assert(Math.abs(metrics.fast.sim-1)<.035&&Math.abs(metrics.normal.sim-1)<.035)
  assert(metrics.after.width<metrics.base.width)
- await page.goto(server.resolvedUrls.local[0]+'lab.html?test&sprint=bouton&fps=avant')
+ await page.goto(server.resolvedUrls.local[0]+'lab.html?test&commandes=simples&sprint=bouton&fps=avant')
  await page.waitForFunction(()=>window.__lab,null,{polling:100})
  assert.equal(await page.locator('#lab-pad [data-act="sprint"]').count(),1)
  const baseline=await page.evaluate(()=>window.__lab.graphics())
  assert(metrics.base.width<baseline.width)
  assert.deepEqual(errors,[])
  const capture=async (original)=>{
-  await page.goto(server.resolvedUrls.local[0]+'lab.html?test&trace'+(original?'&cadence=avant':''))
+  await page.goto(server.resolvedUrls.local[0]+'lab.html?test&trace&commandes=simples'+(original?'&cadence=avant':''))
   await page.waitForFunction(()=>window.__lab,null,{polling:100})
   return await page.evaluate(()=>{
    const l=window.__lab

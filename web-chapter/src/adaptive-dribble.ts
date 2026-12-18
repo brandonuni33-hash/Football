@@ -9,7 +9,7 @@ export const adaptiveDefaults={
  rolling:1,restitution:.48,friction:.05,...bodyBallDefaults,...verticalDefaults,...feintDefaults,
 }
 export type DribbleSettings=typeof adaptiveDefaults
-export type DribbleInput={x:number;z:number;sprint?:boolean;sprintEffort?:number;fine?:boolean;brake?:boolean}
+export type DribbleInput={x:number;z:number;sprint?:boolean;sprintEffort?:number;movePace?:number;fine?:boolean;brake?:boolean}
 export type CareerTouch={controle?:number;dribble?:number;vitesse?:number}
 const clamp=(v:number,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v))
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
@@ -64,7 +64,7 @@ export class AdaptiveIntent {
   const finesse=clamp(effort)
   const speedFactor=1+(c.pace-.64)*.23
   const cadence=s.cadence*(1+(c.dexterity-.64)*.24)
-  const targetSpeed=(fast ? speed*mix(1,5.5/3.75,i.sprintEffort??1) : speed*(1-.46*finesse))*speedFactor
+  const targetSpeed=(!active?0:i.movePace!==undefined?i.movePace*(1-.46*finesse):fast?speed*mix(1,5.5/3.75,i.sprintEffort??1):speed*(1-.46*finesse))*speedFactor
   return {x:ux,z:uz,m,yaw,turn,active,fine:finesse,fineRequested:fine,entry:fine?clamp(this.entryTime/.28):0,burst,pivot,
    speed:targetSpeed,acceleration:s.accel*(1+.29*burst+.13*finesse+.028*slow*Math.max(0,change)),
    braking:s.decel*(1+.22*finesse+.20*pivot),inertia:s.inertia,
