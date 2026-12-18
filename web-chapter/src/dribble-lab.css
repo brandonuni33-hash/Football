@@ -42,3 +42,21 @@
 /* Avoid the compositing pass of blurring a live WebGL canvas on mobile. */
 .telemetry{backdrop-filter:none;background:#141a23e3}
 @media (max-height:430px) and (min-aspect-ratio:3/2) {.toolbar{gap:4px}.toolbar button{padding:7px 8px} }
+
+#dribble-config[hidden],#dribble-tune[hidden]{display:none}
+#dribble-config{position:fixed;z-index:20;right:max(12px,env(safe-area-inset-right));top:max(60px,calc(env(safe-area-inset-top) + 52px));width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 82px);display:flex;flex-direction:column;background:#151b27;color:#fff4e2;border:1px solid #536078;border-radius:12px;box-shadow:0 12px 40px #000b;font-size:14px;touch-action:pan-y}
+#dribble-config>header{position:static;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;flex-shrink:0;background:#222b3b;border-radius:12px 12px 0 0}
+#dribble-config button,#dribble-config a{display:inline-grid;place-items:center;min-height:36px;font:inherit;padding:5px 8px;color:#ffcb78}
+.tune-body{overflow-y:auto;overscroll-behavior:contain;padding:7px 12px;touch-action:pan-y}
+.tune-top{display:flex;flex-wrap:wrap;align-items:center;column-gap:4px;justify-content:space-between}
+.tune-row{display:grid;grid-template-columns:1.55fr 1fr 3.05em;align-items:center;gap:6px;min-height:36px;border-top:1px solid #65728a44}
+.tune-row input{width:100%;margin:0;accent-color:#ffc565;touch-action:none}
+.tune-row output{text-align:right;font-variant-numeric:tabular-nums}
+.tune-note{font-size:12px;line-height:1.35;color:#c5cfdf}
+#lab-pad .stp-buttons button[data-act=fine]{border-color:#f6cb83;background:#352b26df}
+#lab-pad .stp-buttons button[data-act=fine].pressed{background:#ffbd52}
+#lab-pad .stp-buttons button[data-act=fine]>span{font-size:clamp(11px,.22em,15px);max-width:3.6em;line-height:.96;color:inherit}
+#dribble-config>header{pointer-events:auto}
+#dribble-config button{cursor:pointer;background:#242f42;border:1px solid #536078;border-radius:8px}
+#lab-pad:has(button[data-act=fine]) .stp-keys span:nth-child(n){display:inline-block}
+.receiving #lab-pad .stp-buttons button[data-act=fine]{display:none}

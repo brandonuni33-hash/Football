@@ -1,3 +1,4 @@
+import type {TweakGait} from './adaptive-dribble'
 import type {Side} from './contact-target'
 export type StepTarget={side:Side;x:number;y:number;z:number;yaw:number;weight:number;hip:number;shoulder:number}
 const clamp=(v:number)=>Math.max(0,Math.min(1,v))
@@ -16,30 +17,33 @@ export class CloseStep {
  private inputSeen=false
  private intentAge=0
  reset(){this.phase=this.cool=this.count=0;this.inputSeen=false;this.intentAge=0}
- sample(dt:number,px:number,pz:number,heading:number,sx:number,sz:number,speed:number,gap:number,blocked:boolean){
+ sample(dt:number,px:number,pz:number,heading:number,sx:number,sz:number,speed:number,gap:number,blocked:boolean,gait?:TweakGait){
+  const tempo=gait&&gait.weight>.22?Math.min(1.38,Math.max(.7,gait.cadence*(1+.15*gait.fine))):1
+  const maxInput=gait?.fine&&gait.fine>.32?.86:.61
   if(this.phase>0){
-   this.phase+=dt
-   if(this.phase>=.27){this.phase=0;this.cool=.105}
+   this.phase+=dt*tempo
+   if(this.phase>=.27){this.phase=0;this.cool=.105/tempo}
   }
   this.cool=Math.max(0,this.cool-dt)
   const mag=Math.hypot(sx,sz)
-  const desired=mag>.125?Math.atan2(sx,sz):heading
+  const threshold=gait?.weight&&gait.weight>.3?.10:.125
+  const desired=mag>threshold?Math.atan2(sx,sz):heading
   const delta=angle(desired,heading)
   this.intentAge=Math.max(0,this.intentAge-dt)
-  if(mag<=.125){this.inputSeen=false;this.intentAge=0}
+  if(mag<=threshold){this.inputSeen=false;this.intentAge=0}
   else if(!this.inputSeen||Math.abs(angle(desired,this.intentYaw))>.31){
    this.inputSeen=true;this.intentYaw=desired;this.intentAge=.095
   }
-  if(!this.phase&&!this.cool&&!blocked&&this.intentAge>0&&mag>.15&&mag<.57&&speed<2.1&&gap<.69&&Math.abs(delta)>.38&&Math.abs(delta)<2.06){
+  if(!this.phase&&!this.cool&&!blocked&&this.intentAge>0&&mag>threshold+(gait?.weight?.005:.025)&&mag<maxInput-.04&&speed<2.1&&gap<.69&&Math.abs(delta)>(gait?.weight&&gait.weight>.3?.24:.38)&&Math.abs(delta)<(gait?.weight&&gait.weight>.3?3.15:2.06)){
    this.phase=dt;this.intentAge=0;this.count++;this.turn=Math.max(-1.06,Math.min(1.06,delta))
    this.side=this.turn<0?-1:1
    this.yaw=heading+this.turn*.76
-   const spread=.131,advance=.122
+   const spread=.131,advance=gait?.weight&&gait.weight>.25?.062+.075*mag:.122
    this.x=px+Math.sin(this.yaw)*advance+Math.cos(this.yaw)*spread*this.side
    this.z=pz+Math.cos(this.yaw)*advance-Math.sin(this.yaw)*spread*this.side
   }
-  if(!this.phase||blocked||gap>.78||mag>.61||speed>2.32){
-   if(blocked||mag>.61||speed>2.32){this.phase=0;this.cool=.07}
+  if(!this.phase||blocked||gap>.78||mag>maxInput||speed>2.32){
+   if(blocked||mag>maxInput||speed>2.32){this.phase=0;this.cool=.07}
    return
   }
   const p=this.phase

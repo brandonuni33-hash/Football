@@ -11,7 +11,7 @@ try{
  const page=await browser.newPage({...devices['iPhone 13 landscape'],deviceScaleFactor:1})
  page.on('pageerror',e=>errors.push(String(e)))
  page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
- await page.goto(server.resolvedUrls.local[0]+'lab.html?test')
+ await page.goto(server.resolvedUrls.local[0]+'lab.html?test&dribble=v6')
  await page.waitForFunction(()=>window.__lab)
  const a=await page.evaluate(()=>{
   const l=window.__lab

@@ -19,6 +19,8 @@ export class SupportLeg {
  private foot:Object3D
  private pelvis:Object3D
  private anchor=new Vector3()
+ private anchorRotation=new Quaternion()
+ support=false
  private locked=false
  private plant=new Vector3()
  private plantYaw=new Quaternion()
@@ -49,7 +51,9 @@ export class SupportLeg {
   knee.copy(shin.position).applyQuaternion(thighQ).add(hip)
   end.copy(foot.position).applyQuaternion(shinQ).add(knee)
   target.copy(end)
-  const running= moving>.14
+  const adaptive=input.adaptive
+  const running= moving>(adaptive?.weight?.045:.14)
+  this.support=false
   const stationary=!running&&gesture<.25
   const grounded=!!input.ball&&(stationary||((running&&t<stance)&&gesture<.56))
   let pin=stationary?1:1-smoothstep(t,stance*.60,stance)
@@ -68,9 +72,11 @@ export class SupportLeg {
    fixedFoot.setFromRotationMatrix(input.inverse).multiply(this.plantYaw)
    target.lerp(ankle,grip);footQ.slerp(fixedFoot,grip)
    this.locked=false
+   this.support=grip>.5
   }else if(grounded&&end.y<.16){
    if(!this.locked){
     this.anchor.copy(end).applyMatrix4(model.matrixWorld)
+    if(adaptive) this.anchorRotation.setFromRotationMatrix(model.matrixWorld).multiply(footQ)
     this.locked=true
    }
    ankle.copy(this.anchor).applyMatrix4(input.inverse)
@@ -80,8 +86,11 @@ export class SupportLeg {
    target.x+=(ankle.x-target.x)*strength
    target.z+=(ankle.z-target.z)*strength
    target.y+=(.081-target.y)*strength
-   fixedFoot.identity()
-   footQ.slerp(fixedFoot,strength*.76)
+   if(adaptive){
+    fixedFoot.setFromRotationMatrix(input.inverse).multiply(this.anchorRotation)
+    this.support=strength>.48
+   }else fixedFoot.identity()
+   footQ.slerp(fixedFoot,strength*(adaptive?1:.76))
   }else this.locked=false
   if(strike&&side===1&&age<.235){
    // Place the support boot ahead of the moving hip, load it at impact,
@@ -112,7 +121,7 @@ export class SupportLeg {
    target.lerp(ankle,w)
    fixedFoot.setFromRotationMatrix(input.inverse).multiply(aim.setFromAxisAngle(up,stepTarget.yaw))
    footQ.slerp(fixedFoot,w)
-   if(w>.17)this.locked=false
+   if(w>.17){this.locked=false;this.support=false}
   }else if(precise && precise.side===side && precise.weight>0){
    const {pad,normal}=bootSurface(precise.side,precise.surface)
    aim.setFromAxisAngle(up,precise.yaw)
@@ -128,7 +137,7 @@ export class SupportLeg {
    }
    target.lerp(ankle,precise.weight)
    footQ.slerp(aim,precise.weight)
-   if(precise.weight>.2)this.locked=false
+   if(precise.weight>.2){this.locked=false;this.support=false}
   }else if(boot&&boot.side*input.mirror===side&&input.ball&&!strike&&!receive&&!touch&&action!=='feint'&&boot.age<.14){
    const b=input.ball
    ankle.set(b.x,b.y,b.z).applyMatrix4(input.inverse)
@@ -239,5 +248,5 @@ export class SupportLeg {
   foot.quaternion.copy(shinQ).invert().multiply(footQ)
   this.world.copy(target).applyMatrix4(model.matrixWorld)
  }
- reset(){this.locked=this.planted=false}
+ reset(){this.locked=this.planted=this.support=false}
 }

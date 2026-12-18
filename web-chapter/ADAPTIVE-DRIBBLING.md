@@ -1,0 +1,47 @@
+# Street to Pro · Conduite adaptative V1
+## Jouer et comparer
+- Dans le **même Dribble Lab**, incliner le joystick progressivement ; maintien de **Toucher fin** à droite. Glisser ce pouce de **Toucher fin** vers **Sprint**, ou relâcher puis appuyer sur Sprint. Avec le clavier : flèches, R pour Toucher fin, Maj pour Sprint, F pour protéger, C pour ralentir.
+- L’atelier **Contrôle orienté** garde ses propres entrées, la préparation et la vérification d’impact de la V6. La protection reste une commande distincte. La tenue noire est celle du runtime Astra déjà utilisé en V6.
+- **Réglages** : paramètres temporaires en temps réel, réinitialisables. L’affichage technique indique les volumes jambes/chaussures/ballon, le pied d’appui, le dernier contact et les positions récentes du ballon. Il est désactivé par défaut. Les i/s mesurent les images réellement affichées, pas les pas de simulation.
+- **Comparer à la V6** (ou suffixe `?dribble=v6`) : même rig, terrain et caméra ; logique adaptative désactivée. La branche de référence pointe toujours au commit `5ac769f2ec6410f05f4edd44b1d64982832a7ce8`. Elle reste indépendante.
+
+## Contrats pour Astra
+1. **Entrée** : `AdaptiveIntent.sample(dt, {x,z,fine,sprint,brake}, tuning, capability)`, un contrôleur par joueur (humain ou IA). Disque analogique normalisé dans le repère du terrain, dt en secondes. Appeler au pas fixe, réinitialiser lors d’un placement. `speed` est une cible, non la vitesse réelle ; intégrer l’accélération bornée et l’inertie, puis transmettre la vitesse mesurée aux animations. Les directions de déplacement et de prochaine touche sont distinctes.
+2. **Animation** : le moteur actuel échantillonne les clips du Lab à une phase commune puis adapte la cadence et l’échelle de foulée (`motion.ts`). `CloseStep` ouvre le pied disponible en petit virage, puis la rotation du bassin et le contre-mouvement du torse suivent. `SupportLeg` mémorise la position **et l’orientation** d’un pied chargé en coordonnées terrain, déverrouille lors du déroulé ou hors portée, puis résout la jambe. Ce n’est ni du motion matching, ni un catalogue de dribbles. Retarget sur Astra, les colliders restent sur le rig de gameplay.
+3. **Contacts** : `chooseBoot` lit position effective du ballon en repère du bassin, direction de sortie, appui chargé, préférence et dernier contact. La décision est déterministe. `softRelease` donne une vitesse de sortie (m/s), pas un point à atteindre. Le Lab vérifie la distance à la sphère et la normale de la surface sur la pose finale avant l’impulsion. Pas de correction de position du ballon hors initialisation d’un essai. Les volumes Rapier et la sphère CCD de la V5 restent actifs. L’impulsion volontaire n’est pas déclenchée par le simple rapprochement des joueurs.
+4. **Réception** : `oriented-touch.ts` reste maître. Même séparation avant / côté / arrière et fenêtre autour de l’arrivée, mêmes tests de réception. Ne pas appliquer `softRelease` à une réception.
+5. **Attributs** : `dribbleCapability(attributes, otherFoot)` lit les clés existantes `controle`, `dribble`, `vitesse` (0–100), plus une éventuelle compétence effective du pied secondaire fournie par le moteur appelant. Aucune nouvelle statistique de carrière. `controle` module la retenue, `dribble` la disponibilité des appuis, `vitesse` le plafond. La charge instantanée du pied et la vitesse restent physiques/situationnelles. Le Lab utilise un profil de référence ; aucun branchement au personnage de carrière ni à l’IA principale n’est déployé. Les autres attributs d’Astra pourront alimenter le calcul de charge, de précision et de disponibilité sans modifier le format de la sauvegarde.
+6. **Paramètres** : `adaptiveDefaults` et ses entrées sont explicites ; ne pas réutiliser les valeurs de curseurs comme attributs RPG. Les réglages de roulement, frottement et rebond n’agissent que sur le Lab. L’affichage technique alloue ses maillages à l’activation et ne calcule aucun tracé lorsqu’il est masqué.
+ 
+## Validation à reproduire
+```sh
+npm ci
+npm run build
+node --import tsx --test tests/adaptive-dribble.ts tests/limb-colliders.ts tests/oriented-timing.ts
+HOME=/tmp node tests/adaptive-dribble.mjs
+HOME=/tmp SKIP_CAPTURES=1 node tests/dribble-lab.mjs
+HOME=/tmp node tests/oriented-touch.mjs
+HOME=/tmp node tests/dribble-mobile-ux.mjs
+```
+Le test de conduite existant rejoue les scénarios exacts en mode V6 : notamment le pied fort systématiquement privilégié sur l’axe, critère qui n’est pas un invariant de la nouvelle sélection. Les tests de la nouvelle conduite vérifient les petits pas, la transition et les deux côtés avec le rig Astra, les contacts géométriques, les arrêts/redémarrages et les renversements de direction. Les réceptions ont une suite séparée. Les traces navigateur ne sont pas un test sur iPhone.
+
+## Limites de cette V1
+- Les entrées et contacts se testent au navigateur, pas la sensation en main ni la fluidité thermique. La cible 60 i/s est à mesurer sur téléphone réel. Aucune nouvelle texture ou bibliothèque d’animation à télécharger.
+- Intérieur, extérieur, cou-de-pied et semelle ont des surfaces distinctes. Pas de geste de pointe dédié dans ce premier profil.
+- La géométrie des colliders suit le rig de gameplay et non tous les contours de la chaussure d’Astra ; la flexion de la chaussure et les glissés au déverrouillage restent à peaufiner sur de vrais extraits.
+- Les distances sont des cibles de réglage, pas des rails. Un ballon déjà lancé hors de portée doit être rattrapé ; le moteur ne l’aimante jamais. Pas de garantie de conserver la balle après une décision tardive ou un angle extrême.
+- Motion matching écarté pour cette passe : il manque une base de clips de micro-appuis et pivots annotée sur plusieurs vitesses, orientations et pieds chargés. Préférer des clips d’appui courts d’Astra et l’IK déjà branchée avant d’évaluer une base de recherche de poses.
+
+Références : [Epic · Pose Warping](https://dev.epicgames.com/documentation/unreal-engine/pose-warping-in-unreal-engine), [Epic · Game Animation Sample](https://dev.epicgames.com/documentation/en-us/unreal-engine/game-animation-sample-project-in-unreal-engine), [Rapier · paramètres et CCD](https://rapier.rs/docs/user_guides/javascript/rigid_bodies/#continuous-collision-detection).
+
+### A/B reproductible
+Émulation paysage Chromium, entrées identiques, simulation 60 Hz. Le joystick
+à 14,8 % pendant 35 pas (0,58 s), avec Toucher fin sur la nouvelle version, donne
+**5,8 cm** de déplacement contre **31,2 cm** en V6. Avec les deux petits
+changements latéraux successifs du scénario, le ballon sort de **+13,5 cm** puis
+**−14 cm** sur l’axe latéral ; le test observe l’intérieur et l’extérieur du
+pied. Sur le scénario à 180°, la semelle fait partie des contacts vérifiés.
+Le sprint seul garde dans cet essai les mêmes **5,5 m/s** et le même écart maximal
+**0,82 m** qu'en V6. Ces écarts sont mesurés entre le centre du joueur et la
+balle, pas depuis la chaussure. Les **38 touches intentionnelles** dans cette
+suite adaptative ont un écart maximal de **12 mm** au point d’impact attendu.

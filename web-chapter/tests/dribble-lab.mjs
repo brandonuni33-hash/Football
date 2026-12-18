@@ -10,7 +10,7 @@ try{
 const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
 page.on('pageerror',e=>errors.push(String(e)))
 page.on('console',e=>{if(e.type()==='error')errors.push(e.text())})
-await page.goto(server.resolvedUrls.local[0]+'lab.html?test')
+await page.goto(server.resolvedUrls.local[0]+'lab.html?test&dribble='+(process.env.DRIBBLE_MODEL||'v6'))
 await page.waitForFunction(()=>window.__lab)
 const snapshots=await page.evaluate(()=>{
  const l=window.__lab,tests={}

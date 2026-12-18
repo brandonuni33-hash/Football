@@ -3,14 +3,15 @@ import './controls.css'
 import type { Input, Match } from './sim'
 
 type Shot = 'pass' | 'shoot'
-type Hold = 'sprint' | 'shield' | 'brake'
+type Hold = 'sprint' | 'shield' | 'brake' | 'fine'
 type Button = Shot | Hold | 'call' | 'tackle' | 'feint'
-type Mode = 'training' | 'attack' | 'support' | 'defend' | 'free'
+type Mode = 'adaptive' | 'training' | 'attack' | 'support' | 'defend' | 'free'
 const labels: Record<Button, string> = {
   pass:'Passe', shoot:'Tir', call:'Appel', tackle:'Tacle', feint:'Feinte',
-  shield:'Protéger', brake:'Freiner', sprint:'Sprint',
+  shield:'Protéger', brake:'Freiner', sprint:'Sprint', fine:'Toucher fin',
 }
 const layouts: Record<Mode, (Button | null)[]> = {
+  adaptive:['sprint','shield','fine','brake',null],
   training:['sprint','shield',null,'brake',null],
   attack: ['sprint','pass','shoot','shield','feint'],
   support:['sprint','call',null,'shield',null],
@@ -22,7 +23,7 @@ const tapKeys: Record<string, Button> = {
 }
 const heldKeys = new Set([
   'KeyA','KeyS','KeyW','KeyD','ArrowLeft','ArrowUp','ArrowDown','ArrowRight',
-  'ShiftLeft','ShiftRight','KeyF','KeyC',
+  'ShiftLeft','ShiftRight','KeyF','KeyC','KeyR',
 ])
 
 /** Return a unit-disc vector, preserving partial stick deflection. */
@@ -45,7 +46,7 @@ export class Controls {
   private aimPointer?: number
   private readonly el: HTMLElement
 
-  constructor(el: HTMLElement, training=false) {
+  constructor(el: HTMLElement, training=false, private fineEnabled=false) {
     this.el = el
     el.classList.add('stp-pad')
     el.classList.toggle('has-touch', touchscreen())
@@ -63,7 +64,11 @@ export class Controls {
     this.buttons = Array.from(el.querySelectorAll('button'))
     this.bindStick(el.querySelector<HTMLElement>('.stp-stick')!)
     for (const btn of this.buttons) this.bindButton(btn)
-    this.layout(training?'training':'support')
+    this.layout(training?(this.fineEnabled?'adaptive':'training'):'support')
+    if(this.fineEnabled){
+      const hints=el.querySelector('.stp-keys')!
+      hints.innerHTML='<span><b>Flèches</b> Bouger</span><span><b>Maj</b> Sprint</span><span><b>R</b> Toucher fin</span><span><b>F</b> Protéger</span><span><b>C</b> Freiner</span>'
+    }
     window.addEventListener('keydown', this.key)
     window.addEventListener('keyup', this.key)
     window.addEventListener('blur', this.reset)
@@ -123,6 +128,7 @@ export class Controls {
     // a shot into a tackle, and pointer cancellation must never fire a kick.
     let captured: number | undefined
     let action: Button | undefined
+    let displayed=btn
     let x = 0, z = 0
     const setAim = (ev: PointerEvent) => {
       if (ev.pointerId !== this.aimPointer || ev.pointerId !== captured) return
@@ -133,13 +139,14 @@ export class Controls {
       btn.style.setProperty('--angle', Math.atan2(dz,dx)+'rad')
     }
     const clear = () => {
-      if (action === 'sprint' || action === 'shield' || action === 'brake') this.holds.delete(action)
+      if (action === 'sprint' || action === 'shield' || action === 'brake' || action === 'fine') this.holds.delete(action)
       if (captured === this.aimPointer) {
         this.aimPointer = undefined
         this.aiming = axis(0,0)
       }
       captured = action = undefined
-      btn.classList.remove('pressed','aiming')
+      displayed.classList.remove('pressed','aiming')
+      displayed=btn
       this.mode = undefined
     }
     this.releases.push(clear)
@@ -152,14 +159,25 @@ export class Controls {
       action = next
       btn.setPointerCapture(captured)
       btn.classList.add('pressed')
-      if (action === 'sprint' || action === 'shield' || action === 'brake') this.holds.add(action)
+      if (action === 'sprint' || action === 'shield' || action === 'brake' || action === 'fine') this.holds.add(action)
       else if (action === 'pass' || action === 'shoot') {
         this.aimPointer = captured
         x = ev.clientX
         z = ev.clientY
       } else this.taps[action] = true
     }
-    btn.onpointermove = setAim
+    btn.onpointermove = ev=>{
+      if(this.fineEnabled&&ev.pointerId===captured&&(action==='sprint'||action==='fine')){
+        const under=document.elementFromPoint(ev.clientX,ev.clientY)?.closest<HTMLButtonElement>('[data-act="sprint"],[data-act="fine"]')
+        const next=under?.dataset.act
+        if(under&&under!==displayed&&(next==='fine'||next==='sprint')&&next!==action&&
+           this.el.contains(under)&&!this.holds.has(next)){
+          this.holds.delete(action);this.holds.add(next)
+          displayed.classList.remove('pressed');displayed=under;displayed.classList.add('pressed');action=next
+        }
+      }
+      setAim(ev)
+    }
     btn.onpointerup = ev => {
       if (ev.pointerId !== captured) return
       if (action === 'pass' || action === 'shoot') {
@@ -213,6 +231,7 @@ export class Controls {
       sprint: this.holds.has('sprint') || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
       shield: this.holds.has('shield') || this.keys.has('KeyF'),
       brake: this.holds.has('brake') || this.keys.has('KeyC'),
+      ...(this.fineEnabled&&{fine:this.holds.has('fine') || this.keys.has('KeyR')}),
       ...this.taps,
     }
     this.taps = {}
