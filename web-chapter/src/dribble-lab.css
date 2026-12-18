@@ -161,3 +161,5 @@
 .movement-validation #lab-world{height:calc(100% - var(--validation-rail,100px))}
 .movement-validation.clean-validation #lab-world{height:100%}
 .movement-validation #ground-flow{bottom:var(--validation-rail,100px)}
+#mastery-feedback{display:block;color:#b9d1da;font-size:.67rem;margin-top:.18rem}
+#contact-lab-panel #mastery-mode{max-width:62%}
