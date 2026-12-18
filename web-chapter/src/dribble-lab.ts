@@ -6,7 +6,7 @@ import {strongFootGrip,gripStrength,shortCarryExit,shotProfile,strikeVelocity,st
 import {LabDefense,type DefenseContact} from './lab-defense'
 import {solveAerialContact,type AerialKind} from './lab-aerial'
 import {footLimitedHeading,stanceHeading} from './stance-heading'
-import {ShoulderFeint} from './shoulder-feint'
+import {ShoulderFeint,studioFeintFrame} from './shoulder-feint'
 import {VerticalAppuis,appuiIntent} from './vertical-appuis'
 import {BodyBallDissociation} from './body-ball-dissociation'
 import {FineAppuis,requestedSole} from './fine-appuis'
@@ -66,6 +66,7 @@ const pacedWalk=params.get('marche')!=='avant'
 const connectedCarry=params.get('liaison')!=='avant'
 const ballFirst=params.get('suivi')!=='avant'
 const alignImpact=params.get('contact-visuel')!=='avant'
+const continuousLeather=params.get('cuir')!=='avant'
 const arcAppuis=new VerticalAppuis()
 const finePhrasing=new FinePhrasing()
 const pivotFeet=turnAppuis&&plantGuard&&params.get('pivot')!=='v1.6'
@@ -1217,7 +1218,7 @@ function tick(input:Input){
  }
  if(latestAstra){
   if(feint&&feint.beat!==astraBeat){
-   astraBeat=feint.beat;astraFeintAt=time;astraFeintMirror=feint.lean<0
+   astraBeat=feint.beat;if(!feint.manual){astraFeintAt=time;astraFeintMirror=feint.lean<0}
   }
   const gait=actor.gaitPhase?.()??0, fullShot=plan?.strike&&!plan.strike.startsWith('pass')&&plan.strike!=='cross'?plan:undefined
   if(fullShot){
@@ -1227,12 +1228,12 @@ function tick(input:Input){
   }else if(!plan&&astraFrame?.key==='shot'&&labAction&&time-labAction.time<.19){
    const follow=clamp((time-labAction.time)/.19,0,1)
    astraFrame={...astraFrame,at:(42+follow*23)/70,weight:.84*(1-smoothstep(follow,.55,1))}
+  }else if(feint?.manual&&feint.manualAge!==undefined&&!flight&&!shielding&&(!defending||defending.action==='none')){
+   // Astra's actual upper-body performance, phased on the same supports.
+   // Lower-body contact and root translation remain owned by the lab.
+   astraFrame={key:'feint',at:studioFeintFrame(feint.manualAge),weight:.90*(1-.42*smoothstep(feint.manualAge,.246,.30)),mirror:feint.manualSide===1,quick:true}
   }else if(!flight&&!ct&&!shielding&&(!defending||defending.action==='none'||defending.action==='jockey')){
-   if(feint?.manual){
-    // The authored clip is a double feint. A single flick uses the existing
-    // procedural support and shoulder layers, without adding the opposite move.
-    astraFrame=undefined
-   }else if(freeBody&&time-astraFeintAt<.37){
+   if(freeBody&&time-astraFeintAt<.37){
     astraFrame={key:'feint',at:clamp((time-astraFeintAt)/.37,0,1),weight:.74,mirror:astraFeintMirror}
    }else if(freeBody&&microPose&&microPose.weight>.45&&v<.65&&Math.abs(heading.rate)>2.6){
     astraFrame={key:heading.rate>0?'turnRight':'turnLeft',at:microPose.phase,weight:.32}
@@ -1333,8 +1334,8 @@ function render(dt:number,alpha=1){
  if(profileMode!=='proxy'){
   if(frame&&(frame.key==='run'||frame.key==='runFree'||frame.key==='dribble')&&dt<1){
    const phase=astraPhaseBefore+(frame.at-astraPhaseBefore+1)%1*alpha
-   astraSkin?.update({...frame,at:phase%1},dt,ballFirst?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight)
-  }else astraSkin?.update(frame,dt,ballFirst?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight)
+   astraSkin?.update({...frame,at:phase%1},dt,ballFirst?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather)
+  }else astraSkin?.update(frame,dt,ballFirst?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather)
  }
  cam.position.copy(eye);cam.lookAt(focus.x,focus.y,focus.z)
  if(profileMode!=='no-webgl'){
@@ -1432,6 +1433,17 @@ async function start(){
    astraBank:()=>({clips:astraSkin?.clips,frame:astraFrame,rig:canvas.dataset.rig}),
    alignAstra:()=>{astraSkin?.update();return astraSkin?.ankleGap()??[]},
    shoeClearance:()=>astraSkin?.shoeSeparation(ballMesh.position)??null,
+   leatherAudit:(frames:number,input:Input,every=2)=>{const samples=[]
+    for(let i=0;i<frames;i++){tick(input);if(i%every===0){
+     render(step);samples.push({t:time,gap:lastGap,left:astraSkin?.touchGap(ballMesh.position,1),right:astraSkin?.touchGap(ballMesh.position,-1),touches:events.length})
+    }}
+    return {samples,state:snapshot()}},
+   feintAudit:(side:1|-1,frames:number)=>{const out=[]
+    for(let i=0;i<frames;i++){tick({x:0,z:0,techFeint:i===0?side:undefined});render(step)
+     out.push({time,lean:shoulderFeint.pose.lean,clip:astraFrame,bodyFeints:buttonFeints,ball:{...ball},touches:events.length,
+      ankles:astraSkin?.anklePositions(),shoulders:astraSkin?.shoulderPositions()})
+    }
+    return out},
    impactAudit:(frames:number,input:Input)=>{const out=[];let n=events.length
     for(let i=0;i<frames;i++){tick(input);if(events.length!==n){n=events.length;render(step);const e=events.at(-1)!;
      out.push({side:e.side,surface:e.surface,proxy:e.bootGap,visible:astraSkin?.touchGap(ballMesh.position,e.side),time:e.time})}}

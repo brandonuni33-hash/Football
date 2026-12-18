@@ -7,7 +7,7 @@ const bank={
  turnRight:'PivotD90',turnLeft:'PivotG90',burst:'Relance'
 } as const
 export type AstraMove=keyof typeof bank
-export type AstraFrame={key:AstraMove,at:number,weight:number,mirror?:boolean}
+export type AstraFrame={key:AstraMove,at:number,weight:number,mirror?:boolean;quick?:boolean}
 type Curve={times:ArrayLike<number>,values:ArrayLike<number>}
 const name=(s:string)=>s.replace(/[^\p{L}\p{N}_]/gu,'')
 const leftRight=(s:string)=>s.endsWith('L')?s.slice(0,-1)+'R':s.endsWith('R')?s.slice(0,-1)+'L':s
@@ -65,7 +65,7 @@ export function astraPerformance(root:Object3D,clips:AnimationClip[]){
     old=current;transition=0
    }
    current=frame
-   transition=Math.min(1,transition+dt/.10)
+   transition=Math.min(1,transition+dt/(frame?.quick?.034:.10))
    // Non-retargeted bones must return to the bind pose at the end of a layer.
    for(const [k,v] of bones)if(!/^(Spine|Chest|Neck|Head|UpperArm|Forearm|Hand)/.test(k))v.b.quaternion.copy(v.rest)
    if(old&&transition<1)apply(old,old.weight*(1-transition))

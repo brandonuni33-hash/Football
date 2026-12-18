@@ -139,7 +139,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    l.foot.parent!.getWorldQuaternion(inv).invert()
    l.foot.quaternion.copy(inv).multiply(restFoot).normalize()
  }
- return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3,measure?:Mark,mode:Isolation='normal',impactSide?:1|-1,impactWeight=0){
+ return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3,measure?:Mark,mode:Isolation='normal',impactSide?:1|-1,impactWeight=0,continuousLeather=true){
   const retargetAt=measure?.start()??-1
   wrap.position.copy(root.position);wrap.quaternion.copy(root.quaternion);wrap.scale.copy(root.scale)
   // World-space IK below updates only the chains it reads. Do not
@@ -214,6 +214,25 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
     escape.y=Math.max(-.024,Math.min(.028,escape.y))
     l.foot.getWorldPosition(goal).add(escape)
     fitLeg(l,goal)
+   }
+  }
+  // The old extreme points miss the side walls of the leather between
+  // deliberate touches. Test both shoes around a nearby rolling ball.
+  if(continuousLeather&&mode!=='no-ik'&&ball&&ball.y<.30&&wrap.position.distanceToSquared(ball)<.53){
+   for(let index=0;index<legs.length;index++){
+    const l=legs[index]
+    for(let pass=0;pass<3;pass++){
+     l.foot.getWorldPosition(goal)
+     if(goal.distanceToSquared(ball)>.153)break
+     const nearest=nearestShoe(index,ball)
+     if(nearest>=.1165||nearest<.025)break
+     escape.copy(closePoint).sub(ball)
+     if(escape.y<0)escape.y=0
+     if(escape.lengthSq()<.000039)escape.copy(goal).sub(ball).setY(0)
+     if(escape.lengthSq()<.000039)break
+     goal.addScaledVector(escape.normalize(),Math.min(.030,(.1175-nearest)*1.24))
+     fitLeg(l,goal)
+    }
    }
   }
   measure?.end('astraShoe',solesAt)
