@@ -1,4 +1,5 @@
 import {AnimationClip,AnimationMixer,Group,MathUtils,Matrix4,Quaternion,Vector3} from 'three'
+import type {VerticalFrame} from './vertical-appuis'
 import type {BodyPose} from './body-ball-dissociation'
 import type {TweakGait} from './adaptive-dribble'
 import {SupportLeg} from './legs'
@@ -18,8 +19,8 @@ const gait:Record<string,[number,number]>={
 const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
-export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
-export type Frame={bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
+export type Frame={microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -102,7 +103,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   mix('accelerate',smoothstep(accel,2,13)*.68*running)
   // At sprint pace keep the long base stride underneath the shorter touches.
   if(request==='dribble')mix('dribble',running*(.87-smoothstep(velocity,3.4,5.55)*.60))
-  if(frame?.training&&frame.ball&&root.position.distanceToSquared(localBall.set(frame.ball.x,0,frame.ball.z))<1.6){
+  if(frame?.training&&!frame.noCarry&&frame.ball&&root.position.distanceToSquared(localBall.set(frame.ball.x,0,frame.ball.z))<1.6){
    const push=smoothstep(velocity,3.8,5.25)
    mix('closeCarry',.72*running*(1-smoothstep(velocity,1.55,2.9)))
    mix('runningCarry',.77*smoothstep(velocity,1.55,2.9)*(1-push))
@@ -143,6 +144,12 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   const size=Math.max(.82,Math.abs(model.scale.y*root.scale.y))
   const distance=frame?strideDistance:dt*velocity
   phase=(phase+Math.min(distance/(strideLength*size),dt*2.52))%1
+  if(frame?.microPose&&frame.microPose.weight>.025){
+   // Match the source gait to the moving leg while blending back to locomotion.
+   const mp=frame.microPose,preferred=((mp.swing===1?.59:.09)+mp.phase*.41)%1
+   const err=((preferred-phase+1.5)%1)-.5
+   phase=(phase+clamp(err,-dt*2.6,dt*2.6)*mp.weight+1)%1
+  }
   if(frame?.contact && frame.contact.weight>0 && velocity>.25){
    const preferred=frame.contact.side===1?.86:.36
    const error=((preferred-phase+1.5)%1)-.5
@@ -173,6 +180,19 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   info.boot=p?.boot
   info.training=frame?.training
   info.adaptive=tweak
+  info.microPose=frame?.contact?undefined:frame?.microPose
+  if(info.microPose){
+   const mp=info.microPose
+   hips.position.x+=mp.load*.034
+   hips.position.y-=mp.weight*.021
+   hips.rotateZ(-mp.load*.062)
+   chest.rotateZ(mp.load*.092)
+   chest.rotateY(-mp.load*.049)
+   for(const side of ['left_','right_'])for(const name of ['forefoot','toe']){
+    const joint=get(side+name)
+    if(joint)joint.quaternion.slerp(neutralFoot,mp.weight)
+   }
+  }
   info.braceFoot=frame?.braceFoot
   info.contact=frame?.contact
   info.stepTarget=frame?.contact?undefined:frame?.stepTarget

@@ -1,3 +1,4 @@
+import {VerticalAppuis,appuiIntent} from './vertical-appuis'
 import {BodyBallDissociation} from './body-ball-dissociation'
 import {FineAppuis,requestedSole} from './fine-appuis'
 import {AdaptiveIntent,adaptiveDefaults,chooseBoot,softRelease,labCapability} from './adaptive-dribble'
@@ -26,8 +27,10 @@ const params=new URLSearchParams(location.search)
 const adaptive=params.get('dribble')!=='v6'
 const cadenceUpdate=adaptive&&params.get('appuis')!=='v1'
 const bodyMode=cadenceUpdate&&params.get('body')!=='v1.1'
+const verticalMode=bodyMode&&params.get('micro')!=='v1.2'
+const vertical=new VerticalAppuis()
 const bodyStyle=new BodyBallDissociation()
-const labTitle=bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
+const labTitle=verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
 const fineAppuis=new FineAppuis()
 const adapt=new AdaptiveIntent(),tuning={...adaptiveDefaults}
 const controls=new Controls($('lab-pad'),true,adaptive)
@@ -143,7 +146,7 @@ function reset(){
  attempt=undefined;receiveReport=undefined;receiveMiss=false;receiveLaunches=0;
  if(receiveMode){$('receive-result').textContent='Prêt';$('feed').removeAttribute('disabled')}
  shoulder=new Shoulder();heading.reset();closeStep.reset()
- adapt.reset();fineAppuis.reset();bodyStyle.reset();finesse=0;loadedSide=0;debug?.reset();controls.reset();plan=null;time=cooldown=failed=peakGap=positionUpdates=freeSteps=0;events.length=0
+ adapt.reset();fineAppuis.reset();bodyStyle.reset();vertical.reset();finesse=0;loadedSide=0;debug?.reset();controls.reset();plan=null;time=cooldown=failed=peakGap=positionUpdates=freeSteps=0;events.length=0
  neutral=0;lastCut=-2;inside=0;axisX=1;axisZ=0
  lastGap=.43;collect=recovery=0
  Object.assign(player,{x:-9,z:0,vx:0,vz:0,fx:1,fz:0,action:'idle',actionTime:0})
@@ -193,11 +196,17 @@ function tick(input:Input){
  const profile=adaptive&&!receiveMode&&!shielding?adapt.sample(step,input,tuning,labCapability):undefined
  if(adaptive&&!profile)adapt.reset()
  finesse=profile?.fine??0
- const ux=profile?.active?profile.x:magnitude>.05?input.x/magnitude:p.fx,uz=profile?.active?profile.z:magnitude>.05?input.z/magnitude:p.fz
+ const fineMovement=verticalMode&&freeBody&&!!profile&&!input.sprint&&!input.brake
+ const rawLength=Math.hypot(input.x,input.z)
+ const microMagnitude=clamp(rawLength*tuning.sensitivity,0,1)
+ const ux=fineMovement&&microMagnitude>tuning.appuiDead?input.x/rawLength:profile?.active?profile.x:magnitude>.05?input.x/magnitude:p.fx
+ const uz=fineMovement&&microMagnitude>tuning.appuiDead?input.z/rawLength:profile?.active?profile.z:magnitude>.05?input.z/magnitude:p.fz
  const vx=p.vx,vz=p.vz,speed=Math.hypot(vx,vz)
  const flex=bodyMode?bodyStyle.step(step,freeBody,ux,uz,profile?.active?profile.m:0,vx,vz,heading.yaw,tuning):undefined
  const speedModifier=freeBody&&profile&&!input.sprint?bodyStyle.pace/(1-.46*profile.fine):1
- const desiredSpeed=profile?profile.speed*speedModifier:input.brake?0:magnitude*(receiving?0:shielding?1.48:input.sprint?5.5:3.75)
+ const baseSpeed=profile?profile.speed*speedModifier:input.brake?0:magnitude*(receiving?0:shielding?1.48:input.sprint?5.5:3.75)
+ const micro=fineMovement?appuiIntent(microMagnitude,tuning,baseSpeed):undefined
+ const desiredSpeed=micro?micro.speed:baseSpeed
  const resume=!!flex?.restart&&!!profile?.active
  if(freeBody||flex?.justReleased){
   // Cancel both windup and follow-through. No carry assistance survives
@@ -348,10 +357,12 @@ function tick(input:Input){
   const angle=exitSide*.7*smoothstep(recovery,.18,.39)
   p.fx=ux*Math.cos(angle)-uz*Math.sin(angle);p.fz=uz*Math.cos(angle)+ux*Math.sin(angle)
  }
- const stickX=profile?(profile.active?profile.x*profile.m:0):input.x
- const stickZ=profile?(profile.active?profile.z*profile.m:0):input.z
+ const baseStick=profile?(profile.active?profile.m:0):magnitude
+ const steer=micro?(desiredSpeed>0?Math.max(microMagnitude,.128):0):baseStick
+ const stickX=profile?ux*steer:input.x
+ const stickZ=profile?uz*steer:input.z
  const shortStep=useCloseStep&&!legacyBody?closeStep.sample(step,p.x,p.z,heading.yaw,stickX,stickZ,v,
-  freeBody?.42:Math.hypot(ball.x-p.x,ball.z-p.z),receiving||!!plan?.receive||!!input.sprint||!!input.shield||!!input.brake||recovery>.17,profile?.gait):undefined
+  freeBody?.42:Math.hypot(ball.x-p.x,ball.z-p.z),verticalMode&&freeBody||receiving||!!plan?.receive||!!input.sprint||!!input.shield||!!input.brake||recovery>.17,profile?.gait):undefined
  if(!legacyBody){
   if(receiving||plan?.receive){heading.reset(actor.root.rotation.y)}
   else{
@@ -367,7 +378,7 @@ function tick(input:Input){
  const forward=dx*Math.sin(rootYaw)+dz*Math.cos(rootYaw)
  const lateral=dx*Math.cos(rootYaw)-dz*Math.sin(rootYaw)
  const stopping=profile?!profile.active:desiredSpeed<.10
- const neutralFootwork=cadenceUpdate&&!receiveMode&&!shielding&&!input.brake&&!!profile?.fineRequested&&!profile.active
+ const neutralFootwork=cadenceUpdate&&!receiveMode&&!shielding&&!input.brake&&!!profile?.fineRequested&&(verticalMode?!!micro&&micro.mix>.65:!profile.active)
  const stopAutoSole=cadenceUpdate&&!receiveMode
  if(stopAutoSole&&plan&&!plan.receive&&!plan.hit&&stopping)plan=null
  const dist=Math.hypot(dx,dz)
@@ -485,10 +496,12 @@ function tick(input:Input){
  if(plan&&!plan.hit&&plan.age>(plan.receive?.69:.25)){plan=null;failed++}
  const supportShift=plan&&ct?.receive&&ct.receive!=='cushion'?
   clamp((plan.dirX*Math.cos(rootYaw)-plan.dirZ*Math.sin(rootYaw))*.44+ct.side*.14,-.48,.48)*ct.weight:0
- if(profile?.active||input.sprint||input.brake||shielding||ct)fineAppuis.cancel()
+ if(!verticalMode&&profile?.active||input.sprint||input.brake||shielding||ct)fineAppuis.cancel()
  const rhythm=fineAppuis.sample(step,neutralFootwork&&!ct,dist,v,finesse,tuning.cadence,p.x,p.z,rootYaw,ball.x,ball.z,ball.vx,ball.vz)
+ const microPose=verticalMode&&!ct?vertical.sample(step,micro?.mix??0,neutralFootwork&&fineAppuis.braced,
+  p.x,p.z,p.vx,p.vz,rootYaw,actor.feet,tuning.cadence,tuning.appuiLift):undefined
  actor.root.position.set(p.x,0,p.z)
- actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??rhythm,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
+ actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,noCarry:verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
  loadedSide=actor.supportSide?.()??0
  snap=false;actor.root.updateMatrixWorld(true)
  let struck=false
@@ -691,8 +704,10 @@ async function start(){
     return {t:time,gap:lastGap,z:ball.z-player.z,v:Math.hypot(ball.vx,ball.vz),count:events.length}
    }),advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
    tuning,snapshot,view:()=>render(step),sample:()=>controls.sample(),
-   pose:()=>({feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),rhythmSide:fineAppuis.side,beats:fineAppuis.count,bodyLoad:bodyStyle.pose.load,bodyShoulders:bodyStyle.pose.shoulders,camera:cam.position.toArray(),yaw:actor.root.rotation.y,step:closeStep.phase,footPlan:closeStep.count,astra:!!astraSkin,vx:player.vx,vz:player.vz}),
+   pose:()=>({feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),rhythmSide:verticalMode?vertical.pose.swing:fineAppuis.side,beats:verticalMode?vertical.pose.beats:fineAppuis.count,
+    microWeight:vertical.pose.weight,microPhase:vertical.pose.phase,ankles:astraSkin?.ankleGap()??[],bodyLoad:bodyStyle.pose.load,bodyShoulders:bodyStyle.pose.shoulders,camera:cam.position.toArray(),yaw:actor.root.rotation.y,step:closeStep.phase,footPlan:closeStep.count,astra:!!astraSkin,vx:player.vx,vz:player.vz}),
    alignAstra:()=>{astraSkin?.update();return astraSkin?.ankleGap()??[]},
+   visibleAnkles:()=>{astraSkin?.update();return astraSkin?.anklePositions()??[]},
    limbContacts:()=>[...limbs.colliders,...(rivalLimbs?.colliders??[])].flatMap(b=>{
     const out:{side:number;part:string;dist:number;impulse:number}[]=[]
     world.contactPair(ballCollider,b.shape,m=>{
@@ -746,5 +761,5 @@ async function start(){
  }
  requestAnimationFrame(animate)
 }
-function snapshot(){return {bodyFree:bodyStyle.held,bodyResume:bodyStyle.restart,slow,fine:finesse,support:loadedSide,receive:receiveMode?{active:!!attempt,arrival:attempt?.arrived??null,report:receiveReport??null,miss:receiveMiss,launches:receiveLaunches}:null,shielding,duel:trainingDuel&&duel?{steals:duel.steals,beaten:duel.beaten,recoveries:duel.recoveries,carrying:duel.carrying,d:{...duel.defender}}:null,feints:shoulder.count,shoulder:shoulder.side,result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hit:plan.hit}:null}}
+function snapshot(){return {bodyFree:bodyStyle.held,bodyResume:bodyStyle.restart,slow,fine:finesse,microWeight:vertical.pose.weight,support:loadedSide,receive:receiveMode?{active:!!attempt,arrival:attempt?.arrived??null,report:receiveReport??null,miss:receiveMiss,launches:receiveLaunches}:null,shielding,duel:trainingDuel&&duel?{steals:duel.steals,beaten:duel.beaten,recoveries:duel.recoveries,carrying:duel.carrying,d:{...duel.defender}}:null,feints:shoulder.count,shoulder:shoulder.side,result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hit:plan.hit}:null}}
 start().catch(e=>{$('loading').textContent='Impossible de charger le laboratoire. Recharge la page.';console.error(e)})

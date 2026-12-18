@@ -124,5 +124,7 @@ export function bindAstra(actor:Actor,base:Group){
   dst.position.y+=Math.min(.034,.002-floor)
  },ankleGap(){
   return legs.map(l=>l.foot.getWorldPosition(v).distanceTo(l.srcFoot.getWorldPosition(goal)))
+ },anklePositions(){
+  return legs.map(l=>l.foot.getWorldPosition(v).toArray())
  }}
 }

@@ -12,7 +12,7 @@ try{
  const err=[]
  page.on('pageerror',e=>err.push(String(e)))
  page.on('response',r=>{if(r.status()>=400)err.push(r.status()+' '+r.url())})
- const url=server.resolvedUrls.local[0]+'lab.html?test'
+ const url=server.resolvedUrls.local[0]+'lab.html?test&micro=v1.2'
  const all={}
  for(const query of ['&body=v1.1','']){
   await page.goto(url+query)

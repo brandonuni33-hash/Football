@@ -13,6 +13,8 @@ const sliders:Slider[]=[
  ['torso','Rotation du torse',.50,1.50,.05],['inertia','Inertie',.60,1.50,.05],
  ['accel','Accélération',.65,1.40,.05],['decel','Décélération',.65,1.40,.05],
  ['distance','Distance des touches',.65,1.45,.05],['power','Puissance des touches',.72,1.35,.01],
+ ['appuiDead','Seuil appuis sur place',.04,.17,.01],['appuiFull','Seuil appuis en déplacement',.22,.47,.01],
+ ['appuiEnd','Fin des micro-appuis',.50,.75,.01],['appuiLift','Hauteur de levée du pied',.025,.075,.001,'m'],
  ['bodyPace','Allure sous Toucher fin',.62,1,.01],['bodySteps','Cadence corps libre',.85,1.45,.01],
  ['bodySway','Transfert de poids',.35,1.45,.05],['bodyResponse','Réponse du corps',.65,1.50,.05],
  ['rolling','Freinage du ballon',.65,1.45,.05],['friction','Frottement',0,.30,.01],
@@ -25,6 +27,7 @@ export function installDribblePanel(enabled:boolean,s:DribbleSettings,receive:{w
  panel.innerHTML='<header><strong>Conduite adaptative</strong><button type="button" data-close>Fermer</button></header>'+
    '<div class="tune-body"><div class="tune-top"><label><input id="dribble-debug" type="checkbox"> Affichage technique</label>'+
    (new URLSearchParams(location.search).get('body')==='v1.1'?'<a href="?body=v1.2">Revenir à la V1.2</a>':'<a href="?body=v1.1">Comparer à la V1.1</a>')+
+   (new URLSearchParams(location.search).get('micro')==='v1.2'?'<a href="?micro=v1.3">Revenir aux appuis V1.3</a>':'<a href="?micro=v1.2">Comparer les appuis V1.2</a>')+
    '<a href="?dribble=v6">Comparer à la V6</a><button type="button" data-reset>Réinitialiser</button></div>'+
    sliders.map(([id,label,min,max,step])=>`<label class="tune-row"><span>${label}</span><input id="tune-${id}" type="range" min="${min}" max="${max}" step="${step}" value="${s[id]}"><output for="tune-${id}"></output></label>`).join('')+
    '<label class="tune-row"><span>Fenêtre de contrôle</span><input id="tune-window" type="range" min="90" max="260" step="10" value="180"><output for="tune-window">180 ms</output></label>'+

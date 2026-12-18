@@ -93,3 +93,25 @@ suite adaptative ont un écart maximal de **12 mm** au point d’impact attendu.
   identique du corps à différents emplacements du ballon. Capteurs de collision
   et suite de réceptions restent testés séparément. Pas de validation physique
   sur téléphone ni d'objectif d'i/s annoncé comme atteint.
+
+## V1.3 · Micro-appuis verticaux
+- Sous **Toucher fin** seul, les chevilles montent d'environ **4,7 cm** et
+  reviennent au même point au sol. Le pied qui supporte le poids garde sa
+  position et son orientation dans le repère du terrain. Le bassin descend
+  légèrement et charge la jambe au sol ; les épaules équilibrent le mouvement.
+  Les clips de conduite ne se superposent plus à ce geste.
+- Inclinaison du stick (après son filtrage) : **0–10 %** sur place,
+  **10–35 %** petits pas dans la direction du pouce, **35–60 %** fondu vers
+  la marche/course, **60–100 %** locomotion dynamique sans micro-appuis
+  forcés. Seuils et hauteur réglables. Le cycle se fond avec celui des clips
+  sans redémarrage lorsqu'on change d'inclinaison.
+- `VerticalAppuis` fournit deux cibles d'IK en coordonnées terrain et un
+  poids de mélange, pas de vitesse ni d'impulsion de balle. Le filtre F1 de
+  la V1.2, la physique Rapier, le contrôle orienté et le sprint ne sont pas
+  remplacés. Cadence et positions s'appliquent indépendamment du ballon ;
+  un ballon arrivant vite peut faire reposer les pieds avant le contact.
+- Comparaison **Réglages → Comparer les appuis V1.2** et **Vue appuis** à
+  **0,25×** pour observer les reprises. Tests d'abord sans balle dans la zone,
+  puis avec le ballon, sur le personnage Astra : déplacements dans les cinq
+  directions, guidage du pied chargé, fondu analogique et contacts physiques.
+  `HOME=/tmp node tests/vertical-appuis.mjs`.

@@ -113,7 +113,26 @@ export class SupportLeg {
   const boot=input.boot
   const precise=input.contact
   const stepTarget=input.stepTarget
-  if(stepTarget?.side===side&&stepTarget.weight>.001){
+  const micro=input.microPose
+  const microFoot=micro?.feet[side===1?0:1]
+  if(micro&&microFoot){
+   // A planted foot is owned by its world anchor, not by hips or authored
+   // swing rotations. The swing boot lifts on its own short vertical arc.
+   ankle.set(microFoot.x,microFoot.y,microFoot.z).applyMatrix4(input.inverse)
+   const range=Math.hypot(ankle.x,ankle.z)
+   const influence=micro.weight*(1-smoothstep(range,.37,.53))
+   target.lerp(ankle,influence)
+   fixedFoot.setFromRotationMatrix(input.inverse).multiply(aim.setFromAxisAngle(up,microFoot.yaw))
+   footQ.slerp(fixedFoot,influence)
+   if(influence>.5){
+    this.support=microFoot.planted
+    this.locked=microFoot.planted
+    if(this.locked){
+     this.anchor.set(microFoot.x,microFoot.y,microFoot.z)
+     this.anchorRotation.copy(aim)
+    }
+   }
+  }else if(stepTarget?.side===side&&stepTarget.weight>.001){
    ankle.set(stepTarget.x,stepTarget.y,stepTarget.z).applyMatrix4(input.inverse)
    const range=Math.hypot(ankle.x,ankle.z)
    const w=stepTarget.weight*(1-smoothstep(range,.37,.57))
@@ -198,7 +217,7 @@ export class SupportLeg {
   // A loaded boot braced against a fast ball remains a solid obstacle. The
   // pose overlap safeguard is useful for swing IK, but pulling an anchored
   // boot out of the way before Rapier resolves contact can open a tunnel.
-  if(input.training&&input.ball&&!(input.braceFoot&&stationary&&this.locked&&!precise)){
+  if(input.training&&input.ball&&!(input.braceFoot&&(stationary&&this.locked||microFoot?.planted)&&!precise)){
    const b=input.ball
    centre.set(b.x,b.y,b.z).applyMatrix4(input.inverse)
    if(centre.distanceToSquared(target)<.20){
