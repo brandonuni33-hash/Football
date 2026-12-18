@@ -90,6 +90,7 @@ export class Controls {
     ev.preventDefault()
     if (ev.repeat) return
     this.keys.add(code)
+    if(this.fineEnabled&&(code==='KeyR'||code==='F1'))this.taps.fineTap=true
     const tap = tapKeys[code]
     if (tap) this.taps[tap] = true
   }
@@ -163,6 +164,7 @@ export class Controls {
       action = next
       btn.setPointerCapture(captured)
       btn.classList.add('pressed')
+      if(action==='fine')this.taps.fineTap=true
       if (action === 'sprint' || action === 'shield' || action === 'brake' || action === 'fine' || action === 'jockey') this.holds.add(action)
       else if (action === 'pass' || action === 'shoot') {
         this.aimPointer = captured
@@ -177,6 +179,7 @@ export class Controls {
         if(under&&under!==displayed&&(next==='fine'||next==='sprint')&&next!==action&&
            this.el.contains(under)&&!this.holds.has(next)){
           this.holds.delete(action);this.holds.add(next)
+          if(next==='fine')this.taps.fineTap=true
           displayed.classList.remove('pressed');displayed=under;displayed.classList.add('pressed');action=next
         }
       }

@@ -3,14 +3,15 @@
 type Vec={x:number;z:number}
 const clamp=(v:number,lo=0,hi=1)=>Math.max(lo,Math.min(v,hi))
 const ease=(v:number)=>{const a=clamp(v);return a*a*(3-2*a)}
-export const secureStick=.35
+export const secureStick=.22
+export const secureDead=.029
 export function possessionWeight(stick:number,dead:number){
- return ease((stick-dead)/.04)*(1-ease((stick-secureStick)/.025))
+ return ease((stick-dead)/.036)*(1-ease((stick-secureStick)/.025))
 }
 export function approachToKeep(input:Vec,ball:Vec,gap:number,speed:number,weight:number,owned:boolean,turnSign:number,pocketSide:number){
  const rx=ball.x/Math.max(.01,gap),rz=ball.z/Math.max(.01,gap)
  const along=input.x*rx+input.z*rz
- const pressure=ease((gap-.31)/.24)*weight
+ const pressure=ease((gap-.245)/.19)*weight
  let x=input.x,z=input.z
  if(owned&&along<.16){
   // Let the player take a curved step around the ball instead of taking
@@ -27,7 +28,7 @@ export function approachToKeep(input:Vec,ball:Vec,gap:number,speed:number,weight
  x/=d;z/=d
  // At the edge of reachable control, advance toward the free-running ball.
  // Only the player gets a correction; no force is applied to the sphere.
- const keepNear=owned?ease((gap-.43)/.165)*weight:0
+ const keepNear=owned?ease((gap-.365)/.13)*weight:0
  x=x*(1-keepNear)+rx*keepNear;z=z*(1-keepNear)+rz*keepNear
  d=Math.max(.045,Math.hypot(x,z))
  return {x:x/d,z:z/d,speed:speed*(1+.28*keepNear)}
@@ -45,6 +46,32 @@ export function controlPocketExit(input:Vec,ball:Vec,speed:number,curved:boolean
  }
  const d=Math.max(.025,Math.hypot(x,z))
  const room=clamp(.31-range,0,.13)*1.28
- const pace=curved?clamp((.28+speed*.61+room)*.81,.23,.90):clamp(.33+speed*.79+room,.23,1.14)
+ const pace=curved?clamp((.24+speed*.68+room)*.81,.16,.90):clamp(.147+speed*.87+room*.84,.14,1.14)
  return {x:x/d*pace,z:z/d*pace}
+}
+
+/** Restrain the carrier's velocity around a ball already held nearby.
+ * This never sets a position or writes to the sphere. The tangent remains
+ * playable, so the player can feint without chasing through the ball. */
+export function fineStandVelocity(desired:Vec,ballDelta:Vec,ballVelocity:Vec,gap:number,weight:number,forward:Vec,stick:Vec){
+ if(weight<=0||gap<.02)return desired
+ const rx=ballDelta.x/gap,rz=ballDelta.z/gap
+ const rolling=clamp(ballVelocity.x*rx+ballVelocity.z*rz,-.28,.47)
+ const radial=desired.x*rx+desired.z*rz-rolling
+ // Even on fast heading changes there is room for the lifted toe ahead of
+ // the hips. At the outer edge, stay near the ball rather than running off.
+ const upper=clamp((gap-.365)*6.8,-.25,1.3)
+ const lower=Math.min(upper,clamp((gap-.495)*6.8,-1.3,.24))
+ const adjusted=(clamp(radial,lower,upper)-radial)*weight
+ const x=desired.x+rx*adjusted,z=desired.z+rz*adjusted
+ // Also keep the side the carrier started on. A steady forward thumb
+ // must not slowly turn a tangent into walking around and past the ball.
+ const ahead=ballDelta.x*forward.x+ballDelta.z*forward.z
+ const direct=clamp(stick.x*forward.x+stick.z*forward.z)
+ const plane=.103+.190*ease(direct)
+ const forwardSpeed=x*forward.x+z*forward.z
+ const rollingForward=clamp(ballVelocity.x*forward.x+ballVelocity.z*forward.z,-.24,.47)
+ const cap=rollingForward+clamp((ahead-plane)*7.5,-.21,1.3)
+ const excess=Math.max(0,forwardSpeed-cap)*weight
+ return {x:x-forward.x*excess,z:z-forward.z*excess}
 }

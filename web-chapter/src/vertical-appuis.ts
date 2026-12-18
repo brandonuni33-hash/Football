@@ -38,7 +38,7 @@ export class VerticalAppuis {
  private startYaw=0
  private endYaw=0
  reset(){this.pose.weight=this.pose.phase=this.pose.beats=this.pose.load=0;this.pose.swing=1;this.newBeat=true;this.wasVisible=false;this.strideBend=0;this.clearance=0}
- sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0,turnAware=false,headingRate=0,stanceGuard=false,pivotFeet=false,wantedYaw=yaw,stepRate?:number){
+ sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0,turnAware=false,headingRate=0,stanceGuard=false,pivotFeet=false,wantedYaw=yaw,stepRate?:number,spread=0,firstSupport?:Side){
   const o=this.pose
   const engage=clamp(amount)*(1-ease((Math.hypot(vx,vz)-.69)/.76))
   const previous=o.weight
@@ -57,6 +57,7 @@ export class VerticalAppuis {
    this.wasVisible=false
    this.newBeat=true
   }else if(!this.wasVisible){
+   if(firstSupport)o.swing=firstSupport===1?-1:1
    this.capture(feet,yaw)
    // Continue the clock; source the feet from the live animation when
    // blending back in instead of snapping to an idle start pose.
@@ -79,7 +80,7 @@ export class VerticalAppuis {
    const side=o.swing
    // A stationary foot comes back to the exact same ground mark. With
    // input, take only the travel needed for the slowly advancing pelvis.
-   const width=.106
+   const width=.106+spread
    let dx=0,dz=0
    this.strideBend=0;this.clearance=0
    if(turnAware){
@@ -94,7 +95,7 @@ export class VerticalAppuis {
     const fx=x+vx*seconds*.56,fz=z+vz*seconds*.56
     const oldLat=((a.x-x)*c-(a.z-z)*s)*side
     const oldFore=(a.x-x)*s+(a.z-z)*c
-    const stanceTooNarrow=oldLat<.074||oldLat>.188||Math.abs(oldFore)>.128
+    const stanceTooNarrow=oldLat<.074+spread*.70||oldLat>.188+spread||Math.abs(oldFore)>.128
     const needsTurn=pivotFeet&&Math.abs(angle(forward+side*.065,a.yaw))>.16
     if(speed>.035||stanceTooNarrow||Math.abs(headingRate)>.63||needsTurn){
      let tx=fx+c*side*wide,tz=fz-s*side*wide

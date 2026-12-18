@@ -307,7 +307,7 @@ libre. Un joueur proche peut préparer une récupération, mais n'en prend le
 contrôle qu'après un contact vérifié. Dans le cercle, la correction porte sur
 le déplacement du joueur et la longueur de sa touche ; jamais sur une
 attraction du ballon entre les touches. Un adversaire peut dépouiller le
-porteur. Le gain décroît sur une petite transition après 35 % d'inclinaison ;
+porteur. Le gain décroît sur une petite transition après le seuil du premier cercle ;
 le Sprint et les ateliers de réception n'en héritent pas. Sous Toucher fin, le
 porteur peut se rapprocher légèrement du ballon sans préparer de touche. Seul
 un contact physique de la chaussure produit une micro-poussée ; sa vitesse
@@ -324,3 +324,28 @@ Toucher fin, direction marquée : groupes de trois appuis vers la gauche ou
 quatre vers la droite. L'alternance reste continue, sans réinitialiser
 artificiellement le pied porteur. Le buste s'incline brièvement vers la sortie
 à la fin du groupe, sans impulsion de déplacement ni action sur le ballon.
+
+Toucher fin, mode actuel : la distance du **porteur** est contenue par ses
+appuis et par sa vitesse, autour du ballon et du côté d'où il arrive. Le ballon
+ne reçoit pas de poussée de conduite tant que le bouton est maintenu. Ses
+collisions solides restent actives. Les appuis se posent un peu plus larges,
+sans empêcher les feintes latérales. La reprise de conduite à la libération
+exige un contact à portée. Le verrou se libère sur perte de possession, geste
+hors du premier cercle, Sprint ou relâchement. `?f1=avant` compare l'ancien
+Toucher fin et `HOME=/tmp node tests/fine-stand.mjs` vérifie maintien, stance,
+déplacement latéral, reprise et perte lors d'un duel.
+
+Toucher fin est déclenché par un tap. En mouvement, la fenêtre dure 2,4 s ;
+rester appuyé ne la renouvelle pas. Un nouveau tap annule, et sur place le
+maintien reste possible. L'appui porteur à l'entrée fixe le côté de sortie :
+le droit prépare la gauche, le gauche prépare la droite. La prise de poids et
+l'ouverture du buste annoncent le côté ; en Vue appuis une flèche le rappelle.
+Si le joystick relance dans ce sens sur le dernier appui du groupe, la reprise
+au pied ouvre une légère accélération pendant 0,16 s. Pas de relance ou
+mauvais côté : pas de bonus. La durée de la fenêtre dépend des attributs
+existants Contrôle et Dribble. Le contrôle renforcé vise le tout premier
+déplacement analogique, de la petite zone neutre jusqu'à 22 %, avec une
+transition brève avant la conduite libre actuelle.
+
+`HOME=/tmp node tests/timed-fine.mjs` vérifie le tap tactile, la limite de
+temps, le premier appui et l'activation du bonus après un vrai contact.

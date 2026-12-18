@@ -23,7 +23,7 @@ const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','
 export type LabPose={kind:'slide'|'header'|'chest'|'head'|'knee';weight:number;side?:1|-1}
 export type MotionInput={workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
 import type {FineAccent} from './fine-phrasing'
-export type Frame={fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type Frame={fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -197,7 +197,21 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
     if(joint)joint.quaternion.slerp(neutralFoot,mp.weight)
    }
   }
+  if(frame?.fineGuard){
+   const w=frame.fineGuard
+   hips.position.y-=w*.013
+   arms[0].rotateZ(-w*.058);arms[1].rotateZ(w*.058)
+  }
   const phrase=frame?.fineAccent
+  if(phrase?.side&&phrase.hint>.012){
+   const w=phrase.hint,side=phrase.side*mirror
+   // First show weight over the planted leg, opening the near shoulder
+   // toward the eventual exit without moving the player by itself.
+   hips.position.x-=side*w*.014
+   spine.rotateZ(side*w*.057)
+   chest.rotateY(side*w*.112)
+   arms[side===1?0:1].rotateZ(-side*w*.085)
+  }
   if(phrase?.side&&phrase.weight>.012){
    const w=phrase.weight,side=phrase.side*mirror
    // Keep the planted ankle and the world motion intact: the near shoulder

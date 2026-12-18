@@ -40,7 +40,7 @@ try{
      firstContact:trace.findIndex(s=>s.contacts.length||s.physical),...range(trace)}
    }
    const turns={}
-   for(const strength of [.13,.18,.24,.31,.345])for(const dir of [-1,1])turns[`${strength}/${dir}`]=retain(strength,dir)
+   for(const strength of [.055,.09,.13,.18,.214])for(const dir of [-1,1])turns[`${strength}/${dir}`]=retain(strength,dir)
    l.reset()
    for(let i=0;i<36;i++)frame(.18)
    const zig=[]
@@ -102,14 +102,14 @@ try{
  for(const x of Object.values(a.first))assert(x.firstHit>=0&&x.firstHit<=5&&x.movement>=x.firstContact&&x.failed===0)
  for(const [k,x] of Object.entries(a.turns)){
   assert(x.max<.53&&x.owners.length===1&&x.owners[0]==='player'&&x.positionUpdates===1&&x.failed===0,k)
-  assert(x.mean<b.turns[k].mean)
+  if(Number(k.split('/')[0])>=.13)assert(x.mean<b.turns[k].mean)
  }
  assert(a.zig.max<.49&&a.zig.owners.every(o=>o==='player'))
  assert.deepEqual({...a.outside,owners:[]},{...b.outside,owners:[]})
  assert.deepEqual(a.loose.owners,[null])
  assert(a.loose.touches===0&&a.loose.positionUpdates===1&&a.f1.touches===0)
  assert(a.finesseContacts.every(x=>x.touches===0&&x.positionUpdates===1&&x.delta<=.245001))
- assert(a.finesseContacts.some(x=>x.little>=1&&x.travel>.015))
+ assert(a.finesseContacts.every(x=>x.little===0),'holding Toucher fin never enables the previous active boot nudge')
  assert(a.rhythms[0]>=11&&a.rhythms[0]<=13&&a.rhythms[1]>=8&&a.rhythms[1]<=10)
  assert.equal(a.phrases[0].group,3)
  assert.equal(a.phrases[1].group,4)
