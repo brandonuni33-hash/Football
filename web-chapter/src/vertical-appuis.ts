@@ -33,8 +33,9 @@ export class VerticalAppuis {
  private endZ=0
  private newBeat=true
  private wasVisible=false
- reset(){this.pose.weight=this.pose.phase=this.pose.beats=this.pose.load=0;this.pose.swing=1;this.newBeat=true;this.wasVisible=false}
- sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0){
+ private strideBend=0
+ reset(){this.pose.weight=this.pose.phase=this.pose.beats=this.pose.load=0;this.pose.swing=1;this.newBeat=true;this.wasVisible=false;this.strideBend=0}
+ sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0,turnAware=false,headingRate=0){
   const o=this.pose
   const engage=clamp(amount)*(1-ease((Math.hypot(vx,vz)-.69)/.76))
   const previous=o.weight
@@ -74,7 +75,34 @@ export class VerticalAppuis {
    // input, take only the travel needed for the slowly advancing pelvis.
    const width=.106
    let dx=0,dz=0
-   if(speed>.036){
+   this.strideBend=0
+   if(turnAware){
+    // Solve the landing ahead of the ongoing pelvis turn, not in the old
+    // facing direction. A crossed stance is repaired by the airborne foot,
+    // also when the thumb returns to neutral immediately after a turn.
+    const lead=clamp(headingRate*seconds*.70,-.53,.53)
+    const forward=yaw+lead
+    const c=Math.cos(forward),s=Math.sin(forward)
+    const wide=width+.021*ease((Math.abs(headingRate)-.48)/3.2)
+    const fx=x+vx*seconds*.56,fz=z+vz*seconds*.56
+    const oldLat=((a.x-x)*c-(a.z-z)*s)*side
+    const oldFore=(a.x-x)*s+(a.z-z)*c
+    const stanceTooNarrow=oldLat<.074||oldLat>.188||Math.abs(oldFore)>.128
+    if(speed>.035||stanceTooNarrow||Math.abs(headingRate)>.63){
+     let tx=fx+c*side*wide,tz=fz-s*side*wide
+     const split=((tx-b.x)*c-(tz-b.z)*s)*side
+     const separation=clamp(.142-split,0,.108)
+     tx+=c*side*separation;tz-=s*side*separation
+     dx=tx-a.x;dz=tz-a.z
+     const max=stanceTooNarrow?.27:.038+Math.min(.185,speed*seconds*2.15)+.04*Math.abs(lead)
+     const limit=Math.min(1,max/Math.max(.001,Math.hypot(dx,dz)))
+     dx*=limit;dz*=limit
+     this.strideBend=stanceTooNarrow?.019:Math.min(.015,.033*Math.abs(lead))
+    }
+    if(speed>.04||stanceTooNarrow||Math.abs(headingRate)>.52){
+     a.yaw+=clamp(angle(forward+side*.065,a.yaw),-.74,.74)
+    }
+   }else if(speed>.036){
     const c=Math.cos(yaw),s=Math.sin(yaw)
     const gz=z+vz*seconds*.70-s*side*width
     const gx=x+vx*seconds*.70+c*side*width
@@ -84,15 +112,20 @@ export class VerticalAppuis {
     dx*=bounded;dz*=bounded
    }
    this.endX=a.x+dx;this.endZ=a.z+dz
-   if(speed>.04)a.yaw+=clamp(angle(yaw+side*.065,a.yaw),-.52,.52)
+   if(!turnAware&&speed>.04)a.yaw+=clamp(angle(yaw+side*.065,a.yaw),-.52,.52)
    this.newBeat=false
   }
-  const swingTime=clamp(o.phase/.69)
+  const move=turnAware?ease((Math.hypot(vx,vz)-.055)/.32):0
+  const swingTime=clamp(o.phase/(.69+.080*move))
   const height=Math.pow(Math.sin(Math.PI*swingTime),1.45)
   // Advance horizontally only while airborne, mainly near mid-swing.
   const forward=ease((swingTime-.20)/.64)
   sw.x=lerp(this.startX,this.endX,forward);sw.z=lerp(this.startZ,this.endZ,forward)
-  sw.y=floor+height*lift
+  if(turnAware&&this.strideBend>0){
+   const bend=this.strideBend*height*o.swing
+   sw.x+=Math.cos(sw.yaw)*bend;sw.z-=Math.sin(sw.yaw)*bend
+  }
+  sw.y=floor+height*(lift+.021*move)
   sw.yaw=a.yaw;sw.planted=swingTime>=1
   st.x=b.x;st.z=b.z;st.y=floor;st.yaw=b.yaw;st.planted=true
   o.load=lerp(o.load,-o.swing*(.42+.58*height)*o.weight,1-Math.exp(-dt*22))

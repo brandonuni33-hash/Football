@@ -29,11 +29,12 @@ const adaptive=params.get('dribble')!=='v6'
 const cadenceUpdate=adaptive&&params.get('appuis')!=='v1'
 const bodyMode=cadenceUpdate&&params.get('body')!=='v1.1'
 const verticalMode=bodyMode&&params.get('micro')!=='v1.2'
+const turnAppuis=verticalMode&&params.get('virage')!=='v1.4'
 const sharpFeint=verticalMode&&params.get('feinte')!=='v1.3'
 const shoulderFeint=new ShoulderFeint()
 const vertical=new VerticalAppuis()
 const bodyStyle=new BodyBallDissociation()
-const labTitle=sharpFeint?'FEINTES D’ÉPAULE · V1.4':verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
+const labTitle=turnAppuis&&sharpFeint?'APPUIS EN VIRAGE · V1.5':sharpFeint?'FEINTES D’ÉPAULE · V1.4':verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
 const fineAppuis=new FineAppuis()
 const adapt=new AdaptiveIntent(),tuning={...adaptiveDefaults}
 const controls=new Controls($('lab-pad'),true,adaptive)
@@ -373,7 +374,11 @@ function tick(input:Input){
   else{
    // Keep the dribble simulation and the selected contact surface. Feed a
    // continuous chest direction to the existing rig instead of a velocity snap.
-   const dir=heading.step(step*(shortStep?closeStep.bodyTempo():1)*(delicate?Math.sqrt(tuning.pelvis):1),input.brake?0:stickX,input.brake?0:stickZ,p.vx,p.vz,!!collect||replant)
+   // With low stick and F1, let the planted foot release before the pelvis
+   // gets too far around it. The move vector is still the thumb's.
+   const turnDelta=steer>.12?Math.abs(Math.atan2(Math.sin(Math.atan2(stickX,stickZ)-heading.yaw),Math.cos(Math.atan2(stickX,stickZ)-heading.yaw))):0
+   const turnTempo=turnAppuis&&micro?1-.32*micro.mix*smoothstep(turnDelta,.28,1.42):1
+   const dir=heading.step(step*turnTempo*(shortStep?closeStep.bodyTempo():1)*(delicate?Math.sqrt(tuning.pelvis):1),input.brake?0:stickX,input.brake?0:stickZ,p.vx,p.vz,!!collect||replant)
    p.fx=dir.x;p.fz=dir.z
   }
   actor.root.rotation.set(0,heading.yaw,0,'YXZ')
@@ -504,7 +509,7 @@ function tick(input:Input){
  if(!verticalMode&&profile?.active||input.sprint||input.brake||shielding||ct)fineAppuis.cancel()
  const rhythm=fineAppuis.sample(step,neutralFootwork&&!ct,dist,v,finesse,tuning.cadence,p.x,p.z,rootYaw,ball.x,ball.z,ball.vx,ball.vz)
  const microPose=verticalMode&&!ct?vertical.sample(step,micro?.mix??0,neutralFootwork&&fineAppuis.braced,
-  p.x,p.z,p.vx,p.vz,rootYaw,actor.feet,tuning.cadence,tuning.appuiLift,feint?.unlock??0):undefined
+  p.x,p.z,p.vx,p.vz,rootYaw,actor.feet,tuning.cadence,tuning.appuiLift,feint?.unlock??0,turnAppuis,heading.rate):undefined
  actor.root.position.set(p.x,0,p.z)
  actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,noCarry:verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
  loadedSide=actor.supportSide?.()??0

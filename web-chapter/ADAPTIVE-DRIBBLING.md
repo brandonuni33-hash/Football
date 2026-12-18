@@ -135,3 +135,21 @@ suite adaptative ont un écart maximal de **12 mm** au point d’impact attendu.
   navigateur, pas une mesure de latence ou un test sur iPhone.
 - Rejouer : `HOME=/tmp node tests/shoulder-feint.mjs`,
   `HOME=/tmp node tests/vertical-appuis.mjs`.
+
+## V1.5 · Petits appuis en avançant et virages sous F1
+- Le bassin prend son virage avec l'appui au lieu de prendre toute son avance
+  sur la chaussure chargée. La prochaine repose utilise le cap prévu en fin
+  de pas. Si les pieds sont restés mal placés à la fin du virage, le pied
+  libre se replace **en l'air**, y compris lorsque le pouce revient au centre.
+  Le pied porteur ne reçoit aucune téléportation sur le sol.
+- En avançant doucement, les pieds se lèvent un peu plus et restent visibles
+  plus longtemps pendant le petit pas. À 30 % de stick, l'écart de hauteur
+  mesuré sur le modèle visible passe d'environ 4,7 à 6,8 cm. La levée au neutre,
+  le retour à la foulée normale et le contrôle du ballon ne sont pas modifiés.
+- La suite rejoue en 3D des directions et durées arrondies inspirées du
+  scénario qui posait problème, puis repasse au neutre. Dans ces essais,
+  le croisement des chevilles a disparu sur ce scénario avec et sans ballon.
+  Le test de virages serrés et l'absence de touche automatique sous F1 sont
+  également contrôlés. Le ressenti sur téléphone reste à éprouver.
+- A/B : **Réglages → Comparer les virages V1.4** (`?virage=v1.4`).
+  Tests : `HOME=/tmp node tests/turning-appuis.mjs`.
