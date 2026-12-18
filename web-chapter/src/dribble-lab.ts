@@ -67,6 +67,7 @@ const connectedCarry=params.get('liaison')!=='avant'
 const ballFirst=params.get('suivi')!=='avant'
 const alignImpact=params.get('contact-visuel')!=='avant'
 const continuousLeather=params.get('cuir')!=='avant'
+const pivotOnSteps=params.get('appuis-proches')!=='avant'
 const arcAppuis=new VerticalAppuis()
 const finePhrasing=new FinePhrasing()
 const pivotFeet=turnAppuis&&plantGuard&&params.get('pivot')!=='v1.6'
@@ -251,7 +252,7 @@ let visualSpeed=0,speedFX=0,sprintFrame=false,latestSpeed=0,previousFx=-1
 const groundFlow=document.querySelector<HTMLElement>('#ground-flow')
 let cueUntil=0,cueBeat=-1,cueX=0,cueZ=0,cueMag=0,cueUX=0,cueUZ=0,exitUntil=0,boostUntil=0,fineExits=0
 let firstFineSupport:Side|0=0
-let closeThumbX=0,closeThumbZ=0,fullTurnUntil=0,sideIntentUntil=0
+let closeThumbX=0,closeThumbZ=0,fullTurnUntil=0,sideIntentUntil=0,closePivotUntil=0
 const center=new T.Vector3(),pad=new T.Vector3(),normal=new T.Vector3(),offset=new T.Vector3()
 const focus=new T.Vector3(),eye=new T.Vector3()
 const practice=new URLSearchParams(location.search).has('test')
@@ -264,7 +265,7 @@ function reset(){
  shownImpact=undefined
  stamina=1
  buttonFeints=techCode=techCombo=techCount=0;defenseInUse=false
- closeThumbX=closeThumbZ=fullTurnUntil=sideIntentUntil=0
+ closeThumbX=closeThumbZ=fullTurnUntil=sideIntentUntil=closePivotUntil=0
  astraFrame=undefined;astraBeat=0;astraFeintAt=-2;astraPhaseBefore=0;astraSkin?.reset()
  shielding=false;shieldTime=messageUntil=0;viewDistance=0;hudGap=0;lead.set(0,0,0)
  defense.reset();flight=null;rollSpin=0;labAction=null;gripNow=0;airMemoSerial=-1
@@ -756,7 +757,22 @@ function tick(input:Input){
    const turnTempo=turnAppuis&&micro?1-.32*micro.mix*smoothstep(turnDelta,.28,1.42):1
    const oldYaw=heading.yaw
    const dir=heading.step(step*turnTempo*(shortStep?closeStep.bodyTempo():1)*(delicate?Math.sqrt(tuning.pelvis):1),input.brake?0:stickX,input.brake?0:stickZ,p.vx,p.vz,!!collect||replant)
-   if(plantGuard&&turnAppuis&&freeBody&&micro&&vertical.pose.weight>.16){
+   const tinyTurn=pivotOnSteps&&plantGuard&&nearPossession&&handover==='player'&&!freeBody&&!defensive&&!aerial&&
+    !input.sprint&&!input.brake&&!plan?.strike&&v<.87&&gap<.65&&rawLength<.27
+   if(tinyTurn&&microIntent&&(microTurn||turnDelta>.36))closePivotUntil=time+.10
+   if(tinyTurn&&time<closePivotUntil){
+    // In the inner ring, the root must wait for the next airborne boot.
+    // The limit is in degrees per fixed step, not a filter on the stick.
+    const delta=Math.atan2(Math.sin(heading.yaw-oldYaw),Math.cos(heading.yaw-oldYaw))
+    let open=oldYaw+clamp(delta,-3.85*step,3.85*step)
+    const local=arcAppuis.pose
+    if(local.weight>.31){
+     const stance=local.feet[local.swing===1?1:0]
+     if(stance.planted)open=footLimitedHeading(oldYaw,open,stance.yaw,local.weight*.82)
+    }
+    heading.yaw=stanceHeading(oldYaw,open,actor.feet[0],actor.feet[1],.78)
+    p.fx=Math.sin(heading.yaw);p.fz=Math.cos(heading.yaw)
+   }else if(plantGuard&&turnAppuis&&freeBody&&micro&&vertical.pose.weight>.16){
     heading.yaw=stanceHeading(oldYaw,heading.yaw,actor.feet[0],actor.feet[1],vertical.pose.weight)
     if(pivotFeet&&vertical.pose.weight>.36){
      const support=vertical.pose.feet[vertical.pose.swing===1?1:0]
@@ -1001,7 +1017,10 @@ function tick(input:Input){
  const rhythm=fineAppuis.sample(step,neutralFootwork&&!ct,dist,v,finesse,tuning.cadence,p.x,p.z,rootYaw,ball.x,ball.z,ball.vx,ball.vz)
  const freeMicroPose=verticalMode&&!ct?vertical.sample(step,micro?.mix??0,neutralFootwork&&fineAppuis.braced,
   p.x,p.z,p.vx,p.vz,rootYaw,actor.feet,tuning.cadence,tuning.appuiLift,feint?.unlock??0,turnAppuis,heading.rate,plantGuard&&turnAppuis,pivotFeet,steer>.12?Math.atan2(stickX,stickZ):rootYaw,nearPossession&&freeBody?tuning.fineSteps:undefined,.059*Math.max(fineStanding,anchor?.83:0),firstFineSupport||undefined,anchor):undefined
- const quietArc=arcAppuis.sample(step,microTurn?.95:0,false,p.x,p.z,p.vx,p.vz,rootYaw,actor.feet,.78,.014,0,true,heading.rate,true,true,Math.atan2(ux,uz))
+ const closePivot= pivotOnSteps&&time<closePivotUntil&&!freeBody&&!input.sprint&&!plan?.strike&&handover==='player'
+ const arcMix=closePivot?Math.max(microTurn?.95:0,.74):microTurn?.95:0
+ const quietArc=arcAppuis.sample(step,arcMix,false,p.x,p.z,p.vx,p.vz,rootYaw,actor.feet,closePivot?.88:.78,.014,0,true,
+  closePivot?clamp(heading.rate,-3.85,3.85):heading.rate,true,true,Math.atan2(ux,uz))
  const microPose=freeMicroPose??quietArc
  const phrasing=nearPossession?finePhrasing.sample(step,!!freeMicroPose&&freeBody&&!input.sprint,
   ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw),vertical.pose.beats,vertical.pose.phase,vertical.pose.weight,
@@ -1438,6 +1457,11 @@ async function start(){
      render(step);samples.push({t:time,gap:lastGap,left:astraSkin?.touchGap(ballMesh.position,1),right:astraSkin?.touchGap(ballMesh.position,-1),touches:events.length})
     }}
     return {samples,state:snapshot()}},
+   turnAudit:(inputs:Input[])=>inputs.map(input=>{
+    tick(input);const feet=actor.feet
+    return {yaw:heading.yaw,x:player.x,z:player.z,gap:lastGap,bx:ball.x,bz:ball.z,pace:Math.hypot(player.vx,player.vz),contact:events.length,
+     feet:feet.map(f=>[f.x,f.y,f.z]),loadedSide,carrier:handover}
+   }),
    feintAudit:(side:1|-1,frames:number)=>{const out=[]
     for(let i=0;i<frames;i++){tick({x:0,z:0,techFeint:i===0?side:undefined});render(step)
      out.push({time,lean:shoulderFeint.pose.lean,clip:astraFrame,bodyFeints:buttonFeints,ball:{...ball},touches:events.length,
