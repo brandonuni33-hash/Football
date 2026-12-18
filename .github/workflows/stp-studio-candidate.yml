@@ -1,0 +1,42 @@
+name: STP Studio candidate
+on:
+  push:
+    branches: [feature/stp-unified-engine-studio-v1]
+    paths: ['web-chapter/**', '.github/workflows/stp-studio-candidate.yml']
+  pull_request:
+    paths: ['web-chapter/src/stp-engine/**', 'web-chapter/public/stp-registry/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web-chapter
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web-chapter/package-lock.json
+      - run: npm ci
+      - name: Keep candidate publications separate from stable
+        shell: bash
+        run: |
+          pinned=web-chapter/public/stp-registry/stable.json
+          if git cat-file -e "HEAD^:$pinned" 2>/dev/null; then
+            git show "HEAD^:$pinned" | cmp - public/stp-registry/stable.json ||
+            { echo "Stable requires a separately reviewed release." >&2; exit 1; }
+          fi
+      - run: sh scripts/build-unified-studio.sh
+      - run: node --import tsx --test tests/dual-analog.ts
+      - run: node tests/stp-studio-flow.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stp-studio-candidate
+          path: web-chapter/dist

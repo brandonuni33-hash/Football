@@ -20,6 +20,8 @@ import {LimbColliders,configureLimbCollisionGroups} from './limb-colliders'
 import {createLabBallMaterial} from './lab-ball-surface'
 import {LabPacing,driveLabSteps} from './lab-pacing'
 import {LabProfiler,attachProfiler,type Isolation} from './lab-profiler'
+import {readRegistry,selectAssets,type Selection} from './stp-engine/registry'
+import {loadPlayable} from './stp-engine/playable'
 import {poseBuffer} from './pose-buffer'
 import {Shoulder} from './shoulder'
 import {Duel} from './duel'
@@ -1311,10 +1313,44 @@ function render(dt:number,alpha=1){
  profiler?.end('hud',hudAt)
 }
 let chest:T.Object3D
+let studioSelection:Selection|undefined
+async function startAstra(){
+ if(params.get('skin')==='proxy')return undefined
+ if(params.has('stp')){
+  const requested=params.get('canal')
+  try{
+   if(requested&&requested!=='stable'&&requested!=='candidate')throw Error('Canal non jouable')
+   const channel=requested==='candidate'?'candidate':'stable'
+   studioSelection=selectAssets(await readRegistry(channel),params.get('joueur'),params.get('pack'))
+   if(params.has('revision')&&params.get('revision')!==studioSelection.actor.version||params.has('revisionPack')&&params.get('revisionPack')!==(studioSelection.pack?.version??'none'))throw Error('Version épinglée absente du catalogue')
+   const visual=await loadPlayable(studioSelection)
+   canvas.dataset.stpAsset=studioSelection.actor.id
+   canvas.dataset.stpPack=studioSelection.pack?.id??'none'
+   canvas.dataset.stpChannel=channel
+   return visual
+  }catch(error){
+   canvas.dataset.stpRejected=error instanceof Error?error.message:'Ressource indisponible'
+   studioSelection=undefined
+   canvas.dataset.stpAsset='yanis-studio-05';canvas.dataset.stpPack='embedded';canvas.dataset.stpChannel='stable'
+   return loadAstraSkin(true,true)
+  }
+ }
+ return loadAstraSkin(newYanis,latestAstra).catch(()=>latestAstra?loadAstraSkin(true):undefined)
+}
+function studioTools(){
+ if(!params.has('stp'))return
+ const bar=document.querySelector('.toolbar'),back=document.createElement('a')
+ back.href='/studio/'+location.search;back.textContent='Retour Studio';back.className='stp-return'
+ if(bar)bar.prepend(back)
+ const text=canvas.dataset.stpRejected?'Ressource refusée · version stable chargée':studioSelection?
+  studioSelection.actor.name+' · '+(studioSelection.pack?.name??'sans pack'):'Yanis · version stable'
+ const label=document.createElement('span');label.className='stp-runtime-label';label.textContent=text;bar?.append(label)
+ if(params.get('atelier')==='duel')$('duel').click()
+}
 async function start(){
  await R.init()
  const [, , master]=await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true),
-  params.get('skin')==='proxy'?Promise.resolve(undefined):loadAstraSkin(newYanis,latestAstra).catch(()=>latestAstra?loadAstraSkin(true):undefined)])
+  startAstra()])
  setQuality('auto')
  actor=createActor(0,{skin:2,hair:2,number:10,training:true})
  scene.add(actor.root);footJoints=['left_foot','right_foot'].map(n=>actor.root.getObjectByName(n)!);poses.push(poseBuffer(actor.root));chest=actor.root.getObjectByName("chest")!
@@ -1369,6 +1405,7 @@ async function start(){
   $('camera').textContent=wide?'Vue large':detailView?'Vue appuis':'Vue proche'}
  $('quality').onclick=()=>setQuality(quality==='auto'?'fluid':quality==='fluid'?'sharp':'auto')
  $('slow').onclick=()=>{slow=slow===1?.5:slow===.5&&bodyMode?.25:1;$('slow').textContent=slow===1?'1×':slow===.5?'0,5×':'0,25×'}
+ studioTools()
  if(practice){
   Object.assign(window,{__lab:{
    reset,setWorkshop,serveNew,controlOwner:(owner:boolean)=>{handover=owner?'player':null;controls.setLabPossession(owner)},ballProbe:(x:number,z:number,vx:number,vz:number)=>{
