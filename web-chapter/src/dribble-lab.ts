@@ -1,4 +1,4 @@
-import {strongFootGrip,gripStrength,shotProfile,strikeVelocity,strikeLabels,curveImpulse,type StrikeStyle} from './ball-actions'
+import {strongFootGrip,gripStrength,shortCarryExit,shotProfile,strikeVelocity,strikeLabels,curveImpulse,type StrikeStyle} from './ball-actions'
 import {LabDefense,type DefenseContact} from './lab-defense'
 import {solveAerialContact,type AerialKind} from './lab-aerial'
 import {footLimitedHeading,stanceHeading} from './stance-heading'
@@ -41,6 +41,7 @@ const bodyMode=cadenceUpdate&&params.get('body')!=='v1.1'
 const verticalMode=bodyMode&&params.get('micro')!=='v1.2'
 const turnAppuis=verticalMode&&params.get('virage')!=='v1.4'
 const skillDrills=adaptive&&params.get('drills')!=='v1.7'
+const legacyCarry=params.get('conduite')==='avant'
 const pivotFeet=turnAppuis&&plantGuard&&params.get('pivot')!=='v1.6'
 const sharpFeint=verticalMode&&params.get('feinte')!=='v1.3'
 const shoulderFeint=new ShoulderFeint()
@@ -104,7 +105,7 @@ let workshop:LabControlsMode='adaptive',rollSpin=0,flight=null as {kind:AerialKi
 let airSerial=0,airMemo=new T.Vector3(),airMemoSerial=-1
 let gripNow=0,labAction:null|{kind:string;time:number;vx:number;vy:number;vz:number;spin?:number;error?:number}=null
 const actionBallPrevious=new T.Vector3(),aerialSurface=new T.Vector3()
-type Plan={strike?:StrikeStyle;defense?:DefenseContact;resume?:boolean;adaptive?:boolean;receive?:ReceiveGesture,cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
+type Plan={tight?:number;strike?:StrikeStyle;defense?:DefenseContact;resume?:boolean;adaptive?:boolean;receive?:ReceiveGesture,cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
 type Hit={action?:string;intentionalFine?:boolean;exit?:number;pivot:boolean,time:number,side:Side,surface:Surface,error:number,alignment:number,gap:number,speed:number,deltaV:number}
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
@@ -308,7 +309,9 @@ function tick(input:Input){
   plan=null;collect=recovery=0;inside=0;cooldown=0
  }
  const noGather=freeBody||resume||defensive||aerial
- const gripWanted=skillDrills&&!noGather&&!receiveMode&&!input.sprint&&!input.brake&&!input.shield&&!rival?.carrying?gripStrength(microMagnitude):0
+ const carryAssist=skillDrills&&!noGather&&!receiveMode&&!input.sprint&&!input.brake&&!input.shield&&!rival?.carrying?gripStrength(microMagnitude):0
+ const gripWanted=legacyCarry?carryAssist:0
+ const tightAssist=!legacyCarry&&desiredSpeed>.06?carryAssist:0
  if(gripWanted>.74&&plan&&!plan.hit&&!plan.strike&&!plan.receive&&!plan.defense)plan=null
  const gait=profile?.gait
  if(gait&&flex&&flex.pose.weight>.025){
@@ -359,7 +362,7 @@ function tick(input:Input){
  }
  // A short preparation step, not a displacement or a force on the ball.
  // If a reachable ball is about to be overrun, shorten the stride during gathering.
- if(!noGather&&!delicate&&desiredSpeed>0&&gap<.9&&gap>.20){
+ if(!tightAssist&&!noGather&&!delicate&&desiredSpeed>0&&gap<.9&&gap>.20){
   // When the stick changes direction near the ball, finish the current step
   // towards it before planting. The stored stick direction still controls the kick.
   const approachX=gapX/gap,approachZ=gapZ/gap
@@ -380,7 +383,7 @@ function tick(input:Input){
  recovery=Math.max(0,recovery-step)
  const dot=(gapX*ux+gapZ*uz)/Math.max(.01,gap)
  const recent=time-(events.at(-1)?.time??-10)<1.1
- if(!noGather&&!delicate&&!receiving&&!recovery&&!collect&&desiredSpeed>.15&&dot<-.32&&gap<1.01&&
+ if(!tightAssist&&!noGather&&!delicate&&!receiving&&!recovery&&!collect&&desiredSpeed>.15&&dot<-.32&&gap<1.01&&
     (recent||gap<.55)&&gapX*p.fx+gapZ*p.fz>0){
   entrySpeed=speed;collect=.85
   if(plan&&!plan.hit)plan=null
@@ -394,7 +397,7 @@ function tick(input:Input){
    targetSpeed=clamp(rolling+(gap-.38)*6,0,Math.max(2.4,speed+.45))
   }
  }
- if(sideChange&&!collect&&!delicate){
+ if(sideChange&&!collect&&!delicate&&!tightAssist){
   // Take a short step towards the moving ball before pushing off across the old path.
   const approach=Math.max(.12,gap)
   moveX=gapX/approach;moveZ=gapZ/approach
@@ -404,7 +407,7 @@ function tick(input:Input){
  }
  // Reversing the stick during the previous pivot must not send the torso
  // away from a ball still travelling on the previous line.
- const replant=!noGather&&!delicate&&recent&&desiredSpeed>.15&&gap<1.04&&gap>.22&&
+ const replant=!tightAssist&&!noGather&&!delicate&&recent&&desiredSpeed>.15&&gap<1.04&&gap>.22&&
    (dot<-.2||alongPath<-.5)&&!collect&&time-events.at(-1)!.time>.08
  if(replant){
   const approach=Math.max(.15,gap)
@@ -550,22 +553,29 @@ function tick(input:Input){
   // touch: an unreachably far ball falls through to ordinary free pursuit.
   const resumeTouch=resume&&dist<clamp(.47+.035*v,.47,.59)&&dist>.17&&forward>-.19&&
     (dot>-.45||dist<.43)&&((p.vx-ball.vx)*dx+(p.vz-ball.vz)*dz>-.48||dist<.39)
-  if(resumeTouch||(delicate&&!collect?shortTouch:acceptable)){
+  // Prepare a short touch only while the player is moving toward a reachable
+  // ball or turning across it. Never try to retrieve a ball the thumb left behind.
+  const radial=along/Math.max(.05,dist)
+  const tightReach=.43+.075*clamp(v,0,1.3)+.030*(1-tightAssist)
+  const tightTouch=tightAssist>0&&!stopping&&!collect&&dist>.17&&dist<tightReach&&
+   forward>-.18&&radial>-.19&&speedBall<Math.max(1.05,v+.73)&&
+   (dist<.34||radial>.35||sideChange||closing>.06)
+  if(resumeTouch||(tightAssist>0?tightTouch:(delicate&&!collect?shortTouch:acceptable))){
    const cut=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
    // Reach across the body only if the ball is close to the preferred boot.
    const weak=lateral*preferred<-.125 || (!sideChange&&Math.abs(lateral)<.12 && cut*preferred<-.68)
    const legacyFoot:Side=transfer||(weak?(preferred===1?-1:1):preferred)
    const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
-   const useAdaptive=(delicate||resumeTouch)&&!collect&&!stopping
+   const useAdaptive=(delicate||resumeTouch||tightTouch)&&!collect&&!stopping
    const previousTouch=events.at(-1)
    const boot=useAdaptive?chooseBoot({lateral,forward,exit:turn,back:ux*Math.sin(rootYaw)+uz*Math.cos(rootYaw),preferred,
-    support:loadedSide,last:previousTouch?.side??0,lastAge:time-(previousTouch?.time??-10),speed:v,gap:dist,fine:finesse,precision:labCapability.precision,weakFoot:labCapability.weakFoot}):undefined
+    support:loadedSide,last:previousTouch?.side??0,lastAge:time-(previousTouch?.time??-10),speed:v,gap:dist,fine:finesse,precision:labCapability.precision,weakFoot:labCapability.weakFoot,strongBias:tightTouch?tightAssist:0}):undefined
    const side=boot?.side??legacyFoot
    const hook=collect&&!transfer&&entrySpeed>1.8&&turn*side>-.38
-   const chosen=boot?.surface==='sole'&&stopAutoSole&&(resumeTouch||!requestedSole(!!profile?.fineRequested,profile?.m??0,ux*Math.sin(rootYaw)+uz*Math.cos(rootYaw)))?'inside':boot?.surface
+   const chosen=tightTouch&&boot?.surface==='sole'?'inside':boot?.surface==='sole'&&stopAutoSole&&(resumeTouch||!requestedSole(!!profile?.fineRequested,profile?.m??0,ux*Math.sin(rootYaw)+uz*Math.cos(rootYaw)))?'inside':boot?.surface
    const surface:Surface=chosen??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces')
    const spec=bootSurface(side,surface)
-   plan={resume:resumeTouch,adaptive:useAdaptive,cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
+   plan={tight:tightTouch?tightAssist:undefined,resume:resumeTouch,adaptive:useAdaptive,cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
   }
  }
  let ct:ContactTarget|undefined
@@ -587,12 +597,12 @@ function tick(input:Input){
     const follow=plan.adaptive?Math.min(.73,v+.12):plan.pivot?1.9:v+.32
     plan.point.x+=plan.dirX*follow*step;plan.point.z+=plan.dirZ*follow*step
    }
-   const release=plan.strike?.072:plan.defense?.023:plan.adaptive?.012:plan.receive?plan.receive==='pull'?.09:plan.receive==='cushion'?.045:.064:sole&&stopping&&!stopAutoSole?.55:sole&&recovery?.075:plan.cut?.045:.025
+   const release=plan.tight?.016:plan.strike?.072:plan.defense?.023:plan.adaptive?.012:plan.receive?plan.receive==='pull'?.09:plan.receive==='cushion'?.045:.064:sole&&stopping&&!stopAutoSole?.55:sole&&recovery?.075:plan.cut?.045:.025
    const weight=1-smoothstep(plan.hold,release,release+(plan.adaptive?.075:.115))
-   if(weight<=0){cooldown=plan.adaptive?.055/Math.max(.4,profile?.gait.cadence??1):.035;plan=null}
+   if(weight<=0){cooldown=plan.tight?.021:plan.adaptive?.055/Math.max(.4,profile?.gait.cadence??1):.035;plan=null}
    else ct={receive:plan.receive,sweep:plan.receive?0:plan.hit?-smoothstep(plan.hold,0,.115):1-smoothstep(plan.age,0,.083),cut:plan.cut,pivot:plan.pivot||plan.receive==='cushion'||plan.receive==='shield',side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
   }else{
-   if(!plan.receive&&!plan.strike&&!plan.defense&&(stopping&&plan.surface!=='sole' || !plan.adaptive&&!collect&&!stopping&&plan.surface==='sole'||plan.adaptive&&!plan.resume&&!delicate)){plan=null}
+   if(!plan.receive&&!plan.strike&&!plan.defense&&(stopping&&plan.surface!=='sole' || !plan.adaptive&&!collect&&!stopping&&plan.surface==='sole'||plan.tight&&(!tightAssist||dist>.55||(dx*ux+dz*uz)/Math.max(.05,dist)<-.28)||plan.adaptive&&!plan.tight&&!plan.resume&&!delicate)){plan=null}
    else {
     if(!plan.receive&&!plan.strike&&!plan.defense&&!stopping&&!collect){
      if(plan.dirX*ux+plan.dirZ*uz<-.35){
@@ -608,7 +618,7 @@ function tick(input:Input){
       plan.yaw=bootSurface(plan.side,plan.surface).yaw
      }
     }
-    const prep=smoothstep(plan.age,0,plan.strike?.110:plan.defense?.082:plan.adaptive?.064:plan.cut?.098:.083)
+    const prep=smoothstep(plan.age,0,plan.strike?.110:plan.defense?.082:plan.tight?.052:plan.adaptive?.064:plan.cut?.098:.083)
     // Only predict during preparation; at impact aim at the actual ball.
     const lead=(1-prep)*.035
     if(plan.receive&&attempt&&(plan.age<.09||dist>.305&&time-attempt.intentAt<.037)){
@@ -675,6 +685,11 @@ function tick(input:Input){
     tvx=touch.x;tvz=touch.z
     receiveReport={kind:touch.zone,gesture:touch.gesture,surface:plan.surface,timing:touch.timing,offset:timingOffset,speed:Math.hypot(tvx,tvz),risk:touch.risk,vx:tvx,vz:tvz,time,prep:touch.prep,side:plan.side,gap:dist,error,alignment}
     plan.dirX=tvx/Math.max(.01,receiveReport.speed);plan.dirZ=tvz/Math.max(.01,receiveReport.speed)
+   }else if(plan.tight){
+    const exit=shortCarryExit({dirX:plan.dirX,dirZ:plan.dirZ,dx,dz,playerSpeed:v,desiredSpeed,
+     assist:tightAssist,strongSide:preferred,lateral,rightX:Math.cos(rootYaw),rightZ:-Math.sin(rootYaw),
+     power:tuning.power,distance:tuning.distance})
+    tvx=exit.x;tvz=exit.z
    }else if(plan.adaptive&&profile&&!(plan.resume&&input.sprint)){
     const pull=plan.surface==='sole'
     const pace=softRelease(profile,v,tuning,labCapability,plan.side!==preferred,plan.cut,dist)*(pull?1.06:1)
@@ -859,7 +874,7 @@ function render(dt:number,alpha=1){
  const v=Math.hypot(player.vx,player.vz)
  const gapText=lastGap.toFixed(2).replace('.',',')+' m'
  if($('gap').textContent!==gapText)$('gap').textContent=gapText
- const pace=gripNow>.67?'Pied fort':bodyStyle.held&&v>.34?'Corps libre':shielding?'Protection':v<.065?(cadenceUpdate&&finesse>.35&&lastGap<.86?'Appuis sur place':'Arrêt'):finesse>.35?'Toucher fin':v<.68&&adaptive&&!receiveMode?'Micro-appuis':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
+ const pace=gripNow>.67||plan?.tight&&plan.tight>.67?'Pied fort':bodyStyle.held&&v>.34?'Corps libre':shielding?'Protection':v<.065?(cadenceUpdate&&finesse>.35&&lastGap<.86?'Appuis sur place':'Arrêt'):finesse>.35?'Toucher fin':v<.68&&adaptive&&!receiveMode?'Micro-appuis':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
  if($('pace').textContent!==pace)$('pace').textContent=pace
 }
 let chest:T.Object3D

@@ -77,7 +77,7 @@ export type TweakGait=AdaptiveFrame['gait']
 /** Chooses a reachable boot and a contact surface in body-relative coordinates.
  * It returns intent only; never moves a bone or writes to Rapier. */
 export function chooseBoot(a:{lateral:number;forward:number;exit:number;back:number;preferred:Side;support:Side|0;
- last:Side|0;lastAge:number;speed:number;gap:number;fine:number;precision:number;weakFoot:number}):{side:Side;surface:Surface}{
+ last:Side|0;lastAge:number;speed:number;gap:number;fine:number;precision:number;weakFoot:number;strongBias?:number}):{side:Side;surface:Surface}{
  const retreat=a.back<-.52&&a.gap<.46&&a.speed<1.38&&a.forward>-.13
  let chosen:{side:Side;surface:Surface}={side:a.preferred,surface:'laces'},best=-Infinity
  for(const side of [a.preferred,-a.preferred as Side]){
@@ -88,7 +88,7 @@ export function chooseBoot(a:{lateral:number;forward:number;exit:number;back:num
   const crossed=Math.max(0,-a.lateral*side-.055)*4.5
   const supportCost=side===a.support?.31:0
   const recoverCost=side===a.last?clamp((.29-a.lastAge)/.29)*.32:0
-  const score=-reachCost-crossed-supportCost-recoverCost+(side===a.preferred?.13:.10*a.weakFoot-.09)
+  const score=-reachCost-crossed-supportCost-recoverCost+(side===a.preferred?.13+.32*(a.strongBias??0):.10*a.weakFoot-.09)
   if(score<=best)continue
   best=score
   const threshold=.43-.16*a.fine-.09*a.precision

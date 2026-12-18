@@ -6,7 +6,7 @@ const ease=(v:number)=>{const a=clamp(v);return a*a*(3-2*a)}
 export function gripStrength(stick:number){
  return stick<=.10?0:ease((stick-.10)/.06)*(1-ease((stick-.23)/.33))
 }
-/** Slight stick: soft proximity impulse towards the strong boot, not a weld.
+/** Legacy comparison only: soft proximity impulse towards the strong boot, not a weld.
  * High stick, sprint, air, away/fast ball and F1 are entirely free. */
 export function strongFootGrip(p:GripActor,b:GripBall,side:Side,stick:number,dt:number){
  const strength=gripStrength(stick)
@@ -48,4 +48,24 @@ export function curveImpulse(spin:number,vx:number,vz:number,ground:boolean,dt:n
  const len=Math.hypot(vx,vz)
  const force=spin*Math.min(len,14)*(ground?.029:.055)*dt
  return {dx:-vz/Math.max(.01,len)*force,dz:vx/Math.max(.01,len)*force,spin:spin*Math.exp(-(ground?2.45:1.04)*dt)}
+}
+
+/** Pace and direction of a verified touch only. Never called between contacts. */
+export function shortCarryExit(a:{dirX:number;dirZ:number;dx:number;dz:number;playerSpeed:number;desiredSpeed:number;
+ assist:number;strongSide:Side;lateral:number;rightX:number;rightZ:number;power:number;distance:number}){
+ const gap=Math.max(.001,Math.hypot(a.dx,a.dz)),rx=a.dx/gap,rz=a.dz/gap
+ const steer=(1-a.assist)*.29
+ const speed=Math.max(a.playerSpeed,Math.min(a.desiredSpeed,a.playerSpeed+.27))
+ const clearance=Math.max(0,Math.min(.11,(.38-gap)*.6))
+ const pace=Math.max(.24,(speed*(.61+steer)+.27+steer+clearance)*a.power*Math.min(1.22,Math.max(.78,a.distance)))
+ // Strong-side preference is only an aiming hint on straight touches.
+ const answer=Math.abs(a.dirX*a.rightX+a.dirZ*a.rightZ)<.30
+ const lane=answer?Math.max(-.14,Math.min(.14,(a.strongSide*.128-a.lateral)*1.10))*a.assist:0
+ let x=a.dirX+a.rightX*lane,z=a.dirZ+a.rightZ*lane
+ // Remove only the component that would send the ball back at the player's body.
+ // For a right-angle cut the tangent stays intact.
+ const inward=Math.min(0,x*rx+z*rz)
+ x-=rx*inward;z-=rz*inward
+ const size=Math.hypot(x,z)
+ return size<.001?{x:0,z:0}:{x:x/size*pace,z:z/size*pace}
 }

@@ -12,7 +12,7 @@ try{
  const err=[]
  page.on('pageerror',e=>err.push(String(e)))
  page.on('response',r=>{if(r.status()>=400)err.push(r.status()+' '+r.url())})
- await page.goto(server.resolvedUrls.local[0]+'lab.html?test')
+ await page.goto(server.resolvedUrls.local[0]+'lab.html?test&conduite=avant')
  await page.waitForFunction(()=>window.__lab)
  const r=await page.evaluate(()=>{
   const l=window.__lab,z={x:0,z:0}, results={ground:{},aerial:{},defense:{}}

@@ -244,3 +244,17 @@ suite adaptative ont un écart maximal de **12 mm** au point d’impact attendu.
 - La frappe visuelle utilise l’impact de référence à l’image 43 (30 i/s), puis se recale sur le contact réel. Le personnage est exporté à un niveau de détail mobile : 66 397 triangles sur le GLB, 3 792 616 octets ; les vêtements, textures et le skinning restent ceux de la source, avec une géométrie allégée.
 - Sources exportables depuis Blender : sélectionner l’armature + les maillages enfants pour le GLB statique (sans témoins), puis l’armature seule pour les actions, en appliquant les réglages de détail mobile sur une copie. `scripts/pack-astra-mobile.py` assemble les couches et allège les textures, après contrôle de la pose de référence de chaque os partagé.
 - `?yanis=v1` permet de retrouver Yanis précédent avec la boucle fluide. Tests : `HOME=/tmp node tests/astra05.mjs`, puis ateliers, pivots, réception et cadence. Pas de mesure iPhone physique.
+
+### Conduite serrée par contacts (Lab)
+Le réglage par défaut remplace le rappel continu du ballon par un biais de
+sélection du pied et une sortie courte au contact vérifié (surface, distance et
+alignement). À faible inclinaison, le pied fort est préféré si atteignable ;
+le pied opposé reste disponible si la balle est de son côté. La sortie ne
+pointe pas vers le centre du joueur. Entre les touches, seules les forces
+physiques existantes s'appliquent. Un retour du joystick opposé à la course ne
+ramène pas le ballon : le plan se coupe si le ballon reste derrière la
+direction demandée. Protection, réception, sprint et Toucher fin conservent
+leurs règles. `?conduite=avant` sélectionne l'ancien modèle pour comparaison.
+
+Test navigateur : `HOME=/tmp node tests/short-carry.mjs` (écarts, coupe 90°,
+demi-tour, ballon qui s'éloigne, dissociation F1 et invariance du sprint).
