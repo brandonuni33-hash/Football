@@ -12,7 +12,7 @@ import { reactToBodyFeint } from './lab/footwork.js'
 
 export type Input = {
   x:number,z:number,aimX?:number,aimZ?:number,sprint?:boolean,shield?:boolean,brake?:boolean,fine?:boolean,
-  pass?:boolean,shoot?:boolean,feint?:boolean,call?:boolean,tackle?:boolean
+  pass?:boolean,shoot?:boolean,feint?:boolean,call?:boolean,tackle?:boolean,slide?:boolean,jockey?:boolean,intercept?:boolean,header?:boolean,cushion?:boolean
 }
 export type Action = 'idle'|'walk'|'run'|'sprint'|'brake'|'turn'|'dribble'|'pass'|'shoot'|'shield'|'tackle'|'feint'|'save'|'control'
 type Team = 0|1

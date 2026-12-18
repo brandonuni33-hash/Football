@@ -60,3 +60,11 @@
 #dribble-config button{cursor:pointer;background:#242f42;border:1px solid #536078;border-radius:8px}
 #lab-pad:has(button[data-act=fine]) .stp-keys span:nth-child(n){display:inline-block}
 .receiving #lab-pad .stp-buttons button[data-act=fine]{display:none}
+#skills-panel{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(57px,calc(env(safe-area-inset-top) + 52px));z-index:16;width:min(330px,90vw);padding:12px;max-height:calc(100dvh - 74px);overflow:auto;touch-action:pan-y;background:#192130ee;border:1px solid #576075;border-radius:12px}
+#skills-panel[hidden],#skills-panel [hidden]{display:none}
+#skills-panel label{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:14px}
+#skills-panel select{min-width:145px;background:#232f43;color:#fff4df;border:1px solid #667891;border-radius:5px;padding:5px}
+#skills-panel button{cursor:pointer;background:#303c50;color:#ffe1a0;border:1px solid #697b94;border-radius:9px;padding:7px 10px;margin-bottom:5px}
+#skills-panel small{display:block;color:#bbc9dd;margin:4px 0 7px;font-size:12px}
+#lab-pad[data-lab-mode]:not([data-lab-mode=adaptive]) .stp-keys span:nth-child(n){display:inline-block}
+@media(min-aspect-ratio:3/2){.toolbar{flex-wrap:wrap;row-gap:2px}}

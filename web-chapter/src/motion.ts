@@ -20,8 +20,9 @@ const gait:Record<string,[number,number]>={
 const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
-export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
-export type Frame={preserveFoot?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type LabPose={kind:'slide'|'header'|'chest'|'head'|'knee';weight:number;side?:1|-1}
+export type MotionInput={workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
+export type Frame={workshopPose?:LabPose,preserveFoot?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -180,6 +181,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   info.mirror=mirror
   info.boot=p?.boot
   info.training=frame?.training
+  info.workshopPose=frame?.workshopPose
   info.adaptive=tweak
   info.microPose=frame?.contact?undefined:frame?.microPose
   if(info.microPose){
@@ -287,6 +289,22 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
    neck.rotateY(lean*.14)
    arms[0].rotateZ(Math.max(0,-lean)*.37+load*2)
    arms[1].rotateZ(-Math.max(0,lean)*.37-load*2)
+  }
+  const special=frame?.workshopPose
+  if(special?.kind==='slide'){
+   const w=special.weight
+   hips.position.y-=w*.34;hips.position.z-=w*.15
+   spine.rotateX(-w*.68);chest.rotateZ(w*.17)
+   arms[0].rotateZ(-w*.61);arms[1].rotateZ(w*.41)
+  }else if(special?.kind==='knee'){
+   hips.position.y-=special.weight*.029
+   hips.position.x-=(special.side??-1)*special.weight*.036
+   spine.rotateZ((special.side??-1)*special.weight*.084)
+  }else if(special){
+   const w=special.weight
+   chest.rotateX((special.kind==='header'?.17:-.13)*w)
+   neck.rotateX((special.kind==='header'?.15:-.08)*w)
+   hips.position.y-=w*.019
   }
   let gaze=0
   if(info.ball){

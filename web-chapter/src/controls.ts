@@ -3,15 +3,19 @@ import './controls.css'
 import type { Input, Match } from './sim'
 
 type Shot = 'pass' | 'shoot'
-type Hold = 'sprint' | 'shield' | 'brake' | 'fine'
-type Button = Shot | Hold | 'call' | 'tackle' | 'feint'
-type Mode = 'adaptive' | 'training' | 'attack' | 'support' | 'defend' | 'free'
+type Hold = 'sprint' | 'shield' | 'brake' | 'fine' | 'jockey'
+type Button = Shot | Hold | 'call' | 'tackle' | 'feint' | 'slide' | 'intercept' | 'header' | 'cushion'
+export type LabControlsMode='adaptive'|'finish'|'lab-defense'|'aerial'
+type Mode = LabControlsMode | 'training' | 'attack' | 'support' | 'defend' | 'free'
 const labels: Record<Button, string> = {
   pass:'Passe', shoot:'Tir', call:'Appel', tackle:'Tacle', feint:'Feinte',
-  shield:'Protéger', brake:'Freiner', sprint:'Sprint', fine:'Toucher fin',
+  shield:'Protéger', brake:'Freiner', sprint:'Sprint', fine:'Toucher fin',jockey:'Crabe',slide:'Glissé',intercept:'Intercepter',header:'Tête',cushion:'Amortir',
 }
 const layouts: Record<Mode, (Button | null)[]> = {
   adaptive:['sprint','shield','fine','brake',null],
+  finish:['sprint','pass','shoot','fine',null],
+  'lab-defense':['slide','jockey','tackle','intercept',null],
+  aerial:['sprint','cushion','header',null,null],
   training:['sprint','shield',null,'brake',null],
   attack: ['sprint','pass','shoot','shield','feint'],
   support:['sprint','call',null,'shield',null],
@@ -19,11 +23,11 @@ const layouts: Record<Mode, (Button | null)[]> = {
   free:   ['sprint','pass','shoot','brake',null],
 }
 const tapKeys: Record<string, Button> = {
-  KeyJ:'pass', KeyK:'shoot', KeyL:'feint', Space:'tackle', KeyE:'call',
+  KeyJ:'pass', KeyK:'shoot', KeyL:'feint', Space:'tackle', KeyE:'call',KeyV:'slide',KeyB:'intercept',KeyH:'header',KeyU:'cushion',
 }
 const heldKeys = new Set([
   'KeyA','KeyS','KeyW','KeyD','ArrowLeft','ArrowUp','ArrowDown','ArrowRight',
-  'ShiftLeft','ShiftRight','KeyF','KeyC','KeyR','F1',
+  'ShiftLeft','ShiftRight','KeyF','KeyC','KeyR','F1','KeyG',
 ])
 
 /** Return a unit-disc vector, preserving partial stick deflection. */
@@ -76,7 +80,7 @@ export class Controls {
 
   private key = (ev: KeyboardEvent) => {
     const code = ev.code
-    if (code==='F1'&&!this.fineEnabled || !heldKeys.has(code) && !tapKeys[code]) return
+    if ((code==='F1'||['KeyV','KeyB','KeyH','KeyU','KeyG'].includes(code))&&!this.fineEnabled || !heldKeys.has(code) && !tapKeys[code]) return
     if (ev.type === 'keyup') {
       this.keys.delete(code)
       return
@@ -139,7 +143,7 @@ export class Controls {
       btn.style.setProperty('--angle', Math.atan2(dz,dx)+'rad')
     }
     const clear = () => {
-      if (action === 'sprint' || action === 'shield' || action === 'brake' || action === 'fine') this.holds.delete(action)
+      if (action === 'sprint' || action === 'shield' || action === 'brake' || action === 'fine' || action === 'jockey') this.holds.delete(action)
       if (captured === this.aimPointer) {
         this.aimPointer = undefined
         this.aiming = axis(0,0)
@@ -159,7 +163,7 @@ export class Controls {
       action = next
       btn.setPointerCapture(captured)
       btn.classList.add('pressed')
-      if (action === 'sprint' || action === 'shield' || action === 'brake' || action === 'fine') this.holds.add(action)
+      if (action === 'sprint' || action === 'shield' || action === 'brake' || action === 'fine' || action === 'jockey') this.holds.add(action)
       else if (action === 'pass' || action === 'shoot') {
         this.aimPointer = captured
         x = ev.clientX
@@ -207,6 +211,14 @@ export class Controls {
     })
   }
 
+  setLabMode(mode:LabControlsMode){
+    this.reset()
+    this.layout(mode)
+    this.el.dataset.labMode=mode
+    const hints=this.el.querySelector('.stp-keys')!
+    const label=mode==='finish'?'<b>J</b> Passe · <b>K</b> Tir':mode==='lab-defense'?'<b>G</b> Crabe · <b>Espace</b> Tacle · <b>V</b> Glissé · <b>B</b> Intercepter':mode==='aerial'?'<b>H</b> Tête · <b>U</b> Amortir':'<b>R</b> Toucher fin · <b>F</b> Protéger · <b>C</b> Freiner'
+    hints.innerHTML='<span><b>Flèches</b> Bouger</span><span>'+label+'</span>'
+  }
   private stableAt=0
   update(m: Match) {
     if(m.owner>=0||m.receiving)this.stableAt=m.elapsed
@@ -231,7 +243,7 @@ export class Controls {
       sprint: this.holds.has('sprint') || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
       shield: this.holds.has('shield') || this.keys.has('KeyF'),
       brake: this.holds.has('brake') || this.keys.has('KeyC'),
-      ...(this.fineEnabled&&{fine:this.holds.has('fine') || this.keys.has('KeyR') || this.keys.has('F1')}),
+      ...(this.fineEnabled&&{fine:this.holds.has('fine') || this.keys.has('KeyR') || this.keys.has('F1'),jockey:this.holds.has('jockey') || this.keys.has('KeyG')}),
       ...this.taps,
     }
     this.taps = {}

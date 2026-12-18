@@ -208,6 +208,13 @@ export class SupportLeg {
     }
    }
   }
+  const special=input.workshopPose
+  if(special?.kind==='knee'&&side===special.side&&special.weight>.001){
+   target.z+=special.weight*.13
+   target.y+=special.weight*.17
+   footQ.multiply(aim.setFromAxisAngle(offset.set(1,0,0),special.weight*.15))
+   this.locked=false;this.support=false
+  }
   // Sole and toe both constrain the minimum height even in a blended pose.
   let floor=.078
   for(let z=-.049;z<=.158;z+=.206){

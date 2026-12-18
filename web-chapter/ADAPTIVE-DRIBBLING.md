@@ -196,3 +196,35 @@ suite adaptative ont un écart maximal de **12 mm** au point d’impact attendu.
   inclinaisons, avec et sans ballon, et changements par quarts de tour.
   Comparer via **Réglages → Comparer les pivots V1.6** (`?pivot=v1.6`).
   `HOME=/tmp node tests/pivot-on-boots.mjs`.
+
+## Lab Football V2 · Conduite, frappes, défense et aérien
+- **Conduite** : dès une faible inclinaison, une impulsion horizontale
+  bornée rapproche le ballon de la poche de conduite du pied fort et lui
+  transmet la vitesse du joueur. L'effet retombe progressivement à zéro
+  à 56 % de stick (normalisé) ; aucune position de balle n'est écrite.
+  Si le ballon est trop loin, passe vite ou est dans les airs, l'aide ne
+  l'attrape pas. Neutralité et *Toucher fin* n'appliquent aucune attraction.
+  L'aide est coupée en sprint, au freinage, pendant un service et en défense.
+- **Ateliers → Tirs et passes** : sélectionner la variante, puis viser au
+  stick ou glisser sur le bouton. Frappe simple, ras de terre, enroulé,
+  enroulé au sol, extérieur, extérieur au sol. Passe normale ou extérieure.
+  Un tir ou une passe déclenche un appui puis un impact vérifié au pied ;
+  les styles ne posent ni ne déplacent le ballon. La hauteur et la courbe
+  sont distinctes : un enroulé au sol peut courber sans levée notable.
+- **Ateliers → Défense** : maintenir Crabe en bougeant le stick. Tacle debout
+  et glissé ont des fenêtres et des récupérations distinctes. Intercepter ou
+  tenir Crabe devant une passe basse qui arrive dans la zone accessible.
+  **Lancer une passe** permet de répéter ; **1 contre 1** permet de contenir
+  un adversaire qui avance balle au pied. Seul un contact validé envoie une
+  impulsion. Prototype : pas d'arbitrage, faute ou tacle de dernier défenseur
+  modélisé ; ne pas juger la pose du glissé comme une animation finale.
+- **Ateliers → Jeu aérien** : choisir hauteur du service et surface d’amorti.
+  **Lever le ballon**, puis presser **Tête** (dirigée) ou **Amortir**.
+  Le solveur vérifie le passage à portée de la surface posée en 3D ; poitrine,
+  genou, tête produisent des vitesses de sortie différentes. Première version
+  sur place : sauts, duels aériens, animation finale et gardien restent hors de
+  ce laboratoire.
+- **Rejouer les tests** : `HOME=/tmp node tests/lab-actions.mjs`,
+  `node --import tsx --test tests/lab-defense.ts tests/lab-aerial.ts`.
+  La V1.7 reste accessible (`?drills=v1.7`) pour isoler l'aide au pied fort.
+  Le jeu principal et la branche d'Astra ne changent pas.

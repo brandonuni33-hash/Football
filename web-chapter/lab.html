@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#141c25"><title>Street to Pro — Lab de conduite</title></head>
 <body><canvas id="lab-world" aria-label="Terrain d'entraînement 3D"></canvas>
-<header><div class="brand">STREET TO PRO<small id="lab-subtitle">LAB DE CONDUITE</small></div><div class="toolbar"><button id="receive" aria-pressed="false">Contrôle orienté</button><button id="duel">1 contre 1</button><button id="foot">Pied fort : droit</button><button id="camera">Vue proche</button><button id="quality" aria-label="Qualité graphique du laboratoire">Auto</button><button id="slow">1×</button><button id="dribble-tune" aria-expanded="false" aria-controls="dribble-config">Réglages</button><button id="reset">Replacer</button></div></header>
+<header><div class="brand">STREET TO PRO<small id="lab-subtitle">LAB DE CONDUITE</small></div><div class="toolbar"><button id="workshop" type="button" aria-expanded="false">Ateliers</button><button id="receive" aria-pressed="false">Contrôle orienté</button><button id="duel">1 contre 1</button><button id="foot">Pied fort : droit</button><button id="camera">Vue proche</button><button id="quality" aria-label="Qualité graphique du laboratoire">Auto</button><button id="slow">1×</button><button id="dribble-tune" aria-expanded="false" aria-controls="dribble-config">Réglages</button><button id="reset">Replacer</button></div></header>
 <section class="telemetry"><div><span>Dernière touche</span><strong id="touch">—</strong></div><div><span>Allure</span><strong id="pace">Arrêt</strong></div><div><span>Ballon</span><strong id="gap">0,40 m</strong></div><div><span>Affichage</span><strong id="fps">— i/s</strong></div></section>
 <div id="receive-panel" hidden>
 <button id="feed" type="button">Lancer la passe</button>
@@ -14,7 +14,21 @@
 <label>Projection <input id="feed-projection" type="range" min="75" max="130" value="100" step="5"><output id="feed-projection-value">100 %</output></label>
 </details><span id="receive-result" aria-live="polite">Prêt</span>
 </div>
-<aside id="dribble-config" aria-label="Réglages de conduite" hidden></aside>
+<aside id="skills-panel" aria-label="Ateliers football" hidden>
+<label>Atelier <select id="lab-workshop"><option value="adaptive">Conduite</option><option value="finish">Tirs et passes</option><option value="lab-defense">Défense</option><option value="aerial">Jeu aérien</option></select></label>
+<div data-workshop="finish" hidden>
+<label>Tir <select id="shot-style"><option value="laces">Classique</option><option value="ground">Ras de terre</option><option value="curl">Enroulé</option><option value="curl-ground">Enroulé au sol</option><option value="outside">Extérieur</option><option value="outside-ground">Extérieur au sol</option></select></label>
+<label>Passe <select id="pass-style"><option value="pass">Normale</option><option value="pass-outside">Extérieur</option></select></label>
+</div>
+<div data-workshop="lab-defense" hidden><button type="button" id="defense-serve">Lancer une passe</button></div>
+<div data-workshop="aerial" hidden>
+<label>Amorti <select id="cushion-style"><option value="chest">Poitrine</option><option value="knee">Genou</option><option value="head">Tête</option></select></label>
+<label>Service <select id="aerial-feed-style"><option value="header">Tête</option><option value="chest">Poitrine</option><option value="knee">Genou</option></select></label>
+<button type="button" id="aerial-serve">Lever le ballon</button>
+</div>
+<small id="workshop-instructions"></small><button id="close-workshop" type="button">Jouer</button>
+</aside>
+<aside id="dribble-config"  aria-label="Réglages de conduite" hidden></aside>
 <div id="tip">Dose le joystick. Relâche pour ralentir. Freine pour chercher un arrêt semelle.</div><div id="lab-pad"></div>
 <div id="loading">Préparation du terrain…</div>
 <script type="module" src="/src/dribble-lab.ts"></script></body></html>
