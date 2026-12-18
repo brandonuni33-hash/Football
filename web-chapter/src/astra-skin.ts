@@ -67,7 +67,14 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    const axis=new Vector3(x,y,z)
    if(points.length&&axis.lengthSq())extremes.add(points.reduce((a,b)=>a.dot(axis)>b.dot(axis)?a:b))
   }
-  return {foot,points:extremes}
+  // A sparse sample of the actual shoe mesh is only read at an impact.
+  // Extremes alone are good for floor clearance but miss the boot's sides.
+  const cells=new Map<string,Vector3>()
+  for(const p of points){
+   const key=Math.floor(p.x/.022)+':'+Math.floor(p.y/.019)+':'+Math.floor(p.z/.022)
+   if(!cells.has(key))cells.set(key,p)
+  }
+  return {foot,points:extremes,touchPoints:[...cells.values()]}
  })
  const legs=['left','right'].map((side,i)=>{
   const t=side==='left'?'L':'R'
@@ -76,6 +83,16 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    a:shin.position.length(),b:foot.position.length()}
  })
  const closePoint=new Vector3(),escape=new Vector3(),samplePoint=new Vector3()
+ function nearestShoe(i:number,ball:Vector3){
+  const {foot,touchPoints}=soles[i]
+  let best=Infinity
+  foot.updateWorldMatrix(true,false)
+  for(const p of touchPoints){
+   const d=samplePoint.copy(p).applyMatrix4(foot.matrixWorld).distanceToSquared(ball)
+   if(d<best){best=d;closePoint.copy(samplePoint)}
+  }
+  return Math.sqrt(best)
+ }
  const shownArms=['left_upper_arm','right_upper_arm'].map(key=>links.find(l=>l.key===key)!.b)
  // Astra's Humanoid bridge (31864d2): the corrective bones are applied
  // after transferring and solving the physical rig. No Studio clips run
@@ -122,7 +139,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    l.foot.parent!.getWorldQuaternion(inv).invert()
    l.foot.quaternion.copy(inv).multiply(restFoot).normalize()
  }
- return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3,measure?:Mark,mode:Isolation='normal'){
+ return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3,measure?:Mark,mode:Isolation='normal',impactSide?:1|-1,impactWeight=0){
   const retargetAt=measure?.start()??-1
   wrap.position.copy(root.position);wrap.quaternion.copy(root.quaternion);wrap.scale.copy(root.scale)
   // World-space IK below updates only the chains it reads. Do not
@@ -186,6 +203,19 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
     }
    }
   }
+  // The retargeted ankle can be aligned while the leather still misses
+  // the proxy. At a verified touch only, close that visible gap with the
+  // swinging leg. The stance leg, collider and ball are never moved.
+  if(mode!=='no-ik'&&ball&&impactSide&&impactWeight>0&&ball.y<.34&&wrap.position.distanceToSquared(ball)<.58){
+   const index=impactSide===1?0:1,l=legs[index]
+   const distance=nearestShoe(index,ball),error=distance-.1165
+   if(Number.isFinite(error)&&Math.abs(error)>.002&&distance<.197&&distance>.062){
+    escape.copy(ball).sub(closePoint).multiplyScalar(Math.max(-.030,Math.min(.048,error))*impactWeight/distance)
+    escape.y=Math.max(-.024,Math.min(.028,escape.y))
+    l.foot.getWorldPosition(goal).add(escape)
+    fitLeg(l,goal)
+   }
+  }
   measure?.end('astraShoe',solesAt)
  },shoeSeparation(ball:Vector3){
   let bound=Infinity
@@ -194,7 +224,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    for(const p of points)bound=Math.min(bound,v.copy(p).applyMatrix4(foot.matrixWorld).distanceTo(ball)-.115)
   }
   return bound
- },ankleGap(){
+ },touchGap(ball:Vector3,side:1|-1){return nearestShoe(side===1?0:1,ball)-.115},ankleGap(){
   return legs.map(l=>l.foot.getWorldPosition(v).distanceTo(l.srcFoot.getWorldPosition(goal)))
  },anklePositions(){
   return legs.map(l=>l.foot.getWorldPosition(v).toArray())

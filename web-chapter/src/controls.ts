@@ -13,14 +13,13 @@ type Shot = 'pass' | 'shoot' | 'cross'
 type Hold = 'sprint' | 'shield' | 'brake' | 'fine' | 'jockey'
 type Button = Shot | Hold | 'call' | 'tackle' | 'feint' | 'slide' | 'intercept' | 'header' | 'cushion'
 export type LabControlsMode='adaptive'|'finish'|'lab-defense'|'aerial'
-type Mode = 'dual-attack'|'dual-support'|'dual-defend'|LabControlsMode | 'training' | 'attack' | 'support' | 'defend' | 'free'
+type Mode = 'dual-attack'|'dual-defend'|LabControlsMode | 'training' | 'attack' | 'support' | 'defend' | 'free'
 const labels: Record<Button, string> = {
   pass:'Passe', shoot:'Tir', cross:'Centre', call:'Appel', tackle:'Tacle', feint:'Feinte',
   shield:'Protéger', brake:'Freiner', sprint:'Sprint', fine:'Toucher fin',jockey:'Crabe',slide:'Glissé',intercept:'Intercepter',header:'Tête',cushion:'Amortir',
 }
 const layouts: Record<Mode, (Button | null)[]> = {
-  'dual-attack':['cross','pass','shoot','shield','brake'],
-  'dual-support':['cross','pass','shoot','shield','call'],
+  'dual-attack':['cross','pass','shoot',null,null],
   'dual-defend':['intercept',null,'tackle','jockey',null],
   adaptive:['sprint','shield','fine','brake',null],
   finish:['sprint','pass','shoot','fine',null],
@@ -219,13 +218,12 @@ export class Controls {
   private syncDualLayout(){
     const active=this.dualActive()
     this.el.classList.toggle('dual-active',active)
-    this.layout(active?(this.labAttacking?(this.dualOwner?'dual-attack':'dual-support'):'dual-defend'):this.labMode)
+    this.layout(active?(this.labAttacking?'dual-attack':'dual-defend'):this.labMode)
   }
   setLabContext(attacking:boolean,owner:boolean){
     if(!this.dual)return
-    const ownerChanged=this.dualOwner!==owner
     this.dualOwner=owner
-    if(this.labAttacking===attacking){if(ownerChanged&&attacking){if(!owner)this.holds.delete('brake');this.syncDualLayout()}return}
+    if(this.labAttacking===attacking)return
     this.labAttacking=attacking;this.phaseEpoch++
     if(attacking)this.holds.delete('jockey')
     else {this.holds.delete('shield');this.holds.delete('brake')}
@@ -272,7 +270,8 @@ export class Controls {
   }
   private actionLegal(action:Button,attacking:boolean){
     if(!this.dualActive())return true
-    if(action==='pass'||action==='shoot'||action==='cross'||action==='shield'||action==='brake'||action==='call')return attacking&&this.labAttacking
+    if(action==='pass'||action==='shoot'||action==='cross')return attacking&&this.labAttacking
+    if(action==='shield'||action==='brake'||action==='call')return false
     if(action==='tackle'||action==='slide'||action==='intercept'||action==='jockey')return !attacking&&!this.labAttacking
     return true
   }
@@ -455,7 +454,7 @@ export class Controls {
       tech.clearEdges()
     }
     if(this.dualActive()){
-      if(this.labAttacking){input.jockey=input.dualSlide=input.tackle=input.slide=input.intercept=undefined;if(this.dualOwner)input.call=undefined}
+      if(this.labAttacking){input.jockey=input.dualSlide=input.tackle=input.slide=input.intercept=input.call=input.brake=input.shield=undefined}
       else {input.shield=input.cross=input.pass=input.shoot=input.call=undefined}
     }
     this.taps = {}

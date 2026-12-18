@@ -65,6 +65,7 @@ const fineSession=new FineSession()
 const pacedWalk=params.get('marche')!=='avant'
 const connectedCarry=params.get('liaison')!=='avant'
 const ballFirst=params.get('suivi')!=='avant'
+const alignImpact=params.get('contact-visuel')!=='avant'
 const arcAppuis=new VerticalAppuis()
 const finePhrasing=new FinePhrasing()
 const pivotFeet=turnAppuis&&plantGuard&&params.get('pivot')!=='v1.6'
@@ -233,6 +234,7 @@ function setReceive(on:boolean){
 let shoulder=new Shoulder();heading.reset();closeStep.reset()
 let neutral=0,axisX=1,axisZ=0,lastCut=-2,inside:Side|0=0
 let entrySpeed=0,exitSide=0
+let shownImpact:{side:Side;at:number}|undefined
 let plan:Plan|null=null,recovery=0,collect=0,time=0,cooldown=0,snap=true,failed=0
 let lastGap=0,peakGap=0,positionUpdates=0,freeSteps=0
 let arcX=0,arcZ=0,arcRate=0,arcHold=0,arcSign:Side=1,arcUntil=0
@@ -258,6 +260,7 @@ function syncBall(){
  ball.x=b.x;ball.y=b.y;ball.z=b.z;ball.vx=v.x;ball.vy=v.y;ball.vz=v.z
 }
 function reset(){
+ shownImpact=undefined
  stamina=1
  technicalAt=-2;techX=techZ=techCode=techCombo=techCount=0;defenseInUse=false
  closeThumbX=closeThumbZ=fullTurnUntil=sideIntentUntil=0
@@ -929,7 +932,11 @@ function tick(input:Input){
     landing:plan.landing?{...plan.landing,blend:smoothstep(plan.hold,.017,.106)}:undefined,
     outsideTouch:turnOutsideBoot&&(plan.carryLane||plan.microTurn||plan.possession&&coupled>.35)&&plan.surface==='outside'?1-smoothstep(plan.hold,.031,.088):undefined,sweep:plan.receive?0:plan.hit?-smoothstep(plan.hold,0,.115):1-smoothstep(plan.age,0,.083),cut:plan.cut,pivot:plan.pivot||plan.receive==='cushion'||plan.receive==='shield',side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
   }else{
-   if(!plan.receive&&!plan.strike&&!plan.defense&&(stopping&&plan.surface!=='sole' || !plan.adaptive&&!collect&&!stopping&&plan.surface==='sole'||plan.possession&&(!keep||dist>.59)||plan.microTurn&&!plan.possession&&(!microTurn||dist>.53)||plan.tight&&!plan.possession&&!plan.microTurn&&(!tightAssist||dist>.55||!insideLane&&(dx*ux+dz*uz)/Math.max(.05,dist)<-.28)||plan.adaptive&&!plan.walk&&!plan.tight&&!plan.resume&&!delicate)){plan=null}
+   // A thumb crossing the radius of the micro ring must not pull the
+   // already swinging foot away from a reachable ball.
+   const commitStep=plan.possession&&handover==='player'&&retainWalk&&plan.age>=.052&&plan.age<=.20&&
+    dist<.50&&forward>-.16&&plan.dirX*ux+plan.dirZ*uz>.34
+   if(!plan.receive&&!plan.strike&&!plan.defense&&(stopping&&plan.surface!=='sole' || !plan.adaptive&&!collect&&!stopping&&plan.surface==='sole'||plan.possession&&(!keep&&!commitStep||dist>.59)||plan.microTurn&&!plan.possession&&(!microTurn||dist>.53)||plan.tight&&!plan.possession&&!plan.microTurn&&(!tightAssist||dist>.55||!insideLane&&(dx*ux+dz*uz)/Math.max(.05,dist)<-.28)||plan.adaptive&&!plan.walk&&!plan.tight&&!plan.resume&&!delicate)){plan=null}
    else {
     if(!plan.receive&&!plan.strike&&!plan.defense&&!stopping&&!collect){
      if(!plan.possession&&!plan.microTurn&&plan.dirX*ux+plan.dirZ*uz<-.35){
@@ -1026,6 +1033,7 @@ function tick(input:Input){
   // Contact verified from the procedural contact skeleton, not a guessed root offset.
   if((!plan.defense||defending?.phase==='active')&&error<=.013&&(!(coupled>.45&&plan.possession)||length<=radius+(plan.microTurn?.010:.007))&&alignment>.86&&(!plan.receive||(dist<.39&&ball.y<.29))&&(!plan.adaptive||dist<.58)){
    const reception=plan.receive&&attempt?attempt:undefined
+   shownImpact={side:plan.side,at:time}
    let tvx=0,tvy=0,tvz=0
    if(plan.strike){
     const kick=strikeVelocity(plan.strike,plan.dirX,plan.dirZ,plan.side,v)
@@ -1311,11 +1319,13 @@ function render(dt:number,alpha=1){
  const wantY=baseY+distance*.44
  eye.set(focus.x,fluidView&&dt<1?T.MathUtils.damp(eye.y,wantY,12,dt):wantY,focus.z+distance)
  const frame=astraFrame
+ const sinceImpact=shownImpact?time-shownImpact.at-(1-alpha)*step:Infinity
+ const impactWeight=alignImpact&&sinceImpact>=-step&&sinceImpact<.058?1-smoothstep(sinceImpact,.017,.058):0
  if(profileMode!=='proxy'){
   if(frame&&(frame.key==='run'||frame.key==='runFree'||frame.key==='dribble')&&dt<1){
    const phase=astraPhaseBefore+(frame.at-astraPhaseBefore+1)%1*alpha
-   astraSkin?.update({...frame,at:phase%1},dt,ballFirst?center:undefined,profiler,profileMode)
-  }else astraSkin?.update(frame,dt,ballFirst?center:undefined,profiler,profileMode)
+   astraSkin?.update({...frame,at:phase%1},dt,ballFirst?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight)
+  }else astraSkin?.update(frame,dt,ballFirst?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight)
  }
  cam.position.copy(eye);cam.lookAt(focus.x,focus.y,focus.z)
  if(profileMode!=='no-webgl'){
@@ -1413,6 +1423,10 @@ async function start(){
    astraBank:()=>({clips:astraSkin?.clips,frame:astraFrame,rig:canvas.dataset.rig}),
    alignAstra:()=>{astraSkin?.update();return astraSkin?.ankleGap()??[]},
    shoeClearance:()=>astraSkin?.shoeSeparation(ballMesh.position)??null,
+   impactAudit:(frames:number,input:Input)=>{const out=[];let n=events.length
+    for(let i=0;i<frames;i++){tick(input);if(events.length!==n){n=events.length;render(step);const e=events.at(-1)!;
+     out.push({side:e.side,surface:e.surface,proxy:e.bootGap,visible:astraSkin?.touchGap(ballMesh.position,e.side),time:e.time})}}
+    return out},
    visibleAnkles:()=>{astraSkin?.update();return astraSkin?.anklePositions()??[]},
    visibleFootHeadings:()=>{astraSkin?.update();return astraSkin?.footHeadings()??[]},
    visibleLegs:()=>{astraSkin?.update();return {ankles:astraSkin?.anklePositions()??[],knees:astraSkin?.kneePositions()??[]}},
