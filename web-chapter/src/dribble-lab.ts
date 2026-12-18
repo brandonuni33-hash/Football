@@ -36,6 +36,7 @@ const $=(id:string)=>document.getElementById(id)!
 const canvas=$('lab-world') as HTMLCanvasElement
 const params=new URLSearchParams(location.search)
 const perfDiag=params.get('diag')==='1'
+const cadenceBefore=params.get('cadence')==='avant'
 const leanFrame=params.get('fps')!=='avant'
 const mobileFlow=leanFrame&&matchMedia('(pointer:coarse)').matches
 const stickSprint=params.get('sprint')!=='bouton'
@@ -1357,9 +1358,10 @@ async function start(){
    tick(input)
   })
   if(perfDiag)tickSamples.push(performance.now()-tickAt)
-  // Budget display work on 120 Hz phones, without skipping physics or
-  // drawing at 30 Hz when the display is already following 60 Hz.
-  const minInterval=mobileFlow&&quality!=='sharp'&&wall<.0098?.0135:
+  // Restore delivery on each display callback, as in the early fluid build.
+  // The old interval divided fast callback streams by two (110 Hz -> 55).
+  // Keep the old gate only for a controlled comparison on the same handset.
+  const minInterval=cadenceBefore&&mobileFlow&&quality!=='sharp'&&wall<.0098?.0135:
    !fluidView&&lowWindows>=2&&quality!=='sharp'?.0315:0
   if((now-renderAt)/1000>=minInterval){
    const drawAt=perfDiag?performance.now():0

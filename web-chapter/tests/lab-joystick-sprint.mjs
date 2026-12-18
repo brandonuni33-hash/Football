@@ -54,7 +54,7 @@ try{
   return {base,after,fast,normal,slowed,blur:getComputedStyle(document.querySelector('.telemetry')).backdropFilter}
  })
  assert.equal(metrics.blur,'none')
- assert(metrics.fast.draws>=59&&metrics.fast.draws<=61)
+ assert(metrics.fast.draws>=119&&metrics.fast.draws<=121)
  assert(metrics.normal.draws>=59&&metrics.normal.draws<=61)
  assert(Math.abs(metrics.fast.sim-1)<.035&&Math.abs(metrics.normal.sim-1)<.035)
  assert(metrics.after.width<metrics.base.width)
@@ -64,5 +64,26 @@ try{
  const baseline=await page.evaluate(()=>window.__lab.graphics())
  assert(metrics.base.width<baseline.width)
  assert.deepEqual(errors,[])
- console.log(JSON.stringify({metrics,baseline,pixelRatio:(metrics.base.width*metrics.base.height)/(baseline.width*baseline.height)},null,2))
+ const capture=async (original)=>{
+  await page.goto(server.resolvedUrls.local[0]+'lab.html?test&trace'+(original?'&cadence=avant':''))
+  await page.waitForFunction(()=>window.__lab,null,{polling:100})
+  return await page.evaluate(()=>{
+   const l=window.__lab
+   window.stepDisplay(1,17)
+   const start=window.__renderTrace.length,t=l.snapshot().time
+   window.stepDisplay(110,1000/110)
+   const middle=window.__renderTrace.length,midT=l.snapshot().time
+   for(let i=0;i<60;i++)window.stepDisplay(1,i%2?13.5:19.833333)
+   return {draws110:middle-start,draws60Jitter:window.__renderTrace.length-middle,
+    sim110:midT-t,sim60Jitter:l.snapshot().time-midT,gfx:l.graphics()}
+  })
+ }
+ const previousCadence=await capture(true),restoredCadence=await capture(false)
+ assert.equal(previousCadence.draws110,55)
+ assert.equal(restoredCadence.draws110,110)
+ assert.equal(restoredCadence.draws60Jitter,60)
+ assert.equal(previousCadence.sim110,restoredCadence.sim110)
+ assert.deepEqual(previousCadence.gfx,restoredCadence.gfx)
+ assert.deepEqual(errors,[])
+ console.log(JSON.stringify({metrics,baseline,previousCadence,restoredCadence,pixelRatio:(metrics.base.width*metrics.base.height)/(baseline.width*baseline.height)},null,2))
 }finally{await browser.close();await server.close()}
