@@ -292,6 +292,13 @@ export class SupportLeg {
     }
    }
   }
+  // During a close turn, release an old lock before the body's rotation
+  // would carry the ankle into the opposite leg. Contact still requires
+  // the real pad to reach the ball after this anatomical check.
+  if(input.keepFootLane&&target.x*side<.030){
+   if(this.support){this.support=false;this.locked=false}
+   target.x=side*.030
+  }
   // In Eco mode a rotated toe still needs the floor constraint.
   direction.subVectors(target,hip)
   const d=clamp(direction.length(),.14,A+B-.00055)

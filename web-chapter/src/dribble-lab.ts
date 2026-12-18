@@ -77,6 +77,7 @@ const shoulderFeint=new ShoulderFeint()
 const feintSteps=new AstraFeintSteps()
 const sweptLimbs=params.get('collisions')!=='avant'
 const sideZones=params.get('surfaces')!=='avant'
+const dominantPocket=params.get('pied-fort')!=='avant'
 const vertical=new VerticalAppuis()
 const bodyStyle=new BodyBallDissociation()
 const labTitle=skillDrills?(latestAstra?'LAB FOOTBALL · YANIS 05':fluidView?'LAB FOOTBALL · V2.1':'LAB FOOTBALL · V2'):pivotFeet?'YANIS · PIVOTS V1.7':newYanis&&turnAppuis?'YANIS · APPUIS V1.6':turnAppuis&&sharpFeint?'APPUIS EN VIRAGE · V1.5':sharpFeint?'FEINTES D’ÉPAULE · V1.4':verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
@@ -756,8 +757,17 @@ function tick(input:Input){
  const ballDirX=gapX/Math.max(.03,gap),ballDirZ=gapZ/Math.max(.03,gap)
  const walkFacing=retainWalk&&coupled<.44&&gap>.22?
   .86*(1-smoothstep(ux*ballDirX+uz*ballDirZ,-.20,.38))*smoothstep(gap,.24,.42):0
- const facingX=anchor?ballDirX:T.MathUtils.lerp(ux,ballDirX,walkFacing)
- const facingZ=anchor?ballDirZ:T.MathUtils.lerp(uz,ballDirZ,walkFacing)
+ let facingX=anchor?ballDirX:T.MathUtils.lerp(ux,ballDirX,walkFacing)
+ let facingZ=anchor?ballDirZ:T.MathUtils.lerp(uz,ballDirZ,walkFacing)
+ // Prepare the next strong-foot touch with the body instead of making
+ // the boot reach across the standing leg. The thumb still sets the exit.
+ if(dominantPocket&&keep&&!freeBody&&gap>.19&&gap<.62&&desiredSpeed>.024){
+  const cue=Math.atan2(facingX,facingZ)
+  const beside=Math.atan2(ballDirX,ballDirZ)-preferred*Math.atan2(.132,gap)
+  const delta=Math.atan2(Math.sin(beside-cue),Math.cos(beside-cue))
+  const offset=clamp(delta,-1.52,1.52)*coupled*(.49+.50*footBias)
+  facingX=Math.sin(cue+offset);facingZ=Math.cos(cue+offset)
+ }
  const stickX=profile?facingX*steer:input.x
  const stickZ=profile?facingZ*steer:input.z
  const shortStep=useCloseStep&&!legacyBody?closeStep.sample(step,p.x,p.z,heading.yaw,stickX,stickZ,v,
@@ -888,7 +898,14 @@ function tick(input:Input){
    (dist<.34||radial>.35||sideChange||insideLane||closing>.06)
    const nearStrong=coupled>.45&&lateral*preferred>-(.052+.041*footBias)&&forward>.075&&
    (ux*p.fx+uz*p.fz>.31||lateral*preferred>.045&&dot>-.60)
-  const arcSide:Side=nearStrong?preferred:Math.abs(lateral)>.053?(lateral>0?1:-1):preferred
+  // Within the inner stick ring, give the strong foot first refusal. A
+  // fallback is still warranted for a ball already beyond its safe reach.
+  const strongLane=lateral*preferred
+  const exitOnStrong=preferred*(ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw))
+  const strongInPocket=dominantPocket&&keep&&rawLength<=secureStick+.012&&
+   strongLane>(exitOnStrong>.26?.040:-.125)&&forward>-.090&&dist<.49&&
+   !(capability.weakFoot>.92&&strongLane<-.066&&loadedSide===preferred)
+  const arcSide:Side=strongInPocket||nearStrong?preferred:Math.abs(lateral)>.053?(lateral>0?1:-1):preferred
   const arcSurface=(sideZones?directedBootSurface(arcSide,ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)):undefined)??(arcSign===arcSide?'outside':'inside')
   const arcWidth=lateral*arcSide
   const landingSpace=arcSurface==='inside'?arcWidth<.29:arcWidth>.087
@@ -933,7 +950,7 @@ function tick(input:Input){
    // Open onto the same side as the reachable boot. Never cross the legs
    // to use the preferred foot when the ball is already on the other side.
    const laneSide:Side=Math.abs(lateral)>.070?(lateral>0?1:-1):preferred
-   const side=keepTouch||arcTouch||guideTouch||walkingRecovery?arcSide:sprintBoot?sprintSide:straightCarry||strideCarry||tightTouch&&insideLane?laneSide:boot?.side??legacyFoot
+   const side=strongInPocket&&!resumeTouch&&!collect&&!stopping?preferred:keepTouch||arcTouch||guideTouch||walkingRecovery?arcSide:sprintBoot?sprintSide:straightCarry||strideCarry||tightTouch&&insideLane?laneSide:boot?.side??legacyFoot
    const hook=collect&&!transfer&&entrySpeed>1.8&&turn*side>-.38
    const chosen=tightTouch&&boot?.surface==='sole'?'inside':boot?.surface==='sole'&&stopAutoSole&&(resumeTouch||!requestedSole(!!profile?.fineRequested,profile?.m??0,ux*Math.sin(rootYaw)+uz*Math.cos(rootYaw)))?'inside':boot?.surface
    const closeSurface:Surface=closeArc?arcSurface:insideLane?'inside':
@@ -946,7 +963,7 @@ function tick(input:Input){
    const surface:Surface=(sideZones&&!stopping&&!collect&&!input.sprint?directedBootSurface(side,turn):undefined)??directedSurface??((guideTouch||walkingRecovery)&&!keepTouch?(cut*side>.13?'outside':'inside'):keepTouch?closeSurface:arcTouch?arcSurface:straightCarry||strideCarry||sprintBoot?(lateral*side>=.073?'outside':'laces'):wideBootCarry&&turnOutsideBoot&&(tightTouch&&insideLane||shielding&&!stopping&&!collect)?'inside':chosen??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'))
    const spec=bootSurface(side,surface)
    if(arcTouch||closeArc)arcUntil=time+.32
-   plan={walk:walkTouch||walkingRecovery,secureWalk:walkingRecovery,possession:keepTouch||guideTouch,microTurn:arcTouch||closeArc,carryLane:straightCarry||strideCarry||sprintBoot?side:undefined,tight:keepTouch?Math.max(.7,zone):arcTouch?Math.max(.78,carryAssist):tightTouch?tightAssist:undefined,resume:resumeTouch,adaptive:useAdaptive,cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
+   plan={walk:walkTouch||walkingRecovery,secureWalk:walkingRecovery,possession:keepTouch||guideTouch,microTurn:arcTouch||closeArc,carryLane:straightCarry||strideCarry||sprintBoot?side:undefined,tight:keepTouch?Math.max(.7,zone):arcTouch?Math.max(.78,carryAssist):tightTouch?tightAssist:undefined,resume:resumeTouch,adaptive:useAdaptive||strongInPocket&&!collect&&!stopping,cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
   }
  }
  let ct:ContactTarget|undefined
@@ -1067,7 +1084,7 @@ function tick(input:Input){
  const poseTime=plan?.strike?plan.age:defending?.age??shieldTime
  const driveMs=driveAt<0?0:performance.now()-driveAt
  const locomotionAt=profiler?.start()??-1
- actor.update(step,v,request,0,poseTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,fineAccent:phrasing,fineGuard:fineStanding,preserveFoot:plantGuard&&freeBody,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:playingManual||verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
+ actor.update(step,v,request,0,poseTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,fineAccent:phrasing,fineGuard:fineStanding,preserveFoot:plantGuard&&freeBody,keepFootLane:dominantPocket&&closePivot&&keep,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:playingManual||verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
  profiler?.end('locomotion',locomotionAt)
  loadedSide=actor.supportSide?.()??0
  const matrixAt=profiler?.start()??-1

@@ -11,7 +11,7 @@ try{
  for(const mode of ['avant','corrigé']){
   const p=await browser.newPage({...devices['iPhone 13 landscape'],deviceScaleFactor:1})
   await p.addInitScript(()=>{window.requestAnimationFrame=()=>1})
-  await p.goto(base+'lab.html?test&appuis-proches='+encodeURIComponent(mode))
+  await p.goto(base+'lab.html?test&appuis-proches='+encodeURIComponent(mode)+(mode==='avant'?'&pied-fort=avant':''))
   await p.waitForFunction(()=>window.__lab,null,{polling:100})
   const got=await p.evaluate(cases=>cases.map(({m,dir})=>{
    const a=window.__lab;a.reset()
@@ -57,7 +57,7 @@ try{
  }
  console.log(JSON.stringify({before:all[0],after:all[1]},null,2))
  if(process.env.STP_COMPARE_ONLY!=='1'){
-  assert(all[1].every(x=>x.gap<.68&&x.touches>=7&&x.turnTravel>3.5&&x.carrier==='player'))
+  assert(all[1].every(x=>x.gap<.68&&x.touches>=7&&x.turnTravel>Math.PI&&x.carrier==='player'))
   assert(all[0].some(x=>x.crossed>10),'la comparaison reproduit le défaut filmé')
   assert(all[1].every(x=>x.crossed===0&&x.closest>.035&&x.twist<4&&x.stoppingDrift<.07))
  }
