@@ -397,3 +397,7 @@ En conduite serrée, le joueur présente le ballon du côté du pied fort par un
 ### Profil de pied du Dribble Lab
 
 Le bouton « Pied fort » fixe la latéralité. Le curseur « Pied faible » des réglages de conduite note l'aisance de l'autre pied de 1 à 99 ; il ne rend pas le joueur gaucher ou droitier. Les deux valeurs sont conservées dans le navigateur, indépendamment des attributs de vitesse ou de dribble. En conduite lente, une touche du pied faible n'est pas imposée pour alterner : elle reste une solution si la géométrie place le ballon hors de portée du pied fort. À note élevée, la sélection peut davantage tenir compte du pied déjà disponible. Ce profil du laboratoire ne modifie pas les sauvegardes de la carrière.
+
+### Première touche en avançant
+
+Dans le premier cercle, un appui vers l'avant libère une poussée minimale, au contact du pied, plutôt qu'une suite de petits effleurements. La vitesse d'entrée reste analogique. Avec une direction stable, le ballon bénéficie d'un temps de roulement avant le prochain appui ; un crochet ou une reprise n'attend pas cette fenêtre. Au-delà du premier cercle, la course et le sprint conservent leurs réglages. Le comparatif `?premiere-touche=avant` remet la poussée précédente sans changer les autres systèmes.

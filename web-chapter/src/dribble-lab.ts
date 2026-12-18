@@ -79,6 +79,7 @@ const feintSteps=new AstraFeintSteps()
 const sweptLimbs=params.get('collisions')!=='avant'
 const sideZones=params.get('surfaces')!=='avant'
 const dominantPocket=params.get('pied-fort')!=='avant'
+const cleanRoll=params.get('premiere-touche')!=='avant'
 const footIdentity=dominantPocket&&params.get('profil-pied')!=='avant'
 const vertical=new VerticalAppuis()
 const bodyStyle=new BodyBallDissociation()
@@ -945,7 +946,13 @@ function tick(input:Input){
    (opening<.14||dist<.34)&&time-settledAt>=.20
   const guideTouch=cutRequest||coupled>.45&&freshCut&&(!microTurn||Math.abs(arcRate)>3.4)&&time-settledAt>=.166&&dist>.17&&dist<.47&&
    (forward>-.23||dist<.34&&Math.abs(lateral)>.12)&&lateral*arcSide<.32&&speedBall<.9
-  if(resumeTouch||guideTouch||walkingRecovery||walkReady&&(walkTouch||(keep?keepTouch:microTurn?arcTouch:tightAssist>0?tightTouch:(delicate&&!collect?shortTouch:acceptable)))){
+  const previousExit=priorCarry?.exitDir
+  const continuing=!!previousExit&&previousExit.x*ux+previousExit.z*uz>.88&&!newSideIntent
+  // Let a forward touch roll before asking the other leg to take another.
+  // Never wait on a new direction, an interception, or a genuine recovery.
+  const rollSettling=cleanRoll&&rawLength<.247&&!input.sprint&&keep&&continuing&&Math.abs(arcRate)<.58&&!resume&&!collect&&!stopping&&
+   time-settledAt<.33&&dist>.19&&dist<.51&&forward>0
+  if(!rollSettling&&(resumeTouch||guideTouch||walkingRecovery||walkReady&&(walkTouch||(keep?keepTouch:microTurn?arcTouch:tightAssist>0?tightTouch:(delicate&&!collect?shortTouch:acceptable))))){
    const cut=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
    // Reach across the body only if the ball is close to the preferred boot.
    const weak=lateral*preferred<-.125 || (!sideChange&&Math.abs(lateral)<.12 && cut*preferred<-.68)
@@ -1152,7 +1159,12 @@ function tick(input:Input){
     tvx=T.MathUtils.lerp(free.x,push.x,amount);tvz=T.MathUtils.lerp(free.z,push.z,amount)
     if(coupled>.04){
      const roll=clamp(.17+desiredSpeed*1.12+Math.max(0,.29-dist)*.58+(dot<-.45?.115:0),.22,.71)
-     const linked=connectedTouchExit({x:plan.dirX+c*lane*.24,z:plan.dirZ-s*lane*.24},{x:dx,z:dz},roll,-plan.side)
+     // On an advancing touch, the foot must release a real roll even on
+     // the first millimetres of stick. Leave the existing tight-turn
+     // impulse untouched so a deliberate cut still fits under the body.
+     const pushRoll=cleanRoll&&rawLength<.247&&!input.sprint&&!plan.microTurn&&Math.abs(arcRate)<.58&&dot>.68&&alongPath>.76
+     const pace=pushRoll?Math.max(roll,clamp(.65+desiredSpeed*.60,.65,.95)):roll
+     const linked=connectedTouchExit({x:plan.dirX+c*lane*.24,z:plan.dirZ-s*lane*.24},{x:dx,z:dz},pace,-plan.side)
      const link=coupled*(dot<-.45?.995:.91)
      tvx=T.MathUtils.lerp(tvx,linked.x,link);tvz=T.MathUtils.lerp(tvz,linked.z,link)
     }
@@ -1208,7 +1220,8 @@ function tick(input:Input){
     tvx=dir.x*pace;tvz=dir.z*pace
    }
    if(retainWalk&&!plan.strike&&!plan.defense&&!reception){
-    const limit=clamp(desiredSpeed+.26,.25,1.53)
+    const firm=cleanRoll&&rawLength<.247&&!input.sprint&&plan.possession&&!plan.microTurn&&coupled>.45&&dot>.68&&alongPath>.76
+    const limit=clamp(desiredSpeed+.26,firm?.67+.12*smoothstep(rawLength,.05,.22):.25,1.53)
     const velocity=Math.hypot(tvx,tvz)
     if(velocity>limit){const scale=limit/velocity;tvx*=scale;tvz*=scale}
    }
