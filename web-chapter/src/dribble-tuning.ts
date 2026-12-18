@@ -36,6 +36,8 @@ export function installDribblePanel(enabled:boolean,s:DribbleSettings,receive:{w
    (new URLSearchParams(location.search).get('pivot')==='v1.6'?'<a href="?pivot=v1.7">Revenir aux pivots V1.7</a>':'<a href="?pivot=v1.6">Comparer les pivots V1.6</a>')+
    (new URLSearchParams(location.search).get('drills')==='v1.7'?'<a href="?drills=v2">Revenir au Lab V2</a>':'<a href="?drills=v1.7">Comparer la conduite V1.7</a>')+
    '<a href="?dribble=v6">Comparer à la V6</a><button type="button" data-reset>Réinitialiser</button></div>'+
+   '<label class="tune-row"><span>Pied faible</span><input id="tune-weakfoot" type="range" min="1" max="99" step="1" value="67"><output for="tune-weakfoot">67/99</output></label>'+
+   '<p class="tune-note">Le bouton « Pied fort » choisit le pied de conduite. La note du pied faible règle son aisance, sans inverser le pied préféré.</p>'+
    sliders.map(([id,label,min,max,step])=>`<label class="tune-row"><span>${label}</span><input id="tune-${id}" type="range" min="${min}" max="${max}" step="${step}" value="${s[id]}"><output for="tune-${id}"></output></label>`).join('')+
    '<label class="tune-row"><span>Fenêtre de contrôle</span><input id="tune-window" type="range" min="90" max="260" step="10" value="180"><output for="tune-window">180 ms</output></label>'+
    '<p class="tune-note">Technique : cyan = volumes de collision · jaune = pied(s) en appui · rose = dernier contact · orange = trajectoire récente du ballon.</p></div>'

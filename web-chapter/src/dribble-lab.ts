@@ -11,6 +11,7 @@ import {ShoulderFeint,studioFeintFrame} from './shoulder-feint'
 import {VerticalAppuis,appuiIntent} from './vertical-appuis'
 import {BodyBallDissociation} from './body-ball-dissociation'
 import {FineAppuis,requestedSole} from './fine-appuis'
+import {defaultFootProfile,footProfileKey,footRating,readFootProfile,canCarryWithDominant} from './foot-profile'
 import {AdaptiveIntent,adaptiveDefaults,chooseBoot,softRelease,labCapability} from './adaptive-dribble'
 import {installDribblePanel,createDribbleDebug} from './dribble-tuning'
 import {BodySteering} from './body-steering'
@@ -78,6 +79,7 @@ const feintSteps=new AstraFeintSteps()
 const sweptLimbs=params.get('collisions')!=='avant'
 const sideZones=params.get('surfaces')!=='avant'
 const dominantPocket=params.get('pied-fort')!=='avant'
+const footIdentity=dominantPocket&&params.get('profil-pied')!=='avant'
 const vertical=new VerticalAppuis()
 const bodyStyle=new BodyBallDissociation()
 const labTitle=skillDrills?(latestAstra?'LAB FOOTBALL · YANIS 05':fluidView?'LAB FOOTBALL · V2.1':'LAB FOOTBALL · V2'):pivotFeet?'YANIS · PIVOTS V1.7':newYanis&&turnAppuis?'YANIS · APPUIS V1.6':turnAppuis&&sharpFeint?'APPUIS EN VIRAGE · V1.5':sharpFeint?'FEINTES D’ÉPAULE · V1.4':verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
@@ -113,7 +115,9 @@ function setQuality(q:Quality){
  $('quality').setAttribute('aria-label','Qualité graphique : '+profileNames[q])
  resize()
 }
-let scale=1,wide=false,slow=1,preferred:Side=-1
+let footProfile={...defaultFootProfile}
+try{footProfile=readFootProfile(localStorage)}catch{}
+let scale=1,wide=false,slow=1,preferred:Side=footProfile.dominantFoot
 let drawnW=0,drawnH=0,drawnRatio=0
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight
@@ -245,7 +249,8 @@ let shownImpact:{side:Side;at:number}|undefined
 let plan:Plan|null=null,recovery=0,collect=0,time=0,cooldown=0,snap=true,failed=0
 let lastGap=0,peakGap=0,positionUpdates=0,freeSteps=0
 let arcX=0,arcZ=0,arcRate=0,arcHold=0,arcSign:Side=1,arcUntil=0
-const dualCapability={...labCapability}
+const primaryCapability={...labCapability,weakFoot:footProfile.weakFootRating/100}
+const dualCapability={...primaryCapability}
 let stamina=1
 let buttonFeints=0,techCode=0,techCombo=0,techCount=0,defenseInUse=false
 let queuedFeint:Side|0=0,queuedUntil=0
@@ -437,7 +442,7 @@ function tick(input:Input){
  shielding=!freeBody&&!!input.shield&&!input.brake&&!rival?.carrying&&Math.hypot(ball.x-p.x,ball.z-p.z)<.83
  shieldTime=shielding?shieldTime+step:0
  const phys=input.analogMovement?controls.readPaceProfile():undefined
- const capability=phys?dualCapability:labCapability
+ const capability=phys?dualCapability:primaryCapability
  if(phys&&(capability.precision!==phys.controle||capability.dexterity!==phys.dribble)){
   capability.precision=phys.controle;capability.dexterity=phys.dribble
  }
@@ -761,11 +766,16 @@ function tick(input:Input){
  let facingZ=anchor?ballDirZ:T.MathUtils.lerp(uz,ballDirZ,walkFacing)
  // Prepare the next strong-foot touch with the body instead of making
  // the boot reach across the standing leg. The thumb still sets the exit.
- if(dominantPocket&&keep&&!freeBody&&gap>.19&&gap<.62&&desiredSpeed>.024){
+ const walkPreference=footIdentity&&retainWalk&&!keep&&!input.sprint&&rawLength<.51&&ballSpeed<1.6?
+  .49*(1-smoothstep(rawLength,.27,.51))*(1-smoothstep(desiredSpeed,1.15,1.78)):0
+ if(dominantPocket&&(keep||walkPreference>.03)&&!freeBody&&gap>.19&&gap<.62&&desiredSpeed>.024){
   const cue=Math.atan2(facingX,facingZ)
-  const beside=Math.atan2(ballDirX,ballDirZ)-preferred*Math.atan2(.132,gap)
+  const previousFoot=events.at(-1)
+  const resumeStrong=footIdentity&&previousFoot?.side===-preferred&&!previousFoot.action?
+   1-smoothstep(time-previousFoot.time,.14,.56):0
+  const beside=Math.atan2(ballDirX,ballDirZ)-preferred*Math.atan2(footIdentity?.212+.065*resumeStrong:.132,gap)
   const delta=Math.atan2(Math.sin(beside-cue),Math.cos(beside-cue))
-  const offset=clamp(delta,-1.52,1.52)*coupled*(.49+.50*footBias)
+  const offset=clamp(delta,-1.52,1.52)*Math.max(coupled,walkPreference)*(.49+.50*footBias)
   facingX=Math.sin(cue+offset);facingZ=Math.cos(cue+offset)
  }
  const stickX=profile?facingX*steer:input.x
@@ -818,6 +828,8 @@ function tick(input:Input){
  const dx=ball.x-p.x,dz=ball.z-p.z
  const forward=dx*Math.sin(rootYaw)+dz*Math.cos(rootYaw)
  const lateral=dx*Math.cos(rootYaw)-dz*Math.sin(rootYaw)
+ const dominantWalk=footIdentity&&retainWalk&&!freeBody&&!defensive&&!aerial&&!rival?.carrying&&
+  rawLength>secureDead&&rawLength<.58&&desiredSpeed>.024&&desiredSpeed<1.78&&time>=fullTurnUntil
  const stopping=profile?!profile.active&&!microTurn&&!keep:desiredSpeed<.10&&!microTurn&&!keep
  const neutralFootwork=cadenceUpdate&&!receiveMode&&!shielding&&!input.brake&&!!profile?.fineRequested&&(verticalMode?!!micro&&micro.mix>.65:!profile.active)
  const stopAutoSole=cadenceUpdate&&!receiveMode
@@ -902,10 +914,12 @@ function tick(input:Input){
   // fallback is still warranted for a ball already beyond its safe reach.
   const strongLane=lateral*preferred
   const exitOnStrong=preferred*(ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw))
-  const strongInPocket=dominantPocket&&keep&&rawLength<=secureStick+.012&&
-   strongLane>(exitOnStrong>.26?.040:-.125)&&forward>-.090&&dist<.49&&
+  const strongInPocket=dominantPocket&&keep&&rawLength<=secureStick+(footIdentity?.019:.012)&&
+   strongLane>(exitOnStrong>.26?(footIdentity?.018:.040):-.125)&&forward>-.090&&dist<.49&&
    !(capability.weakFoot>.92&&strongLane<-.066&&loadedSide===preferred)
-  const arcSide:Side=strongInPocket||nearStrong?preferred:Math.abs(lateral)>.053?(lateral>0?1:-1):preferred
+  const naturalStrong=!keep&&dominantWalk&&canCarryWithDominant(strongLane,forward,dist,exitOnStrong,
+   alongPath<-.13||newSideIntent&&lastThumbDot<.28,loadedSide===preferred,capability.weakFoot)
+  const arcSide:Side=strongInPocket||naturalStrong||nearStrong?preferred:Math.abs(lateral)>.053?(lateral>0?1:-1):preferred
   const arcSurface=(sideZones?directedBootSurface(arcSide,ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)):undefined)??(arcSign===arcSide?'outside':'inside')
   const arcWidth=lateral*arcSide
   const landingSpace=arcSurface==='inside'?arcWidth<.29:arcWidth>.087
@@ -950,7 +964,7 @@ function tick(input:Input){
    // Open onto the same side as the reachable boot. Never cross the legs
    // to use the preferred foot when the ball is already on the other side.
    const laneSide:Side=Math.abs(lateral)>.070?(lateral>0?1:-1):preferred
-   const side=strongInPocket&&!resumeTouch&&!collect&&!stopping?preferred:keepTouch||arcTouch||guideTouch||walkingRecovery?arcSide:sprintBoot?sprintSide:straightCarry||strideCarry||tightTouch&&insideLane?laneSide:boot?.side??legacyFoot
+   const side=(strongInPocket||naturalStrong)&&!resumeTouch&&!collect&&!stopping?preferred:keepTouch||arcTouch||guideTouch||walkingRecovery?arcSide:sprintBoot?sprintSide:straightCarry||strideCarry||tightTouch&&insideLane?laneSide:boot?.side??legacyFoot
    const hook=collect&&!transfer&&entrySpeed>1.8&&turn*side>-.38
    const chosen=tightTouch&&boot?.surface==='sole'?'inside':boot?.surface==='sole'&&stopAutoSole&&(resumeTouch||!requestedSole(!!profile?.fineRequested,profile?.m??0,ux*Math.sin(rootYaw)+uz*Math.cos(rootYaw)))?'inside':boot?.surface
    const closeSurface:Surface=closeArc?arcSurface:insideLane?'inside':
@@ -960,10 +974,10 @@ function tick(input:Input){
    const directedSide=cut*side
    const directedSurface=firstAppui&&newSideIntent&&coupled>.55&&!resumeTouch&&(keepTouch||guideTouch)&&Math.abs(directedSide)>.34?
     (directedSide>0?'outside':'inside'):undefined
-   const surface:Surface=(sideZones&&!stopping&&!collect&&!input.sprint?directedBootSurface(side,turn):undefined)??directedSurface??((guideTouch||walkingRecovery)&&!keepTouch?(cut*side>.13?'outside':'inside'):keepTouch?closeSurface:arcTouch?arcSurface:straightCarry||strideCarry||sprintBoot?(lateral*side>=.073?'outside':'laces'):wideBootCarry&&turnOutsideBoot&&(tightTouch&&insideLane||shielding&&!stopping&&!collect)?'inside':chosen??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'))
+   const surface:Surface=(sideZones&&!stopping&&!collect&&!input.sprint?directedBootSurface(side,turn):undefined)??directedSurface??(naturalStrong&&side===preferred&&strongLane>.105&&exitOnStrong>-.12?'outside':undefined)??((guideTouch||walkingRecovery)&&!keepTouch?(cut*side>.13?'outside':'inside'):keepTouch?closeSurface:arcTouch?arcSurface:straightCarry||strideCarry||sprintBoot?(lateral*side>=.073?'outside':'laces'):wideBootCarry&&turnOutsideBoot&&(tightTouch&&insideLane||shielding&&!stopping&&!collect)?'inside':chosen??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'))
    const spec=bootSurface(side,surface)
    if(arcTouch||closeArc)arcUntil=time+.32
-   plan={walk:walkTouch||walkingRecovery,secureWalk:walkingRecovery,possession:keepTouch||guideTouch,microTurn:arcTouch||closeArc,carryLane:straightCarry||strideCarry||sprintBoot?side:undefined,tight:keepTouch?Math.max(.7,zone):arcTouch?Math.max(.78,carryAssist):tightTouch?tightAssist:undefined,resume:resumeTouch,adaptive:useAdaptive||strongInPocket&&!collect&&!stopping,cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
+   plan={walk:walkTouch||walkingRecovery,secureWalk:walkingRecovery,possession:keepTouch||guideTouch,microTurn:arcTouch||closeArc,carryLane:straightCarry||strideCarry||sprintBoot?side:undefined,tight:keepTouch?Math.max(.7,zone):arcTouch?Math.max(.78,carryAssist):tightTouch?tightAssist:undefined,resume:resumeTouch,adaptive:useAdaptive||(strongInPocket||naturalStrong)&&!collect&&!stopping,cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
   }
  }
  let ct:ContactTarget|undefined
@@ -1209,6 +1223,12 @@ function tick(input:Input){
     // A successful feint gets a short body burst, not a long push of the ball.
     const short=Math.min(1,.84/Math.max(.01,Math.hypot(tvx,tvz)))
     tvx*=short;tvz*=short
+   }
+   if(footIdentity&&dominantWalk&&plan.side!==preferred&&!plan.strike&&!plan.defense&&!reception){
+    // Weak-foot ability affects the touch itself, not just the label in the
+    // profile. Low ratings keep these unavoidable recovery touches shorter.
+    const temper=1-(1-smoothstep(capability.weakFoot,.30,.67))*.14
+    tvx*=temper;tvz*=temper
    }
    const mass=body.mass()
    const dvx=tvx-ball.vx,dvz=tvz-ball.vz
@@ -1472,7 +1492,25 @@ async function start(){
   $('camera').textContent=wide?'Vue large':'Vue proche'
   reset()
  }
- $('foot').onclick=()=>{preferred=preferred===1?-1:1;$('foot').textContent='Pied fort : '+(preferred===1?'gauche':'droit')}
+ const footLabel=$('foot')
+ const footRange=document.querySelector<HTMLInputElement>('#tune-weakfoot')
+ const weakLabel=document.querySelector<HTMLOutputElement>('[for="tune-weakfoot"]')
+ const refreshFoot=(save=false)=>{
+  footLabel.textContent='Pied fort : '+(preferred===1?'gauche':'droit')
+  if(footRange&&weakLabel){footRange.value=String(footProfile.weakFootRating);weakLabel.textContent=footProfile.weakFootRating+'/99'}
+  primaryCapability.weakFoot=dualCapability.weakFoot=footProfile.weakFootRating/100
+  if(save)try{localStorage.setItem(footProfileKey,JSON.stringify(footProfile))}catch{}
+ }
+ refreshFoot()
+ footLabel.onclick=()=>{
+  preferred=preferred===1?-1:1;footProfile.dominantFoot=preferred
+  if(plan&&!plan.hit&&!plan.strike&&!plan.receive&&!plan.defense)plan=null
+  refreshFoot(true)
+ }
+ if(footRange){
+  footRange.oninput=()=>{footProfile.weakFootRating=footRating(footRange.valueAsNumber);refreshFoot()}
+  footRange.onchange=()=>refreshFoot(true)
+ }
  $('camera').onclick=()=>{if(trainingDuel)wide=!wide
   else if(wide)wide=false
   else if(detailView){detailView=false;wide=true}
@@ -1663,5 +1701,5 @@ async function start(){
  }
  requestAnimationFrame(animate)
 }
-function snapshot(){return {limbGuards:limbs.guards,phase:labAttacking?'attack':'defend',technical:{bodyFeints:buttonFeints,code:techCode,combo:techCombo,count:techCount},defenseInUse,carrier:handover,zoneControl,fineStanding,fineAnchor:anchoredFine,fineLeft:fineSession.left,fineRemaining:fineSession.remaining,fineMoving:fineSession.moving,firstFineSupport,fineCue:cueUntil>time,fineExits,fineBurst:boostUntil>time,microNudges,lastMicroNudge,solidBootHits,workshop,labAction,rollSpin,gripNow,bodyFree:bodyStyle.held,bodyResume:bodyStyle.restart,slow,fine:finesse,microWeight:vertical.pose.weight,support:loadedSide,receive:receiveMode?{active:!!attempt,arrival:attempt?.arrived??null,report:receiveReport??null,miss:receiveMiss,launches:receiveLaunches}:null,shielding,duel:trainingDuel&&duel?{steals:duel.steals,beaten:duel.beaten,recoveries:duel.recoveries,carrying:duel.carrying,d:{...duel.defender}}:null,feints:shoulder.count,shoulder:shoulder.side,result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hold:plan.hold,hit:plan.hit,landing:plan.landing,possession:plan.possession}:null}}
+function snapshot(){return {footProfile:{...footProfile},limbGuards:limbs.guards,phase:labAttacking?'attack':'defend',technical:{bodyFeints:buttonFeints,code:techCode,combo:techCombo,count:techCount},defenseInUse,carrier:handover,zoneControl,fineStanding,fineAnchor:anchoredFine,fineLeft:fineSession.left,fineRemaining:fineSession.remaining,fineMoving:fineSession.moving,firstFineSupport,fineCue:cueUntil>time,fineExits,fineBurst:boostUntil>time,microNudges,lastMicroNudge,solidBootHits,workshop,labAction,rollSpin,gripNow,bodyFree:bodyStyle.held,bodyResume:bodyStyle.restart,slow,fine:finesse,microWeight:vertical.pose.weight,support:loadedSide,receive:receiveMode?{active:!!attempt,arrival:attempt?.arrived??null,report:receiveReport??null,miss:receiveMiss,launches:receiveLaunches}:null,shielding,duel:trainingDuel&&duel?{steals:duel.steals,beaten:duel.beaten,recoveries:duel.recoveries,carrying:duel.carrying,d:{...duel.defender}}:null,feints:shoulder.count,shoulder:shoulder.side,result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hold:plan.hold,hit:plan.hit,landing:plan.landing,possession:plan.possession}:null}}
 start().catch(e=>{$('loading').textContent='Impossible de charger le laboratoire. Recharge la page.';console.error(e)})

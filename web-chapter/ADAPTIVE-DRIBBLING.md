@@ -393,3 +393,7 @@ Dans la capture du navigateur embarqué iOS : « 30 i/s · écran 30 · étape 3
 ### Premier cercle : priorité au pied fort
 
 En conduite serrée, le joueur présente le ballon du côté du pied fort par un ajustement de l'orientation, sans déplacer directement le ballon ni remplacer l'intention du joystick. La touche avec le pied fort reste soumise à la portée réelle et à la surface demandée. Si une touche extérieure exigerait de croiser les jambes, l'autre pied reste disponible. L'effet s'estompe au bord du cercle ; feintes, réceptions et sprint ne prennent pas cette priorité. Le comparatif `?pied-fort=avant` remet la sélection précédente. Rejouer `node tests/lab-dominant-foot.mjs` après compilation pour comparer les deux pieds de référence, les contacts et les chevauchements.
+
+### Profil de pied du Dribble Lab
+
+Le bouton « Pied fort » fixe la latéralité. Le curseur « Pied faible » des réglages de conduite note l'aisance de l'autre pied de 1 à 99 ; il ne rend pas le joueur gaucher ou droitier. Les deux valeurs sont conservées dans le navigateur, indépendamment des attributs de vitesse ou de dribble. En conduite lente, une touche du pied faible n'est pas imposée pour alterner : elle reste une solution si la géométrie place le ballon hors de portée du pied fort. À note élevée, la sélection peut davantage tenir compte du pied déjà disponible. Ce profil du laboratoire ne modifie pas les sauvegardes de la carrière.
