@@ -14,7 +14,7 @@ try{
  page.on('pageerror',e=>errors.push(String(e)))
  page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
  for(const model of ['v6','adaptive']){
-  await page.goto(server.resolvedUrls.local[0]+'lab.html?test&dribble='+model)
+  await page.goto(server.resolvedUrls.local[0]+'lab.html?test&body=v1.1&dribble='+model)
   await page.waitForFunction(()=>window.__lab)
   both[model]=await page.evaluate(()=>{
    const l=window.__lab

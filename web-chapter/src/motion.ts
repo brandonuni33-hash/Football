@@ -1,4 +1,5 @@
 import {AnimationClip,AnimationMixer,Group,MathUtils,Matrix4,Quaternion,Vector3} from 'three'
+import type {BodyPose} from './body-ball-dissociation'
 import type {TweakGait} from './adaptive-dribble'
 import {SupportLeg} from './legs'
 import type {StepTarget} from './close-step'
@@ -18,7 +19,7 @@ const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
 export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
-export type Frame={braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type Frame={bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -175,6 +176,19 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   info.braceFoot=frame?.braceFoot
   info.contact=frame?.contact
   info.stepTarget=frame?.contact?undefined:frame?.stepTarget
+  const bodyPose=frame?.bodyPose
+  if(bodyPose&&bodyPose.weight>.025){
+   // Continuous weight shift, synchronized with the gait underneath.
+   // The loaded ankle stays pinned by SupportLeg; the upper body can feint.
+   const load=bodyPose.load
+   hips.position.x+=load*.045
+   hips.position.y-=bodyPose.lean
+   hips.rotateY(bodyPose.hip)
+   spine.rotateZ(-load*.13)
+   chest.rotateY(bodyPose.shoulders)
+   chest.rotateZ(-load*.05)
+   arms[load>=0?0:1].rotateZ(-load*.24)
+  }
   const f=info.stepTarget
   if(teleport)shift=rhythmHip=rhythmChest=0
   shift=damp(shift,f?.rhythm?f.load??0:0,26,dt)

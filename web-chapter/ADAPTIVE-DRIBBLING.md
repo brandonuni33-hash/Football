@@ -61,3 +61,35 @@ suite adaptative ont un écart maximal de **12 mm** au point d’impact attendu.
 - Comparaison : **Réglages → Appuis V1** (ou `?appuis=v1`).
   Tests : `HOME=/tmp node tests/fine-appuis.mjs` et
   `HOME=/tmp node tests/adaptive-dribble.mjs`.
+
+## V1.2 · Dissociation corps / ballon
+- Maintenir **Toucher fin** (F1 ou R au clavier) : suspend immédiatement toute
+  touche intentionnelle du joueur et la préparation associée. Le joystick
+  commande le corps, sans récupération ou correction de trajectoire vers
+  la balle. Le ballon garde son roulage, son inertie et ses collisions Rapier.
+  **Sprint** n'annule pas cette règle si les deux boutons sont maintenus.
+- À la course, les foulées restent proportionnelles à la vitesse mesurée.
+  Le déplacement latéral charge une jambe, puis entraîne un contre-mouvement
+  des épaules. Pas de micro-appuis sur place tant que le joueur court. Au
+  neutre et à proximité du ballon, on retrouve la position d'attente V1.1.
+- Au relâchement, les contacts sont à nouveau possibles au pas fixe suivant.
+  Une fenêtre de reprise de 320 ms privilégie un pied accessible selon
+  l'angle, l'appui et la vitesse, sans contraindre le trajet du joueur ou du
+  ballon. Une impulsion n'est donnée que si la pose atteint effectivement
+  la surface. Ni collecte forcée, ni semelle automatique lors de la reprise.
+- **Réglages** : allure et cadence corps libre, transfert de poids, et réponse
+  du corps ; comparaison **V1.1** (`?body=v1.1`). Le bouton du temps alterne
+  **1× / 0,5× / 0,25×** sans modifier le pas fixe ni ralentir les entrées.
+- Pour Astra : `BodyBallDissociation` ne lit pas le ballon. Appeler avec
+  l'intention normalisée et la vitesse avérée ; utiliser `held` pour interdire
+  l'impulsion, la collecte et l'appel IK de touche, `pose` pour le rendu.
+  `restart` est une préférence de planificateur, pas une permission de
+  contact à distance ; `landedTouch()` ne s'appelle qu'après contact validé.
+  Les collisions de l'équipe adverse et l'atelier réception ne sont pas modifiés.
+- Rejouer : `HOME=/tmp node tests/body-ball-dissociation.mjs`, puis
+  `node --import tsx --test tests/body-ball-dissociation.ts`.
+  La suite couvre les cinq enchaînements, les vraies entrées multitouch,
+  la comparaison F1 pressé/relâché sur un ballon non touché et la trajectoire
+  identique du corps à différents emplacements du ballon. Capteurs de collision
+  et suite de réceptions restent testés séparément. Pas de validation physique
+  sur téléphone ni d'objectif d'i/s annoncé comme atteint.
