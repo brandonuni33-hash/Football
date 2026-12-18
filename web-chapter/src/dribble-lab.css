@@ -76,3 +76,7 @@
 /* A peripheral ground-speed cue, no blur over the rendered ball or shoes. */
 #ground-flow{position:fixed;inset:0;pointer-events:none;opacity:0;background:linear-gradient(103deg,transparent 4%,#e0e8e546 4.4%,transparent 5%,transparent 12%,#d1e6dc36 12.5%,transparent 13.2%),linear-gradient(77deg,transparent 86%,#d1e6dc36 87%,transparent 88%,transparent 94%,#f0f8e44e 95%,transparent 96%),radial-gradient(ellipse at 50% 41%,transparent 62%,#12283114 76%,#10263190 100%);mask-image:radial-gradient(ellipse at 50% 46%,transparent 62%,#000 100%);z-index:0}
 @media(prefers-reduced-motion:reduce){#ground-flow{display:none}}
+
+/* Mobile Safari must not blur a live WebGL layer or composite a masked HUD. */
+.mobile-flow .telemetry{backdrop-filter:none;-webkit-backdrop-filter:none;background:#141a23e3}
+.mobile-flow #ground-flow{mask-image:none;-webkit-mask-image:none;background:radial-gradient(ellipse at 50% 46%,transparent 71%,#10263170 100%)}

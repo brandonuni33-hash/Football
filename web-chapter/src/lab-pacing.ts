@@ -4,15 +4,15 @@ export class LabPacing {
   private good=0
   private bad=0
   reset(){this.scale=1;this.good=this.bad=0}
-  observe(fps:number,missRatio:number){
-    const overloaded=fps<49||missRatio>.22
-    const stable=fps>=56&&missRatio<.055
+  observe(fps:number,missRatio:number,mobile=false){
+    const overloaded=fps<(mobile?54:49)||missRatio>(mobile?.15:.22)
+    const stable=fps>=(mobile?58:56)&&missRatio<.055
     this.bad=overloaded?this.bad+1:0
     this.good=stable?this.good+1:0
-    if(this.bad>=2){
+    if(this.bad>=(mobile&&fps<46?1:2)){
       this.bad=0
-      this.scale=Math.max(.65,Math.round((this.scale-.10)*100)/100)
-    }else if(this.good>=5){
+      this.scale=Math.max(.65,Math.round((this.scale-(mobile?.12:.10))*100)/100)
+    }else if(this.good>=(mobile?8:5)){
       this.good=0
       this.scale=Math.min(1,Math.round((this.scale+.05)*100)/100)
     }

@@ -35,6 +35,8 @@ const step=1/60, {clamp,smoothstep}=T.MathUtils
 const $=(id:string)=>document.getElementById(id)!
 const canvas=$('lab-world') as HTMLCanvasElement
 const params=new URLSearchParams(location.search)
+const mobileFlow=params.get('fps')!=='avant'&&matchMedia('(pointer:coarse)').matches
+const stickSprint=params.get('sprint')!=='bouton'
 const fluidView=params.get('fluidite')!=='v2'
 const newYanis=params.get('yanis')!=='v1.5'&&params.get('skin')!=='astra-v1'
 const latestAstra=newYanis&&!['v1','v1.6','legacy'].includes(params.get('yanis')??'')
@@ -66,7 +68,8 @@ const bodyStyle=new BodyBallDissociation()
 const labTitle=skillDrills?(latestAstra?'LAB FOOTBALL · YANIS 05':fluidView?'LAB FOOTBALL · V2.1':'LAB FOOTBALL · V2'):pivotFeet?'YANIS · PIVOTS V1.7':newYanis&&turnAppuis?'YANIS · APPUIS V1.6':turnAppuis&&sharpFeint?'APPUIS EN VIRAGE · V1.5':sharpFeint?'FEINTES D’ÉPAULE · V1.4':verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
 const fineAppuis=new FineAppuis()
 const adapt=new AdaptiveIntent(),tuning={...adaptiveDefaults}
-const controls=new Controls($('lab-pad'),true,adaptive)
+const controls=new Controls($('lab-pad'),true,adaptive,stickSprint)
+if(mobileFlow)document.body.classList.add('mobile-flow')
 if(firstAppui)$('lab-pad').style.setProperty('--close-ring-inset',`${50-100*.34*secureStick}%`)
 const player:Player={id:0,name:'Toi',team:0,x:0,z:0,vx:0,vz:0,fx:1,fz:0,keeper:false,action:'idle',actionTime:0,hasBall:false,calling:false}
 const ball={x:0,y:radius,z:0,vx:0,vy:0,vz:0}
@@ -96,7 +99,7 @@ let scale=1,wide=false,slow=1,preferred:Side=-1
 let drawnW=0,drawnH=0,drawnRatio=0
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight
- const hard=quality==='sharp'?(mobile?1.4:1.75):quality==='fluid'?.78:mobile?1:1.55
+ const hard=quality==='sharp'?(mobile?1.4:1.75):quality==='fluid'?(mobileFlow?.72:.78):mobileFlow?.87:mobile?1:1.55
  if(!w||!h)return
  const ratio=Math.max(.52,scale*Math.min(devicePixelRatio,hard,Math.sqrt(1050000/(w*h))))
  if(fluidView&&w===drawnW&&h===drawnH&&ratio===drawnRatio)return
@@ -1307,7 +1310,7 @@ async function start(){
     tick(input)
     return {t:time,gap:lastGap,z:ball.z-player.z,v:Math.hypot(ball.vx,ball.vz),count:events.length}
    }),advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
-   tuning,snapshot,view:()=>render(step),sample:()=>controls.sample(),
+   tuning,snapshot,view:()=>render(step),sample:()=>controls.sample(!receiveMode),
    pose:()=>({feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),rhythmSide:verticalMode?vertical.pose.swing:fineAppuis.side,beats:verticalMode?vertical.pose.beats:fineAppuis.count,
     feintLean:shoulderFeint.pose.lean,feintBeats:shoulderFeint.pose.beat,feintReversals:shoulderFeint.pose.reversals,feintUnlock:shoulderFeint.pose.unlock,
     anchorYaw:vertical.pose.feet.map(f=>f.yaw),microPlant:vertical.pose.feet.map(f=>f.planted),
@@ -1340,15 +1343,18 @@ async function start(){
   // second processing a tab/background stall or start a self-amplifying backlog.
   accum=Math.min(accum+wall*slow,step*4)
   const activePoses=fluidView&&!trainingDuel?1:poses.length
-  if(!fluidView)frameInput=controls.sample()
-  accum=driveLabSteps(accum,step,()=>fluidView?controls.sample():frameInput,input=>{
+  if(!fluidView)frameInput=controls.sample(!receiveMode)
+  accum=driveLabSteps(accum,step,()=>fluidView?controls.sample(!receiveMode):frameInput,input=>{
    frameInput=input
    previous.set(ball.x,ball.y,ball.z)
    for(let i=0;i<activePoses;i++)poses[i].save()
    tick(input)
   })
-  const minInterval=!fluidView&&lowWindows>=2&&quality!=='sharp'?31.5:0
-  if(now-renderAt>=minInterval){
+  // Budget display work on 120 Hz phones, without skipping physics or
+  // drawing at 30 Hz when the display is already following 60 Hz.
+  const minInterval=mobileFlow&&quality!=='sharp'&&wall<.0098?.0135:
+   !fluidView&&lowWindows>=2&&quality!=='sharp'?.0315:0
+  if((now-renderAt)/1000>=minInterval){
    const visualDt=clamp((now-renderAt)/1000,0,.10),alpha=accum/step
    for(let i=0;i<activePoses;i++)poses[i].display(alpha)
    render(visualDt,alpha)
@@ -1366,7 +1372,7 @@ async function start(){
    const fps=frames/elapsed, shownFps=Math.round(shown/elapsed)
    $('fps').textContent=shownFps+' i/s'
    if(fluidView&&quality!=='sharp'){
-    const next=pacing.observe(fps,misses/frames)
+    const next=pacing.observe(fps,misses/frames,mobileFlow)
     if(next!==scale){
      scale=next
      if(quality==='auto'){

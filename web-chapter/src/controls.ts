@@ -49,6 +49,9 @@ export class Controls {
   private holds = new Set<Hold>()
   private aimPointer?: number
   private readonly el: HTMLElement
+  private outerSteps=0
+  private autoSprint=false
+  private labMode:LabControlsMode='adaptive'
 
   showFineCount(remaining:number){
     const button=this.buttons.find(b=>b.dataset.act==='fine')
@@ -59,7 +62,7 @@ export class Controls {
     else delete button.dataset.remaining
   }
 
-  constructor(el: HTMLElement, training=false, private fineEnabled=false) {
+  constructor(el: HTMLElement, training=false, private fineEnabled=false, private joystickSprint=false) {
     this.el = el
     el.classList.add('stp-pad')
     el.classList.toggle('has-touch', touchscreen())
@@ -215,7 +218,7 @@ export class Controls {
     this.mode = mode
     this.buttons.forEach((btn, i) => {
       if (btn.classList.contains('pressed')) return
-      const action = layouts[mode][i]
+      const action = this.joystickSprint&&layouts[mode][i]==='sprint'?null:layouts[mode][i]
       btn.hidden = !action
       if (!action) { delete btn.dataset.act; return }
       btn.dataset.act = action
@@ -224,6 +227,7 @@ export class Controls {
   }
 
   setLabMode(mode:LabControlsMode){
+    this.labMode=mode
     this.reset()
     this.layout(mode)
     this.el.dataset.labMode=mode
@@ -243,19 +247,32 @@ export class Controls {
     else this.layout(m.players[m.owner].team === 0 ? 'support' : 'defend')
   }
 
-  sample(): Input {
+  sample(allowAutoSprint=true): Input {
     const held = (k:string) => +this.keys.has(k)
     const wasd = axis(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW'))
     const arrows = axis(held('ArrowRight')-held('ArrowLeft'),held('ArrowDown')-held('ArrowUp'))
     const primary = (this.move.x || this.move.z) ? this.move : wasd
     const separate = primary.x || primary.z
     const aim = this.aimPointer !== undefined || !separate ? this.aiming : arrows
+    const fine=this.holds.has('fine') || this.keys.has('KeyR') || this.keys.has('F1')
+    const brake=this.holds.has('brake') || this.keys.has('KeyC')
+    const shield=this.holds.has('shield') || this.keys.has('KeyF')
+    if(this.joystickSprint){
+      // A quick touch of the rim is still a run; hold it briefly to sprint.
+      // Different enter/exit thresholds prevent rapid toggling at the edge.
+      const tilt2=this.move.x*this.move.x+this.move.z*this.move.z
+      const eligible=allowAutoSprint&&(this.labMode==='adaptive'||this.labMode==='finish')
+      if(!eligible||brake||shield||tilt2<.86*.86){this.autoSprint=false;this.outerSteps=0}
+      else if(!this.autoSprint){
+        this.outerSteps=tilt2>=.94*.94&&!fine&&!this.taps.fineTap?this.outerSteps+1:0
+        this.autoSprint=this.outerSteps>=7
+      }
+    }
     const input: Input = {
       ...(separate ? primary : arrows), aimX:aim.x, aimZ:aim.z,
-      sprint: this.holds.has('sprint') || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
-      shield: this.holds.has('shield') || this.keys.has('KeyF'),
-      brake: this.holds.has('brake') || this.keys.has('KeyC'),
-      ...(this.fineEnabled&&{fine:this.holds.has('fine') || this.keys.has('KeyR') || this.keys.has('F1'),jockey:this.holds.has('jockey') || this.keys.has('KeyG')}),
+      sprint: this.autoSprint || this.holds.has('sprint') || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
+      shield, brake,
+      ...(this.fineEnabled&&{fine,jockey:this.holds.has('jockey') || this.keys.has('KeyG')}),
       ...this.taps,
     }
     this.taps = {}
@@ -266,6 +283,7 @@ export class Controls {
     this.taps = {}
     this.keys.clear()
     this.holds.clear()
+    this.outerSteps=0;this.autoSprint=false
     this.releases.forEach(clear => clear())
   }
 

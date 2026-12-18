@@ -369,3 +369,9 @@ temps, le premier appui et l'activation du bonus après un vrai contact.
 - Le pied proche non engagé utilise davantage le balayage physique du collider. Au rendu, une correction limitée de l’IK du modèle Astra évite que les extrémités de ses crampons recouvrent le ballon bien que le collider ait déjà résolu le contact. Elle ne modifie ni le ballon, ni l’impulsion, ni le squelette simulé.
 - Indice de vitesse sur la périphérie seulement, plafonné à 0,054 d’opacité du calque ; aucun filtre plein écran, aucun effet avec la préférence de mouvement réduit.
 - `tests/ball-first-fine.mjs` compare le rendu et les trajectoires avec `?suivi=avant`. Les mesures de visibilité portent sur 25 poses échantillonnées des extrémités de chaussure, pas sur tous les sommets ni sur un appareil iOS physique.
+
+### Sprint analogique et profil mobile
+
+Le bouton Sprint disparaît dans le Lab par défaut. En conduite et finition tactiles, maintien du stick à **94 %** pendant 7 pas de simulation (environ **117 ms**) pour sprinter ; la course reprend sous **86 %**, au relâchement, au frein ou en protection. Toucher fin ne déclenche pas accidentellement un sprint pendant sa préparation. Maj reste disponible sur clavier pour les essais desktop. Les ateliers défense et aérien n'obtiennent pas de sprint automatique. Comparaison : `?sprint=bouton`.
+
+Le profil Auto sur écran tactile réduit le nombre de pixels du rendu (ratio de 1 à 0,87 avant adaptation), retire le flou d'arrière-plan des statistiques et simplifie l'effet de vitesse. Le budget baisse plus tôt si les images arrivent irrégulièrement. Le rendu mobile évite le double travail à cadence 120 Hz ; la simulation et les contacts restent à 60 étapes/seconde. Comparaison : `?fps=avant`. Les tests à cadence simulée en navigateur vérifient le rendu prévu et l'horloge physique, pas les performances sur un iPhone réel.
