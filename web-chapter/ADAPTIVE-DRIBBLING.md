@@ -228,3 +228,11 @@ suite adaptative ont un écart maximal de **12 mm** au point d’impact attendu.
   `node --import tsx --test tests/lab-defense.ts tests/lab-aerial.ts`.
   La V1.7 reste accessible (`?drills=v1.7`) pour isoler l'aide au pied fort.
   Le jeu principal et la branche d'Astra ne changent pas.
+
+## V2.1 – Fluidité de l’atelier
+
+- Le clavier et les commandes tactiles sont lus au pas physique (60 Hz), et non par rafraîchissement. Une pression entre deux pas attend le prochain pas ; elle n’est pas répétée si plusieurs pas rattrapent un retard. Forces, contacts, paramètres et animations existantes restent inchangés.
+- La caméra suit la position interpolée, anticipe légèrement la vitesse en vue libre et lisse la hauteur de visée. Pas d’anticipation en vue appuis, réception ou duel. L’ombre du ballon s’élargit et s’atténue en l’air : elle ne change pas la physique.
+- En Auto/Fluide, ajuste la résolution graduellement selon deux fenêtres de ralentissement, sans forcer une cadence de rendu à 30 i/s. La remontée attend cinq fenêtres stables. Net garde sa résolution. Les changements de taille réallouent le tampon une fois et le HUD de conduite se rafraîchit à ~10 Hz, sans ralentir la simulation.
+- Comparaison directe : `?fluidite=v2` restitue l’ancien rendu, l’ancienne boucle de lecture des entrées et le HUD d’origine.
+- Tests ciblés : `node --import tsx --test tests/lab-pacing.ts` ; ateliers, pivot et réception via les tests navigateur habituels. Les mesures d’un navigateur émulé ne sont pas un benchmark d’iPhone.

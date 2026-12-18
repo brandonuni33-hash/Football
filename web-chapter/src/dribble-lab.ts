@@ -13,6 +13,7 @@ import {CloseStep} from './close-step'
 import {bindAstra,loadAstraSkin} from './astra-skin'
 import {LimbColliders,configureLimbCollisionGroups} from './limb-colliders'
 import {createLabBallMaterial} from './lab-ball-surface'
+import {LabPacing,driveLabSteps} from './lab-pacing'
 import {poseBuffer} from './pose-buffer'
 import {Shoulder} from './shoulder'
 import {Duel} from './duel'
@@ -29,6 +30,7 @@ const step=1/60, {clamp,smoothstep}=T.MathUtils
 const $=(id:string)=>document.getElementById(id)!
 const canvas=$('lab-world') as HTMLCanvasElement
 const params=new URLSearchParams(location.search)
+const fluidView=params.get('fluidite')!=='v2'
 const newYanis=params.get('yanis')!=='v1.5'&&params.get('skin')!=='astra-v1'
 const plantGuard=params.get('yanis')!=='v1.5'&&params.get('guard')!=='off'
 const adaptive=params.get('dribble')!=='v6'
@@ -42,7 +44,7 @@ const sharpFeint=verticalMode&&params.get('feinte')!=='v1.3'
 const shoulderFeint=new ShoulderFeint()
 const vertical=new VerticalAppuis()
 const bodyStyle=new BodyBallDissociation()
-const labTitle=skillDrills?'LAB FOOTBALL · V2':pivotFeet?'YANIS · PIVOTS V1.7':newYanis&&turnAppuis?'YANIS · APPUIS V1.6':turnAppuis&&sharpFeint?'APPUIS EN VIRAGE · V1.5':sharpFeint?'FEINTES D’ÉPAULE · V1.4':verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
+const labTitle=skillDrills?(fluidView?'LAB FOOTBALL · V2.1':'LAB FOOTBALL · V2'):pivotFeet?'YANIS · PIVOTS V1.7':newYanis&&turnAppuis?'YANIS · APPUIS V1.6':turnAppuis&&sharpFeint?'APPUIS EN VIRAGE · V1.5':sharpFeint?'FEINTES D’ÉPAULE · V1.4':verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
 const fineAppuis=new FineAppuis()
 const adapt=new AdaptiveIntent(),tuning={...adaptiveDefaults}
 const controls=new Controls($('lab-pad'),true,adaptive)
@@ -58,11 +60,12 @@ const heading=new BodySteering(),closeStep=new CloseStep()
 const useCloseStep=params.get('appuis')!=='v5'
 type Quality='auto'|'fluid'|'sharp'
 let quality:Quality='auto', autoEconomy=mobile
+const pacing=new LabPacing()
 const profileNames:Record<Quality,string>={auto:'Auto',fluid:'Fluide',sharp:'Net'}
 let eco=false
 const detailNames=['Rue • stationnement','Fin de journée']
 function setQuality(q:Quality){
- quality=q;scale=1
+ quality=q;scale=1;pacing.reset()
  eco=q==='fluid'||q==='auto'&&autoEconomy
  for(const n of detailNames){const detail=scene.getObjectByName(n);if(detail)detail.visible=!eco}
  $('quality').textContent=profileNames[q]
@@ -70,11 +73,17 @@ function setQuality(q:Quality){
  resize()
 }
 let scale=1,wide=false,slow=1,preferred:Side=-1
+let drawnW=0,drawnH=0,drawnRatio=0
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight
  const hard=quality==='sharp'?(mobile?1.4:1.75):quality==='fluid'?.78:mobile?1:1.55
- renderer.setPixelRatio(Math.max(.52,scale*Math.min(devicePixelRatio,hard,Math.sqrt(1050000/(w*h)))))
- renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()
+ if(!w||!h)return
+ const ratio=Math.max(.52,scale*Math.min(devicePixelRatio,hard,Math.sqrt(1050000/(w*h))))
+ if(fluidView&&w===drawnW&&h===drawnH&&ratio===drawnRatio)return
+ if(fluidView){drawnW=w;drawnH=h;drawnRatio=ratio;renderer.setDrawingBufferSize(w,h,ratio)}
+ else{renderer.setPixelRatio(ratio);renderer.setSize(w,h,false)}
+ const aspect=w/h
+ if(cam.aspect!==aspect){cam.aspect=aspect;cam.updateProjectionMatrix()}
 }
 window.addEventListener('resize',resize);resize()
 function texture(size:number,draw:(g:CanvasRenderingContext2D)=>void){
@@ -201,7 +210,7 @@ function syncBall(){
  ball.x=b.x;ball.y=b.y;ball.z=b.z;ball.vx=v.x;ball.vy=v.y;ball.vz=v.z
 }
 function reset(){
- shielding=false;shieldTime=messageUntil=0;viewDistance=0
+ shielding=false;shieldTime=messageUntil=0;viewDistance=0;hudGap=0;lead.set(0,0,0)
  defense.reset();flight=null;rollSpin=0;labAction=null;gripNow=0;airMemoSerial=-1
  attempt=undefined;receiveReport=undefined;receiveMiss=false;receiveLaunches=0;
  if(receiveMode){$('receive-result').textContent='Prêt';$('feed').removeAttribute('disabled')}
@@ -769,7 +778,8 @@ let footJoints:T.Object3D[]=[]
 const shoulderLocation=new T.Vector3()
 const traceForward=new T.Vector3()
 const realtimeTrace=params.has('trace')&&practice?[] as Array<{at:number;yaw:number;depth:number;vx:number;vz:number;neutral:boolean;x:number;z:number}>:null
-let previousBall=new T.Vector3(),ballReady=false
+const previousBall=new T.Vector3(),lead=new T.Vector3()
+let ballReady=false,hudGap=0
 function render(dt:number,alpha=1){
  const p=actor.root.position
  ballMesh.position.set(ball.x,ball.y,ball.z).lerp(previous,1-alpha)
@@ -783,18 +793,32 @@ function render(dt:number,alpha=1){
  if(duel)marker.position.set(duel.defender.x,.006,duel.defender.z)
  shadows[0].position.set(p.x,.006,p.z)
  shadows[1].position.set(center.x,.009,center.z)
+ if(fluidView){
+  const above=clamp((center.y-radius)/1.9,0,1)
+  shadows[1].scale.setScalar(1+above*.62)
+  shadows[1].material.opacity=1-above*.72
+ }
  footJoints.forEach((joint,i)=>{const f=joint.getWorldPosition(renderedFeet[i]);shadows[i+2].position.set(f.x,.012,f.z);shadows[i+2].material.opacity=clamp(1-f.y*2,0,1)})
  const followBall=receiveMode||!legacyBody?0:.075
  const targetX=p.x+(trainingDuel?(duel!.actor.root.position.x-p.x)*.5:0)+clamp(ball.x-p.x,-1,1)*followBall, targetZ=p.z+(trainingDuel?(duel!.actor.root.position.z-p.z)*.5:0)+clamp(ball.z-p.z,-1,1)*followBall
- focus.x=T.MathUtils.damp(focus.x,targetX,10,dt)
- focus.z=T.MathUtils.damp(focus.z,targetZ,10,dt)
+ const leadTime=fluidView&&!trainingDuel&&!receiveMode&&!detailView?(wide?.15:.12):0
+ lead.x=T.MathUtils.damp(lead.x,clamp(player.vx*leadTime,-.8,.8),7,dt)
+ lead.z=T.MathUtils.damp(lead.z,clamp(player.vz*leadTime,-.7,.7),7,dt)
+ focus.x=T.MathUtils.damp(focus.x,targetX+lead.x,10,dt)
+ focus.z=T.MathUtils.damp(focus.z,targetZ+lead.z,10,dt)
  const factor=Math.max(1,.77/cam.aspect)
  const wanted=Math.max((receiveMode?(wide?7:detailView?2.7:4.7):wide?7:detailView?2.12:2.86)*factor,trainingDuel?Math.max((Math.abs(duel!.defender.x-p.x)+1.6)/(.78*cam.aspect),(Math.abs(duel!.defender.z-p.z)+1.5)*2):0)
  viewDistance=viewDistance?T.MathUtils.damp(viewDistance,wanted,7,dt):wanted
  const distance=viewDistance
- eye.set(focus.x,(wide?2.1:detailView?1.18:1.55)+distance*.44,focus.z+distance)
+ const lookY=wide?.72:detailView?.85:1.00,baseY=wide?2.1:detailView?1.18:1.55
+ focus.y=fluidView?T.MathUtils.damp(focus.y,lookY,9,dt):lookY
+ const wantY=baseY+distance*.44
+ eye.set(focus.x,fluidView&&dt<1?T.MathUtils.damp(eye.y,wantY,12,dt):wantY,focus.z+distance)
  astraSkin?.update()
- cam.position.copy(eye);cam.lookAt(focus.x,wide?.72:detailView?.85:1.00,focus.z);renderer.render(scene,cam)
+ cam.position.copy(eye);cam.lookAt(focus.x,focus.y,focus.z);renderer.render(scene,cam)
+ hudGap-=dt
+ if(fluidView&&hudGap>0)return
+ hudGap=.095
  const v=Math.hypot(player.vx,player.vz)
  const gapText=lastGap.toFixed(2).replace('.',',')+' m'
  if($('gap').textContent!==gapText)$('gap').textContent=gapText
@@ -883,47 +907,66 @@ async function start(){
     })
     return out
    }),
-   graphics:()=>({width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,quality,eco})
+   graphics:()=>({scale,fluidView,width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,quality,eco})
   }})
   if(!realtimeTrace)return
   Object.assign(window,{__renderTrace:realtimeTrace})
  }
- let prev=performance.now(),accum=0,elapsed=0,frames=0,shown=0,renderAt=-Infinity,lowWindows=0
+ let prev=performance.now(),accum=0,elapsed=0,frames=0,shown=0,renderAt=-Infinity,lowWindows=0,misses=0
+ let frameInput:Input={x:0,z:0}
  function animate(now:number){
   const wall=clamp((now-prev)/1000,0,.33);prev=now
-  if(document.hidden){accum=elapsed=frames=shown=0;requestAnimationFrame(animate);return}
+  if(document.hidden){accum=elapsed=frames=shown=misses=0;renderAt=now;requestAnimationFrame(animate);return}
   // At normal refresh the simulation still steps at 60 Hz. Do not spend a
   // second processing a tab/background stall or start a self-amplifying backlog.
   accum=Math.min(accum+wall*slow,step*4)
-  const input=controls.sample()
-  while(accum>=step){
-   previous.set(ball.x,ball.y,ball.z);for(const pose of poses)pose.save()
-   tick(input);accum-=step
-  }
-  const minInterval=lowWindows>=2&&quality!=='sharp'?31.5:0
+  const activePoses=fluidView&&!trainingDuel?1:poses.length
+  if(!fluidView)frameInput=controls.sample()
+  accum=driveLabSteps(accum,step,()=>fluidView?controls.sample():frameInput,input=>{
+   frameInput=input
+   previous.set(ball.x,ball.y,ball.z)
+   for(let i=0;i<activePoses;i++)poses[i].save()
+   tick(input)
+  })
+  const minInterval=!fluidView&&lowWindows>=2&&quality!=='sharp'?31.5:0
   if(now-renderAt>=minInterval){
    const visualDt=clamp((now-renderAt)/1000,0,.10),alpha=accum/step
-   for(const pose of poses)pose.display(alpha)
+   for(let i=0;i<activePoses;i++)poses[i].display(alpha)
    render(visualDt,alpha)
    if(realtimeTrace){
     traceForward.set(0,0,1).applyQuaternion(actor.root.quaternion)
     if(realtimeTrace.length>=420)realtimeTrace.shift()
     realtimeTrace.push({at:now,yaw:Math.atan2(traceForward.x,traceForward.z),depth:traceForward.z,
-     vx:player.vx,vz:player.vz,neutral:Math.hypot(input.x,input.z)<.06,x:player.x,z:player.z})
+     vx:player.vx,vz:player.vz,neutral:Math.hypot(frameInput.x,frameInput.z)<.06,x:player.x,z:player.z})
    }
-   for(const pose of poses)pose.restore()
+   for(let i=0;i<activePoses;i++)poses[i].restore()
    renderAt=now;shown++
   }
-  elapsed+=wall;frames++
+  elapsed+=wall;frames++;if(wall>.022)misses++
   if(elapsed>=1.15){
    const fps=frames/elapsed, shownFps=Math.round(shown/elapsed)
    $('fps').textContent=shownFps+' i/s'
-   if(quality!=='sharp'){
+   if(fluidView&&quality!=='sharp'){
+    const next=pacing.observe(fps,misses/frames)
+    if(next!==scale){
+     scale=next
+     if(quality==='auto'){
+      if(scale<=.80)autoEconomy=true
+      else if(scale===1&&!mobile)autoEconomy=false
+      const nextEco=autoEconomy
+      if(eco!==nextEco){
+       eco=nextEco
+       for(const n of detailNames){const detail=scene.getObjectByName(n);if(detail)detail.visible=!eco}
+      }
+     }
+     resize()
+    }
+   }else if(quality!=='sharp'){
     lowWindows=fps<38?lowWindows+1:Math.max(0,lowWindows-1)
     if(quality==='auto'&&!autoEconomy&&fps<46){autoEconomy=true;setQuality('auto')}
     else if(fps<44&&scale>.67){scale=Math.max(.65,scale-.14);resize()}
    }
-   elapsed=frames=shown=0
+   elapsed=frames=shown=misses=0
   }
   requestAnimationFrame(animate)
  }
