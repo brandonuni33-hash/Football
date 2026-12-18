@@ -143,7 +143,16 @@ export class SupportLeg {
    if(w>.17){this.locked=false;this.support=false}
   }else if(precise && precise.side===side && precise.weight>0){
    const {pad,normal}=bootSurface(precise.side,precise.surface)
+   const outside=precise.outsideTouch??0
+   const aimWeight=outside?Math.max(precise.weight,outside*.975):precise.weight
    aim.setFromAxisAngle(up,precise.yaw)
+   if(outside){
+    // Close the toe toward the other leg during swing. Then lower the outer
+    // edge slightly. Use this same orientation for the pad target, not a
+    // cosmetic rotation of the boot around an already-verified ball strike.
+    aim.multiply(q.setFromAxisAngle(offset.set(0,0,1),-side*.16*outside))
+    aim.multiply(q.setFromAxisAngle(offset.set(1,0,0),.095*outside))
+   }
    ankle.set(precise.x,precise.y,precise.z).applyMatrix4(input.inverse)
    ankle.sub(offset.copy(normal).applyQuaternion(aim).multiplyScalar(BALL_RADIUS))
    ankle.sub(offset.copy(pad).applyQuaternion(aim))
@@ -154,9 +163,10 @@ export class SupportLeg {
     ankle.y+=Math.abs(sweep)*.055
     ankle.z-=Math.max(0,sweep)*.11
    }
+   if(outside)ankle.y+=Math.max(0,1-precise.weight)*outside*.020
    target.lerp(ankle,precise.weight)
-   footQ.slerp(aim,precise.weight)
-   if(precise.weight>.2){this.locked=false;this.support=false}
+   footQ.slerp(aim,aimWeight)
+   if(aimWeight>.2){this.locked=false;this.support=false}
   }else if(boot&&boot.side*input.mirror===side&&input.ball&&!strike&&!receive&&!touch&&action!=='feint'&&boot.age<.14){
    const b=input.ball
    ankle.set(b.x,b.y,b.z).applyMatrix4(input.inverse)

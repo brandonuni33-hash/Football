@@ -268,3 +268,14 @@ entre deux touches. Un changement franc de direction reprend la géométrie
 du crochet. `?conduite=contacts` retrouve la version sans rappel précédente.
 `HOME=/tmp node tests/outside-carry.mjs` compare le décalage, le pied disponible
 et les contacts par surface sur quatre inclinaisons.
+
+### Présentation de la chaussure extérieure
+La pointe pivote vers l'intérieur dès la préparation, avant que la cheville
+rejoigne le ballon. Le bord extérieur s'incline légèrement pendant le passage
+du pied ; le même quaternion sert à placer la zone physique de frappe. Le pied
+porteur ne reçoit pas cette pose. Extérieur dans la foulée à allure de course
+hors Sprint ; intérieur pour les coupes vers l'intérieur à portée et les petites
+touches en protection. La largeur de conduite lente et les vitesses de
+locomotion ne sont pas recalibrées. Comparaison `?cheville=avant`.
+`HOME=/tmp node tests/outside-boot.mjs` mesure la rotation du pied visible avant
+et à l'impact, les deux pieds, une course et des crochets intérieurs.
