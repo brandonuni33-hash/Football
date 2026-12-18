@@ -4,7 +4,12 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {fit,standard,small,tall} from './fit.js'
 const $=id=>document.getElementById(id)
-const labels={Flexion:'Flexion profonde',Equilibre:'Équilibre',Transfert:'Transfert latéral',Micro:'Micro-appuis',Course:'Course',Relance:'Accélération et freinage',Coupe:'Changement de direction',Dissociation:'Bassin et thorax',Frappe:'Frappe',Deroule:'Déroulé du pied'}
+const labels={
+ TourG:'Tour gauche · 360°',TourD:'Tour droit · 360°',
+ PivotG90:'Pivot gauche · 90°',PivotD90:'Pivot droit · 90°',
+ PivotG180:'Demi-tour gauche',PivotD180:'Demi-tour droit',
+ Appuis:'Appuis rapides',FeinteG:'Feinte gauche',FeinteD:'Feinte droite',
+ Flexion:'Flexion profonde',Equilibre:'Équilibre',Transfert:'Transfert latéral',Micro:'Micro-appuis',Course:'Course',Relance:'Accélération et freinage',Coupe:'Changement de direction',Dissociation:'Bassin et thorax',Frappe:'Frappe',Deroule:'Déroulé du pied'}
 async function start(){
  const box=$('viewport'),canvas=document.createElement('canvas')
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true})
@@ -14,7 +19,7 @@ async function start(){
  $('actor').textContent=gl?'YANIS  /  STP HUMANOID':'YANIS  /  ARTICULATIONS'
  $('details').textContent=gl?'45 os de déformation. Active le maillage pour examiner les plis et le squelette pour afficher les articulations.':'WebGL 2 indisponible. Seules les articulations sont projetées. Ouvre le lien dans Safari pour inspecter la peau.'
  if(!gl){$('skinPanel').hidden=true;$('wire').closest('label').hidden=true;$('bones').checked=true;$('bones').disabled=true}
- const file=await new GLTFLoader().loadAsync('./Yanis-Runtime.glb?v=21',e=>window.stpStartup.status('Yanis · '+(e.loaded/1e6).toFixed(1)+' Mo'))
+ const file=await new GLTFLoader().loadAsync('./Yanis-Runtime.glb?v=app01',e=>window.stpStartup.status('Yanis · '+(e.loaded/1e6).toFixed(1)+' Mo'))
  for(const pad of Object.keys(zones))$('zone').add(new Option(pad,pad))
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.04,60)
  const sun=new T.DirectionalLight(0xffefd7,2.3);sun.position.set(3,5,4)
@@ -59,7 +64,7 @@ async function start(){
  const duration=()=>file.animations.find(c=>c.name===$('clip').value).duration
  $('clip').onchange=()=>{t=0;pause(false)}
  $('step').onclick=()=>{pause(true);t=(t+1/30)%duration()}
- $('pause').onclick=()=>pause(playing)
+ $('pause').onclick=()=>{if(!playing&&t>=duration())t=0;pause(playing)}
  $('seek').oninput=()=>{pause(true);t=duration()*$('seek').value/1000}
  $('view').onclick=()=>yaw+=Math.PI/4
  canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
@@ -120,7 +125,12 @@ async function start(){
   const dist=4.55*Math.max(1,(duo?1.18:.63)/camera.aspect)/+$('zoom').value
   camera.position.set(Math.sin(yaw)*dist,1.23,Math.cos(yaw)*dist)
   camera.lookAt(0,.92,0);camera.updateMatrixWorld()
-  if(playing)t=(t+dt*Number($('rate').value))%duration()
+  if(playing){
+   t+=dt*Number($('rate').value)
+   if(t>=duration()&&$('clip').value.startsWith('Pivot')){
+    t=duration();pause(true)
+   }else t%=duration()
+  }
   ctx?.clearRect(0,0,canvas.width,canvas.height)
   if(ref)show(ref,-.62)
   const m=show(active,duo?.62:0)

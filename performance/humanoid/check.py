@@ -4,7 +4,7 @@ for name in ['Yanis-Runtime']:
  f=Path('humanoid/out/'+name+'.glb')
  data=f.read_bytes();doc=json.loads(data[20:20+struct.unpack_from('<I',data,12)[0]])
  assert len(doc['skins'][0]['joints'])==45
- assert len(doc['animations'])==10
+ assert len(doc['animations'])==19
  assert all('bufferView' in img for img in doc['images'])
  bpy.ops.wm.read_factory_settings(use_empty=True)
  bpy.ops.import_scene.gltf(filepath=str(f.absolute()))

@@ -162,7 +162,10 @@ def pose(i,t):
   loc('COG',(0,0,-.047));turn('Hips',Y,.32*w);turn('Torso',Y,-.69*w);turn('Look',Y,.37*w)
  if i==9:loc('COG',(-.061*q,0,-.04*q))
  r.update_tag();bpy.context.view_layer.update()
-tests=['Flexion','Equilibre','Transfert','Micro','Course','Relance','Coupe','Dissociation','Frappe','Deroule']
+import sys
+sys.path.insert(0,str(Path(__file__).parent))
+from footwork import animate,clips
+tests=['Flexion','Equilibre','Transfert','Micro','Course','Relance','Coupe','Dissociation','Frappe','Deroule']+list(clips)
 # Skin the actual studs in armature space before baking, including toe bends.
 studs=[]
 for o in s.objects:
@@ -176,16 +179,20 @@ for i,label in enumerate(tests):
  clear()
  if i in (4,5,6,8):r.animation_data.action=old
  frames=[]
- N=[60,60,60,45,66,90,71,60,70,60][i]
+ N=[60,60,60,45,66,90,71,60,70,60][i] if i<10 else clips[label][2]
  for j in range(N+1):
-  pose(i,j/N)
-  if i not in (4,5,6,8):
+  if i<10:pose(i,j/N)
+  if i<10 and i not in (4,5,6,8):
    errors.extend((P['Foot'+u].head-P['IK_Foot'+u].head).length for u,d in sides)
   basis={}
   for n in names:
    b=P[n];a=b.parent
    mat=b.bone.matrix_local.inverted()@(a.bone.matrix_local@a.matrix.inverted() if a else Matrix.Identity(4))@b.matrix
    basis[n]=mat
+  if i>=10:
+   animate(label,j/N,P,basis)
+   frames.append(basis)
+   continue
   skin={n:P[n].matrix@P[n].bone.matrix_local.inverted() for n in names}
   floor=min(sum(w*(skin[n]@xyz).z for n,w,xyz in row) for row in studs)
   basis['Hips'].translation+=P['Hips'].bone.matrix_local.to_3x3().inverted()@Vector((0,0,max(0,.0007-floor)))
@@ -229,10 +236,10 @@ bpy.context.view_layer.update()
 import sys
 sys.path.insert(0,str(Path(__file__).parent))
 from skin import refine
-refine(r,actions,12)
+refine(r,actions[:10],12)
 clear();bpy.context.view_layer.update()
 bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'Yanis-STP-Humanoid-V2.1.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'Yanis-Appuis-01.blend'),compress=True)
 # Restore the originally sampled helper transforms exactly once.
 for a in actions:
  clear();r.animation_data.action=a
@@ -268,5 +275,5 @@ for o in bpy.context.scene.objects:
  bpy.context.view_layer.objects.active=o
  bpy.ops.object.modifier_move_to_index(modifier=mod.name,index=0)
  bpy.ops.object.modifier_apply(modifier=mod.name)
-refine(r,actions,10)
+refine(r,actions[:10],10)
 export(out/'Yanis-Runtime.glb',True)

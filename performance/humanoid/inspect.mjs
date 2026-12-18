@@ -5,7 +5,7 @@ globalThis.self=globalThis
 const g=await new GLTFLoader().parseAsync(new Uint8Array(readFileSync('humanoid/out/Yanis-Runtime.glb')).buffer,'')
 import {fit,standard,small,tall} from './fit.js'
 import assert from 'node:assert/strict'
-assert.equal(g.animations.length,10)
+assert.equal(g.animations.length,19)
 for(const cfg of [standard,small,tall]){
  const rig=fit(g,cfg)
  assert.equal(rig.joints.length,45)
