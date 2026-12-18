@@ -180,3 +180,19 @@ suite adaptative ont un écart maximal de **12 mm** au point d’impact attendu.
   et la pose de référence. `?guard=off` garde Yanis mais désactive le garde-fou
   pour isoler les deux changements. Contrôle : `HOME=/tmp node tests/yanis-footwork.mjs`.
   La fluidité et le ressenti sur iPhone physique restent à évaluer.
+
+## V1.7 · Pivot sur place : la chaussure tourne en l’air
+- Problème distinct du croisement : les deux pieds pouvaient garder leur
+  ancien **cap** malgré des positions d'appui correctes. La V1.6 limitait
+  l'écart des chevilles mais pas la torsion de la chaussure chargée.
+- Le pas interpole maintenant l'orientation de son pied **uniquement
+  pendant qu'il est levé**, puis conserve ce cap au sol. Le bassin ne peut
+  pas continuer à tourner au-delà du budget du pied porteur : la repose
+  suivante lui donne un nouvel appui. Pas de « 360 » exécuté en tordant les
+  chevilles contre deux chaussures fixes. Pas de changement de rig ou de
+  commande de ballon.
+- Contrôle A/B sur les **chaussures visibles** de Yanis et non seulement
+  sur le cap du bassin : tours de joystick dans les deux sens, à trois
+  inclinaisons, avec et sans ballon, et changements par quarts de tour.
+  Comparer via **Réglages → Comparer les pivots V1.6** (`?pivot=v1.6`).
+  `HOME=/tmp node tests/pivot-on-boots.mjs`.

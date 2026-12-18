@@ -35,8 +35,10 @@ export class VerticalAppuis {
  private wasVisible=false
  private strideBend=0
  private clearance=0
+ private startYaw=0
+ private endYaw=0
  reset(){this.pose.weight=this.pose.phase=this.pose.beats=this.pose.load=0;this.pose.swing=1;this.newBeat=true;this.wasVisible=false;this.strideBend=0;this.clearance=0}
- sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0,turnAware=false,headingRate=0,stanceGuard=false){
+ sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0,turnAware=false,headingRate=0,stanceGuard=false,pivotFeet=false,wantedYaw=yaw){
   const o=this.pose
   const engage=clamp(amount)*(1-ease((Math.hypot(vx,vz)-.69)/.76))
   const previous=o.weight
@@ -61,7 +63,9 @@ export class VerticalAppuis {
    this.wasVisible=true
    this.newBeat=true
   }
-  const rate=clamp(4.85*cadence,3.8,5.75)
+  const turnDemand=pivotFeet?angle(wantedYaw,yaw):0
+  const pivotRush=pivotFeet?ease((Math.abs(turnDemand)-.23)/.83)*(1-ease((Math.hypot(vx,vz)-.48)/.7)):0
+  const rate=clamp(4.85*cadence,3.8,5.75)*(1+pivotRush*.19)
   // Reversal shortens the last part of the current landing, not its lift.
   // Never teleport the phase, drag the support boot or skip the landing.
   const unstick=1+.64*clamp(release)*ease((o.phase-.37)/.34)
@@ -69,6 +73,7 @@ export class VerticalAppuis {
   const a=this.anchors[i],b=this.anchors[j],sw=o.feet[i],st=o.feet[j]
   if(this.newBeat&&o.weight>=.025){
    this.startX=a.x;this.startZ=a.z
+   this.startYaw=this.endYaw=a.yaw
    const speed=Math.hypot(vx,vz)
    const seconds=1/rate
    const side=o.swing
@@ -81,7 +86,8 @@ export class VerticalAppuis {
     // Solve the landing ahead of the ongoing pelvis turn, not in the old
     // facing direction. A crossed stance is repaired by the airborne foot,
     // also when the thumb returns to neutral immediately after a turn.
-    const lead=clamp(headingRate*seconds*.70,-.53,.53)
+    const rateLead=clamp(headingRate*seconds*.70,-.53,.53)
+    const lead=pivotFeet?clamp(rateLead*.55+turnDemand*.54,-.74,.74):rateLead
     const forward=yaw+lead
     const c=Math.cos(forward),s=Math.sin(forward)
     const wide=width+(stanceGuard?.017:0)+.021*ease((Math.abs(headingRate)-.48)/3.2)
@@ -89,7 +95,8 @@ export class VerticalAppuis {
     const oldLat=((a.x-x)*c-(a.z-z)*s)*side
     const oldFore=(a.x-x)*s+(a.z-z)*c
     const stanceTooNarrow=oldLat<.074||oldLat>.188||Math.abs(oldFore)>.128
-    if(speed>.035||stanceTooNarrow||Math.abs(headingRate)>.63){
+    const needsTurn=pivotFeet&&Math.abs(angle(forward+side*.065,a.yaw))>.16
+    if(speed>.035||stanceTooNarrow||Math.abs(headingRate)>.63||needsTurn){
      let tx=fx+c*side*wide,tz=fz-s*side*wide
      const split=((tx-b.x)*c-(tz-b.z)*s)*side
      const separation=clamp((stanceGuard?.165:.142)-split,0,.108)
@@ -100,8 +107,10 @@ export class VerticalAppuis {
      dx*=limit;dz*=limit
      this.strideBend=stanceTooNarrow?.019:Math.min(.015,.033*Math.abs(lead))
     }
-    if(speed>.04||stanceTooNarrow||Math.abs(headingRate)>.52){
-     a.yaw+=clamp(angle(forward+side*.065,a.yaw),-.74,.74)
+    if(speed>.04||stanceTooNarrow||Math.abs(headingRate)>.52||needsTurn){
+     const turn=angle(forward+side*.065,a.yaw)
+     if(pivotFeet)this.endYaw=this.startYaw+clamp(turn,-1.23,1.23)
+     else a.yaw+=clamp(turn,-.74,.74)
     }
    }else if(speed>.036){
     const c=Math.cos(yaw),s=Math.sin(yaw)
@@ -139,13 +148,13 @@ export class VerticalAppuis {
    sw.x+=c*this.clearance*o.swing;sw.z-=s*this.clearance*o.swing
   }
   sw.y=floor+height*(lift+.021*move)
-  sw.yaw=a.yaw;sw.planted=swingTime>=1
+  sw.yaw=pivotFeet?lerp(this.startYaw,this.endYaw,ease((swingTime-.13)/.72)):a.yaw;sw.planted=swingTime>=1
   st.x=b.x;st.z=b.z;st.y=floor;st.yaw=b.yaw;st.planted=true
   o.load=lerp(o.load,-o.swing*(.42+.58*height)*o.weight,1-Math.exp(-dt*22))
   if(engage>.004||o.weight>.025||previous>.025){
    o.phase+=dt*rate*unstick
    if(o.phase>=1){
-    if(this.wasVisible){a.x=stanceGuard?sw.x:this.endX;a.z=stanceGuard?sw.z:this.endZ}
+    if(this.wasVisible){a.x=stanceGuard?sw.x:this.endX;a.z=stanceGuard?sw.z:this.endZ;if(pivotFeet)a.yaw=this.endYaw}
     if(o.weight>.5)o.beats++
     o.phase-=1
     o.swing=o.swing===1?-1:1

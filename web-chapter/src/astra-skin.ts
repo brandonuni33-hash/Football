@@ -88,6 +88,7 @@ export function bindAstra(actor:Actor,base:Group,humanoid=false){
  mergeCompatible(scene)
  source.traverse(o=>{if(o instanceof SkinnedMesh)o.visible=false})
  scene.traverse(o=>{if(o instanceof SkinnedMesh)o.frustumCulled=false})
+ const shoeBind=legs.map(l=>new Vector3(0,0,1).applyQuaternion(l.foot.getWorldQuaternion(new Quaternion()).invert()))
  const hips=new Vector3(),knee=new Vector3(),goal=new Vector3(),axis=new Vector3(),pole=new Vector3(),targetKnee=new Vector3(),restFoot=new Quaternion()
  const baseWorld=new Quaternion(),rotate=new Quaternion(),inv=new Quaternion(),old=new Vector3(),dir=new Vector3(),actual=new Vector3()
  function orient(o:Object3D,a:Vector3,b:Vector3){
@@ -145,6 +146,12 @@ export function bindAstra(actor:Actor,base:Group,humanoid=false){
   return legs.map(l=>l.foot.getWorldPosition(v).distanceTo(l.srcFoot.getWorldPosition(goal)))
  },anklePositions(){
   return legs.map(l=>l.foot.getWorldPosition(v).toArray())
+ },footHeadings(){
+  return legs.map((l,i)=>{
+   l.foot.getWorldQuaternion(q)
+   v.copy(shoeBind[i]).applyQuaternion(q)
+   return Math.atan2(v.x,v.z)
+  })
  },kneePositions(){
   return legs.map(l=>l.shin.getWorldPosition(v).toArray())
  },shoulderPositions(){

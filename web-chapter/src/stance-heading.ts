@@ -23,3 +23,23 @@ export function stanceHeading(old:number,wanted:number,left:Ankle,right:Ankle,bl
  }
  return old+delta*lo
 }
+
+
+// Restrict only angular motion that increases twist of the *loaded* boot.
+// The boot's anchor is never rotated here. The next unloaded leg can take
+// a more open heading in the air, releasing the pelvis on the next beat.
+export function footLimitedHeading(old:number,wanted:number,shoeYaw:number,weight:number){
+ const gap=(angle:number)=>Math.abs(Math.atan2(Math.sin(angle-shoeYaw),Math.cos(angle-shoeYaw)))
+ const now=gap(old),next=gap(wanted)
+ const maxTwist=.71+.58*(1-ease((weight-.2)/.72))
+ if(next<=maxTwist||next<=now)return wanted
+ if(now>=maxTwist)return old
+ const delta=wanted-old
+ let lo=0,hi=1
+ for(let i=0;i<8;i++){
+  const mid=(lo+hi)*.5
+  if(gap(old+delta*mid)<=maxTwist)lo=mid
+  else hi=mid
+ }
+ return old+delta*lo
+}
