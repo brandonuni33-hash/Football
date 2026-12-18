@@ -23,25 +23,31 @@ try{
  await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]})
  await page.tap('[data-act=fine]')
  report.realTap=await page.evaluate(()=>{
-  const l=window.__lab;const i=l.sample();l.series(1,{...i,x:.14,z:0});return {tap:i.fineTap,held:i.fine,active:l.snapshot().bodyFree}
+  const l=window.__lab;const i=l.sample();l.advance(1,{...i,x:.14,z:0});l.advance(6,{x:.14,z:0});return {tap:i.fineTap,held:i.fine,active:l.snapshot().bodyFree,badge:document.querySelector('[data-act=fine]').dataset.remaining}
  })
+ await page.screenshot({path:'/tmp/stp-fine-count.png'})
  report.scenarios=await page.evaluate(async()=>{
   const {fineCueWindow}=await import('/src/fine-phrasing.ts')
   const l=window.__lab
   function go(x=.13,z=0,more={}){
    l.series(1,{x,z,...more});return l.snapshot()
   }
-  function timed(held=false){
+  function timed(held=false,rate=4){
+   l.tuning.fineSteps=rate
    l.reset()
    const atPress=go(.13,0,{fineTap:true,fine:held})
-   const trace=Array.from({length:158},()=>go(.13,0,{fine:held}))
-   return {atPress:atPress.bodyFree,firstOff:trace.findIndex(t=>!t.bodyFree),end:trace.at(-1).bodyFree,touchesDuring:trace.filter(t=>t.bodyFree).at(-1).contacts.length}
+   const beat=l.pose().beats
+   const trace=Array.from({length:158},()=>({...go(.13,0,{fine:held}),beats:l.pose().beats-beat}))
+   const active=[atPress,...trace.filter(t=>t.bodyFree)]
+   return {atPress:atPress.bodyFree,counts:[...new Set(active.map(a=>a.fineRemaining))],landings:trace.find(t=>!t.bodyFree).beats,firstOff:trace.findIndex(t=>!t.bodyFree),end:trace.at(-1).bodyFree,touchesDuring:trace.filter(t=>t.bodyFree).at(-1).contacts.length}
   }
   l.reset()
   go(0,0,{fineTap:true,fine:true})
   const idle=Array.from({length:250},()=>go(0,0,{fine:true})).at(-1)
   const move=go(.13,0,{fine:true})
   const stop=go(.13,0,{fineTap:true,fine:true})
+  const stopUi=l.advance(6,{x:.13,z:0})
+  const badgeAfterCancel=document.querySelector('[data-act=fine]').dataset.remaining??null
   const outside={}
   for(const tilt of [.05,.08,.13,.19,.28,.36]){
    l.reset();const end=Array.from({length:80},()=>go(tilt)).at(-1)
@@ -67,7 +73,15 @@ try{
    return {support,cueAt,phase,initial:cue.contacts.length,exitAt:after.findIndex(s=>!s.bodyFree),boostAt:after.findIndex(s=>s.fineBurst),exits:post.fineExits,
     power:burst?.contacts.at(-1)?.exit,boostSpeed:burst?Math.hypot(burst.p.vx,burst.p.vz):null,startsWithTouch:!!burst&&burst.contacts.length>cue.contacts.length}
   }
-  return {timed:timed(),held:timed(true),idle:{active:idle.bodyFree,move:move.bodyFree,stop:stop.bodyFree,left:idle.fineLeft},outside,
+  const walk={}
+  for(const a of [.05,.085,.13,.19,.24,.31,.39,.47,.54,.64]){
+   l.reset()
+   const t=Array.from({length:240},()=>go(a))
+   const end=t.at(-1), w=t.slice(45)
+   walk[a]={touches:end.contacts.length,failed:end.failed,max:Math.max(...w.map(t=>t.gap)),min:Math.min(...w.map(t=>t.gap)),mean:w.reduce((s,t)=>s+t.gap,0)/w.length,owners:[...new Set(w.map(t=>t.carrier))]}
+  }
+  const slowCadence=timed(false,3)
+  return {walk,slowCadence,timed:timed(),held:timed(true),idle:{active:idle.bodyFree,move:move.bodyFree,stop:stop.bodyFree,stopUi:stopUi.bodyFree,badgeAfterCancel,left:idle.fineLeft},outside,
    combos:[combo('correct'),combo('wrong'),combo('same'),combo('late'),combo('correct',8,-.16),combo('correct',8,.16)],
    window:[fineCueWindow(.25,.25),fineCueWindow(.90,.90)]}
  })
@@ -76,10 +90,21 @@ try{
  console.log(JSON.stringify({report,errors},null,2))
  if(process.env.TUNE!=='1'){
   assert(report.realThumb.x>.04&&report.realThumb.x<.19&&report.realThumb.zone>.65&&report.realThumb.touches>0)
-  assert(report.realTap.tap&&!report.realTap.held&&report.realTap.active)
+  assert(report.realTap.tap&&!report.realTap.held&&report.realTap.active&&report.realTap.badge==='4')
   const r=report.scenarios
-  for(const x of [r.timed,r.held])assert(x.atPress&&!x.end&&x.firstOff>=141&&x.firstOff<=145&&x.touchesDuring===0)
-  assert(r.idle.active&&r.idle.move&&!r.idle.stop)
+  for(const x of [r.timed,r.held,r.slowCadence]){
+   assert(x.atPress&&!x.end&&x.touchesDuring===0,x)
+   assert.deepEqual(x.counts,[4,3,2,1])
+   assert.equal(x.landings,4)
+  }
+  assert(r.timed.firstOff>=52&&r.timed.firstOff<=64)
+  assert(r.slowCadence.firstOff>=69&&r.slowCadence.firstOff<=84)
+  for(const m of [.05,.085,.13,.19,.24,.31,.39,.47]){
+   const w=r.walk[m]
+   assert(w.touches>0&&w.touches<=16&&w.max<.52&&w.failed<2,JSON.stringify([m,w]))
+   assert.deepEqual(w.owners,['player'])
+  }
+  assert(r.idle.active&&r.idle.move&&!r.idle.stop&&!r.idle.stopUi&&r.idle.badgeAfterCancel===null)
   for(const m of [.05,.08,.13,.19])assert(r.outside[m].active>.25&&r.outside[m].contacts>0&&r.outside[m].gap<.49)
   assert(r.outside[.28].active===0&&r.outside[.36].active===0)
   assert(r.window[0]<r.window[1])

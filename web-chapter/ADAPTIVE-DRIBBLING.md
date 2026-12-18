@@ -349,3 +349,9 @@ transition brève avant la conduite libre actuelle.
 
 `HOME=/tmp node tests/timed-fine.mjs` vérifie le tap tactile, la limite de
 temps, le premier appui et l'activation du bonus après un vrai contact.
+
+### Toucher fin : quatre appuis, conduite à la marche
+- En déplacement, un tap lance une seule phrase, quatre poses au maximum : environ 1 s à 4 appuis/s, 1,33 s au réglage 3 appuis/s. Le bouton décompte les poses restantes, même lorsque la télémétrie est masquée en paysage. Un second tap annule ; sur place le maintien reste possible. Sprint et frein interrompent le mode.
+- La première prise d’appui indique toujours le côté de sortie ; le bonus reste déclenché par un contact vérifié, jamais par le seul déplacement du joystick. Aucun contact volontaire pendant la phrase. La cadence borne la durée si l’allure mélange ou désactive les micro-appuis.
+- À la marche, le pied attend que le ballon revienne à portée au lieu de recommencer pendant qu’il s’écarte. La foulée se raccourcit près du ballon et la poussée courte s’applique uniquement au contact. Ni déplacement forcé du ballon, ni modification du sprint. Comparaison de la marche : `?marche=avant`.
+- Tests : `HOME=/tmp node tests/timed-fine.mjs`, `near-possession.mjs`, `fine-stand.mjs`, `oriented-touch.mjs`. Profil tactile Chromium, pas un test sur iPhone physique.

@@ -38,6 +38,9 @@ export class VerticalAppuis {
  private startYaw=0
  private endYaw=0
  reset(){this.pose.weight=this.pose.phase=this.pose.beats=this.pose.load=0;this.pose.swing=1;this.newBeat=true;this.wasVisible=false;this.strideBend=0;this.clearance=0}
+ // Restart only at the entrance to a distinct timed phrase, never when
+ // changing direction inside it. Recapture the current soles, not idle feet.
+ beginPhrase(){this.pose.phase=0;this.newBeat=true;this.wasVisible=false}
  sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0,turnAware=false,headingRate=0,stanceGuard=false,pivotFeet=false,wantedYaw=yaw,stepRate?:number,spread=0,firstSupport?:Side){
   const o=this.pose
   const engage=clamp(amount)*(1-ease((Math.hypot(vx,vz)-.69)/.76))

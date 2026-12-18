@@ -31,7 +31,7 @@ export class FinePhrasing {
   if(o.group&&beat-this.start>=o.group){
    this.start=beat;this.after=1;o.pulses++
   }
-  const cue=o.group&&beat-this.start===o.group-1?ease((phase-.54)/.38):0
+  const cue=o.group&&beat-this.start===o.group-1?ease((phase-.34)/.50):0
   const first=o.group>0&&beat-this.start===0?ease((phase-.12)/.40)*(1-ease((phase-.77)/.22)):0
   const w=Math.max(cue,this.after)*weight
   o.hint+=(first*weight-o.hint)*(1-Math.exp(-dt*20))

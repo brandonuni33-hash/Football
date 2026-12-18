@@ -68,3 +68,6 @@
 #skills-panel small{display:block;color:#bbc9dd;margin:4px 0 7px;font-size:12px}
 #lab-pad[data-lab-mode]:not([data-lab-mode=adaptive]) .stp-keys span:nth-child(n){display:inline-block}
 @media(min-aspect-ratio:3/2){.toolbar{flex-wrap:wrap;row-gap:2px}}
+/* The count belongs to the thumb control, also in short landscape layouts. */
+#lab-pad .stp-buttons button[data-act=fine][data-remaining]{box-shadow:0 0 0 2px #ffd787}
+#lab-pad .stp-buttons button[data-act=fine][data-remaining]::after{content:attr(data-remaining);position:absolute;top:-.48em;right:-.38em;min-width:1.55em;height:1.55em;display:grid;place-items:center;border-radius:50%;background:#ffcf77;color:#1b1712;font:bold 13px/1 system-ui;pointer-events:none}

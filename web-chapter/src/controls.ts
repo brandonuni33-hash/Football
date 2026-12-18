@@ -50,6 +50,15 @@ export class Controls {
   private aimPointer?: number
   private readonly el: HTMLElement
 
+  showFineCount(remaining:number){
+    const button=this.buttons.find(b=>b.dataset.act==='fine')
+    if(!button)return
+    const value=remaining?String(remaining):undefined
+    if(button.dataset.remaining===value)return
+    if(value)button.dataset.remaining=value
+    else delete button.dataset.remaining
+  }
+
   constructor(el: HTMLElement, training=false, private fineEnabled=false) {
     this.el = el
     el.classList.add('stp-pad')
