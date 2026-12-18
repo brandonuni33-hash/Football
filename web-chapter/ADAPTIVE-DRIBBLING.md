@@ -385,3 +385,7 @@ Les matrices de collision déjà calculées sont réutilisées, au lieu de repar
 ### Retour à la cadence de rendu d'origine
 
 La cadence recommandée du Lab remet une image à chaque rappel d'affichage, comme dans la version fluide `f367187`. Le filtre mobile récent sautait une image sur deux sur certaines fréquences rapides : avec 110 rappels en une seconde, le test reproduit 55 images affichées. Le même flux déclenche désormais 110 rendus, sans changer l'horloge physique. Le filtre reste accessible via `?cadence=avant` pour comparer sur le même appareil à graphismes et commandes strictement identiques. Ce test prouve la suppression du filtre, pas le débit réel obtenu sur Safari physique.
+
+### Ne pas pixeliser le terrain sur un plateau régulier à 30
+
+Dans la capture du navigateur embarqué iOS : « 30 i/s · écran 30 · étape 3,0 ms · rendu CPU 5,0 ms ». Ce relevé ne prouve pas une limitation de Safari (le GPU n'est pas mesuré), mais l'ancien mode Auto lisait 100 % d'images manquées et baissait la résolution jusqu'à 65 % du budget, même si les rappels à 30 étaient parfaitement réguliers. Le profil considère désormais l'intervalle réel et le temps passé sur le thread principal. Près de 30 Hz, régulièrement et avec de la marge CPU, il conserve la netteté ou la remonte par petits essais. Si les intervalles deviennent irréguliers ou le travail CPU monte, il baisse de nouveau la résolution. `?net=avant` remet l'ancienne réaction pour une comparaison à jeu et écran identiques. Aucun rig, contact, texture ou réglage de gameplay n'a changé.

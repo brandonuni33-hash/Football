@@ -37,6 +37,7 @@ const canvas=$('lab-world') as HTMLCanvasElement
 const params=new URLSearchParams(location.search)
 const perfDiag=params.get('diag')==='1'
 const cadenceBefore=params.get('cadence')==='avant'
+const autoBefore=params.get('net')==='avant'
 const leanFrame=params.get('fps')!=='avant'
 const mobileFlow=leanFrame&&matchMedia('(pointer:coarse)').matches
 const stickSprint=params.get('sprint')!=='bouton'
@@ -1340,17 +1341,19 @@ async function start(){
  }
  let prev=performance.now(),accum=0,elapsed=0,frames=0,shown=0,renderAt=-Infinity,lowWindows=0,misses=0
  let frameInput:Input={x:0,z:0}
+ let halfCadenceFrames=0,quietHalfFrames=0
  const tickSamples:number[]=[],drawSamples:number[]=[]
  const p95=(v:number[])=>v.sort((a,b)=>a-b)[Math.max(0,Math.ceil(v.length*.95)-1)]??0
  function animate(now:number){
   const wall=clamp((now-prev)/1000,0,.33);prev=now
-  if(document.hidden){accum=elapsed=frames=shown=misses=0;renderAt=now;requestAnimationFrame(animate);return}
+  if(document.hidden){accum=elapsed=frames=shown=misses=halfCadenceFrames=quietHalfFrames=0;renderAt=now;requestAnimationFrame(animate);return}
   // At normal refresh the simulation still steps at 60 Hz. Do not spend a
   // second processing a tab/background stall or start a self-amplifying backlog.
   accum=Math.min(accum+wall*slow,step*4)
   const activePoses=fluidView&&!trainingDuel?1:poses.length
   if(!fluidView)frameInput=controls.sample(!receiveMode)
-  const tickAt=perfDiag?performance.now():0
+  const candidateHalf=mobileFlow&&!autoBefore&&wall>=.0305&&wall<=.0367
+  const tickAt=perfDiag||candidateHalf?performance.now():0
   accum=driveLabSteps(accum,step,()=>fluidView?controls.sample(!receiveMode):frameInput,input=>{
    frameInput=input
    previous.set(ball.x,ball.y,ball.z)
@@ -1378,14 +1381,20 @@ async function start(){
    if(perfDiag)drawSamples.push(performance.now()-drawAt)
    renderAt=now;shown++
   }
+  if(candidateHalf){
+   halfCadenceFrames++
+   if(performance.now()-tickAt<12)quietHalfFrames++
+  }
   elapsed+=wall;frames++;if(wall>.022)misses++
   if(elapsed>=1.15){
    const fps=frames/elapsed, shownFps=Math.round(shown/elapsed)
+   const quietHalfRate=fps>=28.8&&fps<=31.2&&halfCadenceFrames>=frames*.90&&quietHalfFrames>=frames*.85
+   halfCadenceFrames=quietHalfFrames=0
    $('fps').textContent=shownFps+' i/s'+(perfDiag?
     ` · écran ${Math.round(fps)} · étape ${p95(tickSamples).toFixed(1)} ms · rendu CPU ${p95(drawSamples).toFixed(1)} ms`:'')
    tickSamples.length=drawSamples.length=0
    if(fluidView&&quality!=='sharp'){
-    const next=pacing.observe(fps,misses/frames,mobileFlow)
+    const next=pacing.observe(fps,misses/frames,mobileFlow,quietHalfRate)
     if(next!==scale){
      scale=next
      if(quality==='auto'){

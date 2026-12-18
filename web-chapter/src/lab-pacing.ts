@@ -3,8 +3,21 @@ export class LabPacing {
   scale=1
   private good=0
   private bad=0
-  reset(){this.scale=1;this.good=this.bad=0}
-  observe(fps:number,missRatio:number,mobile=false){
+  private plateau=0
+  reset(){this.scale=1;this.good=this.bad=this.plateau=0}
+  observe(fps:number,missRatio:number,mobile=false,quietHalfRate=false){
+    // A regular ~33 ms cadence with ample main-thread headroom is a
+    // reason to stop chasing 60 by degrading the image. This is a
+    // quality probe, not proof of a browser cap or GPU headroom.
+    if(mobile&&quietHalfRate){
+      this.bad=this.good=0
+      if(++this.plateau>=3){
+        this.plateau=0
+        this.scale=Math.min(1,Math.round((this.scale+.06)*100)/100)
+      }
+      return this.scale
+    }
+    this.plateau=0
     const overloaded=fps<(mobile?54:49)||missRatio>(mobile?.15:.22)
     const stable=fps>=(mobile?58:56)&&missRatio<.055
     this.bad=overloaded?this.bad+1:0

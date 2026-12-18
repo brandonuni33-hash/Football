@@ -37,3 +37,14 @@ test('unstable delivery lowers only rendering resolution and recovery is gradual
  g.observe(34,.8);g.reset()
  assert.equal(g.observe(34,.8),1,'reset clears timing history')
 })
+
+test('regular 30Hz with main-thread headroom stops degrading resolution',()=>{
+ const g=new LabPacing()
+ for(let i=0;i<15;i++)g.observe(30,1,true,true)
+ assert.equal(g.scale,1)
+ for(let i=0;i<6;i++)g.observe(30,1,true,false)
+ assert.equal(g.scale,.65,'high or irregular cost still gets rendering help')
+ for(let i=0;i<18;i++)g.observe(30,1,true,true)
+ assert.equal(g.scale,1,'restore quality by measured increments, not a jump')
+ assert.equal(g.observe(37,.5,true,false),.88,'drop again if the next window is genuinely irregular')
+})
