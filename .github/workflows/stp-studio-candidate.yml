@@ -25,6 +25,7 @@ jobs:
           cache: npm
           cache-dependency-path: web-chapter/package-lock.json
       - run: npm ci
+      - run: node tests/stp-production.mjs
       - name: Keep candidate publications separate from stable
         shell: bash
         run: |
@@ -36,6 +37,7 @@ jobs:
       - run: sh scripts/build-unified-studio.sh
       - run: node --import tsx --test tests/dual-analog.ts
       - run: node tests/stp-studio-flow.mjs
+      - run: node tests/stp-production-flow.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: stp-studio-candidate

@@ -47,6 +47,10 @@ const refreshStats=()=>{
 refreshStats()
 stats.append(statsTitle,inputs,summary)
 const tools=mark('div');tools.className='studio-links';tools.append(play,duel,sibling,rollback)
+const production=mark('a','Production Manager') as HTMLAnchorElement
+const share=q.get('_vercel_share')
+production.href='/production/'+(share?'?'+new URLSearchParams({_vercel_share:share}):'')
+tools.append(production)
 if(page==='character')tools.append(preview)
 const catalogue=mark('details') as HTMLDetailsElement
 const trace=mark('div');trace.className='studio-links'

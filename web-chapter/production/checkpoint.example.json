@@ -1,0 +1,9 @@
+{
+  "branch": "feature/stp-unified-engine-studio-v1",
+  "commit": "a9bb1c46c56935a3343916be48b579afd353a7eb",
+  "files": ["web-chapter/src/stp-engine/playable.ts", "web-chapter/tests/stp-studio-flow.mjs"],
+  "decisions": ["Studio 05 stable, trot 06 candidat ; aucune réécriture du proxy de contact."],
+  "tests": ["Intégration Character → Lab et refus du pack invalide vérifiés sous Chromium."],
+  "blockers": ["Stabilité et lecture des appuis à valider sur iPhone."],
+  "next": ["Rejouer les gestes dans le duel et relever la cadence de Safari hors économie d’énergie."]
+}
