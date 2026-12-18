@@ -52,7 +52,7 @@ export function curveImpulse(spin:number,vx:number,vz:number,ground:boolean,dt:n
 
 /** Pace and direction of a verified touch only. Never called between contacts. */
 export function shortCarryExit(a:{dirX:number;dirZ:number;dx:number;dz:number;playerSpeed:number;desiredSpeed:number;
- assist:number;strongSide:Side;lateral:number;rightX:number;rightZ:number;power:number;distance:number}){
+ assist:number;laneSide?:Side;strongSide:Side;lateral:number;rightX:number;rightZ:number;power:number;distance:number}){
  const gap=Math.max(.001,Math.hypot(a.dx,a.dz)),rx=a.dx/gap,rz=a.dz/gap
  const steer=(1-a.assist)*.29
  const speed=Math.max(a.playerSpeed,Math.min(a.desiredSpeed,a.playerSpeed+.27))
@@ -60,7 +60,9 @@ export function shortCarryExit(a:{dirX:number;dirZ:number;dx:number;dz:number;pl
  const pace=Math.max(.24,(speed*(.61+steer)+.27+steer+clearance)*a.power*Math.min(1.22,Math.max(.78,a.distance)))
  // Strong-side preference is only an aiming hint on straight touches.
  const answer=Math.abs(a.dirX*a.rightX+a.dirZ*a.rightZ)<.30
- const lane=answer?Math.max(-.14,Math.min(.14,(a.strongSide*.128-a.lateral)*1.10))*a.assist:0
+ const lane=a.laneSide?
+  clamp((a.laneSide*.202-a.lateral)*2.65,-.35,.35):
+  answer?clamp((a.strongSide*.128-a.lateral)*1.10,-.14,.14)*a.assist:0
  let x=a.dirX+a.rightX*lane,z=a.dirZ+a.rightZ*lane
  // Remove only the component that would send the ball back at the player's body.
  // For a right-angle cut the tangent stays intact.

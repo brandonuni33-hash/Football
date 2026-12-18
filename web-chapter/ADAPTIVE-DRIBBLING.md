@@ -258,3 +258,13 @@ leurs règles. `?conduite=avant` sélectionne l'ancien modèle pour comparaison.
 
 Test navigateur : `HOME=/tmp node tests/short-carry.mjs` (écarts, coupe 90°,
 demi-tour, ballon qui s'éloigne, dissociation F1 et invariance du sprint).
+
+En conduite serrée dans l'axe, le plan favorise la face extérieure du pied
+lorsque le ballon est déjà du bon côté. Si le départ est centré, une courte
+touche ouvre progressivement ce côté ; la sélection ne demande pas au pied
+fort de croiser le corps pour atteindre une balle sur l'autre côté. La sortie
+légèrement latérale ne s'applique qu'au moment du contact : pas d'assistance
+entre deux touches. Un changement franc de direction reprend la géométrie
+du crochet. `?conduite=contacts` retrouve la version sans rappel précédente.
+`HOME=/tmp node tests/outside-carry.mjs` compare le décalage, le pied disponible
+et les contacts par surface sur quatre inclinaisons.

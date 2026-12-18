@@ -42,6 +42,7 @@ const verticalMode=bodyMode&&params.get('micro')!=='v1.2'
 const turnAppuis=verticalMode&&params.get('virage')!=='v1.4'
 const skillDrills=adaptive&&params.get('drills')!=='v1.7'
 const legacyCarry=params.get('conduite')==='avant'
+const wideBootCarry=!legacyCarry&&params.get('conduite')!=='contacts'
 const pivotFeet=turnAppuis&&plantGuard&&params.get('pivot')!=='v1.6'
 const sharpFeint=verticalMode&&params.get('feinte')!=='v1.3'
 const shoulderFeint=new ShoulderFeint()
@@ -105,7 +106,7 @@ let workshop:LabControlsMode='adaptive',rollSpin=0,flight=null as {kind:AerialKi
 let airSerial=0,airMemo=new T.Vector3(),airMemoSerial=-1
 let gripNow=0,labAction:null|{kind:string;time:number;vx:number;vy:number;vz:number;spin?:number;error?:number}=null
 const actionBallPrevious=new T.Vector3(),aerialSurface=new T.Vector3()
-type Plan={tight?:number;strike?:StrikeStyle;defense?:DefenseContact;resume?:boolean;adaptive?:boolean;receive?:ReceiveGesture,cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
+type Plan={carryLane?:Side;tight?:number;strike?:StrikeStyle;defense?:DefenseContact;resume?:boolean;adaptive?:boolean;receive?:ReceiveGesture,cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
 type Hit={action?:string;intentionalFine?:boolean;exit?:number;pivot:boolean,time:number,side:Side,surface:Surface,error:number,alignment:number,gap:number,speed:number,deltaV:number}
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
@@ -343,7 +344,7 @@ function tick(input:Input){
  const intent=sideChange?cross:0
  const sharp=sideChange&&!input.sprint?smoothstep(1-alongPath,.14,.95):0
  let targetSpeed=desiredSpeed,moveX=ux,moveZ=uz
- if(delicate&&gap>.38&&gap<.74&&gapX*p.fx+gapZ*p.fz>-.15){
+ if(delicate&&gap>.38&&gap<.74&&gapX*p.fx+gapZ*p.fz>-.15&&!(wideBootCarry&&tightAssist&&gap<.52&&alongPath>.90)){
   // Let the available foot finish approaching a rolling ball. Cap the
   // correction: a close tap remains a short displacement under the thumb,
   // and a sustained reversal never has to chase a ball in the wrong direction.
@@ -570,12 +571,16 @@ function tick(input:Input){
    const previousTouch=events.at(-1)
    const boot=useAdaptive?chooseBoot({lateral,forward,exit:turn,back:ux*Math.sin(rootYaw)+uz*Math.cos(rootYaw),preferred,
     support:loadedSide,last:previousTouch?.side??0,lastAge:time-(previousTouch?.time??-10),speed:v,gap:dist,fine:finesse,precision:labCapability.precision,weakFoot:labCapability.weakFoot,strongBias:tightTouch?tightAssist:0}):undefined
-   const side=boot?.side??legacyFoot
+   const straightCarry=wideBootCarry&&tightTouch&&Math.abs(turn)<.30&&Math.abs(intent)<.37&&alongPath>.80
+   // Open onto the same side as the reachable boot. Never cross the legs
+   // to use the preferred foot when the ball is already on the other side.
+   const laneSide:Side=Math.abs(lateral)>.070?(lateral>0?1:-1):preferred
+   const side=straightCarry?laneSide:boot?.side??legacyFoot
    const hook=collect&&!transfer&&entrySpeed>1.8&&turn*side>-.38
    const chosen=tightTouch&&boot?.surface==='sole'?'inside':boot?.surface==='sole'&&stopAutoSole&&(resumeTouch||!requestedSole(!!profile?.fineRequested,profile?.m??0,ux*Math.sin(rootYaw)+uz*Math.cos(rootYaw)))?'inside':boot?.surface
-   const surface:Surface=chosen??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces')
+   const surface:Surface=straightCarry?(lateral*side>=.073?'outside':'laces'):chosen??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces')
    const spec=bootSurface(side,surface)
-   plan={tight:tightTouch?tightAssist:undefined,resume:resumeTouch,adaptive:useAdaptive,cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
+   plan={carryLane:straightCarry?side:undefined,tight:tightTouch?tightAssist:undefined,resume:resumeTouch,adaptive:useAdaptive,cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
   }
  }
  let ct:ContactTarget|undefined
@@ -608,6 +613,13 @@ function tick(input:Input){
      if(plan.dirX*ux+plan.dirZ*uz<-.35){
       if(plan.adaptive){plan.age=Math.min(plan.age,.036);plan.cut=cross}
       else {plan.age=step;plan.cut=cross}
+     }
+     if(plan.carryLane&&plan.dirX*ux+plan.dirZ*uz<.87){
+      plan.carryLane=undefined
+      // Keep the reachable leg but expose the surface for the new direction.
+      const across=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
+      plan.surface=across*plan.side>0?'outside':'inside'
+      plan.yaw=bootSurface(plan.side,plan.surface).yaw
      }
      plan.dirX=ux;plan.dirZ=uz
      const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
@@ -687,7 +699,7 @@ function tick(input:Input){
     plan.dirX=tvx/Math.max(.01,receiveReport.speed);plan.dirZ=tvz/Math.max(.01,receiveReport.speed)
    }else if(plan.tight){
     const exit=shortCarryExit({dirX:plan.dirX,dirZ:plan.dirZ,dx,dz,playerSpeed:v,desiredSpeed,
-     assist:tightAssist,strongSide:preferred,lateral,rightX:Math.cos(rootYaw),rightZ:-Math.sin(rootYaw),
+     assist:tightAssist,laneSide:plan.carryLane,strongSide:preferred,lateral,rightX:Math.cos(rootYaw),rightZ:-Math.sin(rootYaw),
      power:tuning.power,distance:tuning.distance})
     tvx=exit.x;tvz=exit.z
    }else if(plan.adaptive&&profile&&!(plan.resume&&input.sprint)){
