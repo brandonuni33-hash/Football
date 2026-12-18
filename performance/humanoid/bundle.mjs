@@ -8,7 +8,7 @@ export async function addRig(dir){
  const html=page.slice(0,page.indexOf('<div class="toolbar game">'))
  .replace('STP • Terrain & mouvement','STP Humanoid Rig · Yanis')
  .replace('Performance','Humanoid Rig')
- .replace(/<nav>.*<\/nav>/,'<nav><a href="./studio.html">Studio</a><button class="active">Appuis 01</button></nav>')
+ .replace(/<nav>.*<\/nav>/,'<nav><a href="./studio.html">Studio</a><button class="active">Appuis 02</button></nav>')
  .replace('V1 · LAB','YANIS / U15')
  .replace('Glisser pour tourner','Glisser pour tourner')
  .replace('</style>',`
@@ -37,9 +37,9 @@ export async function addRig(dir){
  <h3>Appuis · gabarit actif</h3><div class="readout" id="values"></div>
  <p>Distance sous les crampons. Le vert indique un appui possible à moins de 5 mm du sol. Le bleu indique le pied levé.</p>
  <h3>Inspection</h3><p id="details"></p>
- <a id="download" href="./Yanis-Runtime.glb?v=app01" download>Exporter le GLB · 9 gestes + 10 tests</a>
+ <a id="download" href="./Yanis-Runtime.glb?v=app02" download>Exporter le GLB · 9 gestes + 10 tests</a>
  <p>Le fichier contient Yanis de référence, le squelette runtime et les mouvements de validation. Les variations restent dans le labo.</p>
- </aside></main><script src="./init.js"></script><script src="./rig.js?v=app01"></script></body></html>`)
+ </aside></main><script src="./init.js"></script><script src="./rig.js?v=app02"></script></body></html>`)
  copyFileSync('humanoid/out/Yanis-Runtime.glb',path('Yanis-Runtime.glb'))
  await build({entryPoints:['humanoid/view.js'],outfile:path('rig.js'),target:'safari16',bundle:true,minify:true,legalComments:'inline'})
 }

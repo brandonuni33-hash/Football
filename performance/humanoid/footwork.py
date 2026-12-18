@@ -62,9 +62,39 @@ def animate(label,t,P,basis):
    bind=rest(k).to_3x3()
    basis[k]=(bind.inverted()@parent.inverted()@rot@bind).to_4x4()
    parent=rot
-  local('Shoulder'+u,'Z',d*.065*sin(phase*pi))
-  local('UpperArm'+u,'X',-.14+d*(shift*4+.24*fake))
-  local('Forearm'+u,'X',-.63+d*.12*sin(phase*pi))
+  # Work in the chest frame. Local X on the angled bind bones is not
+  # the anatomical flexion axis. Stagger the response along the chain.
+  env=sin(pi*t)**2 if degrees or label.startswith('Feinte') else 1
+  beat=phase*pi
+  drive=lambda lag:-d*sign*sin(beat-lag)*env
+  turn=d*sign*env if degrees else 0
+  reach=d*fake
+  swing=drive(.24)
+  bend=drive(.72)
+  follow=drive(1.09)
+  def orient(name,parent,target):
+   bind=rest(name+u).to_3x3()
+   basis[name+u]=(bind.inverted()@parent.transposed()@target@bind).to_4x4()
+  def X(a):return Matrix.Rotation(a,3,'X')
+  def Y(a):return Matrix.Rotation(a,3,'Y')
+  clav=R(-d*(.067*drive(0)-.12*turn-.12*reach))@Y(-d*(.038*env+.075*reach))
+  orient('Shoulder',Matrix.Identity(3),clav)
+  # External arm leads across the body. Inside elbow opens for balance.
+  spread=.29+.13*turn+.27*reach+.045*swing
+  back=.18-(.13 if degrees else .18)*swing+.27*turn+.29*reach
+  upper=X(back)@Y(-d*spread)@Vector((0,0,-1))
+  arm=rest('Forearm'+u).translation-rest('UpperArm'+u).translation
+  upperRot=arm.rotation_difference(upper).to_matrix()
+  orient('UpperArm',clav,upperRot)
+  flex=1.10+.16*bend-.22*turn-.29*reach+.09*env
+  forward=R(-d*(.24-.12*turn-.22*reach))@Vector((0,-1,0))
+  tangent=(forward-upper*upper.dot(forward)).normalized()
+  lower=cos(flex)*upper+sin(flex)*tangent
+  fore=rest('Hand'+u).translation-rest('Forearm'+u).translation
+  foreRot=(upperRot@fore).rotation_difference(lower).to_matrix()@upperRot
+  orient('Forearm',upperRot,foreRot)
+  local('Twist'+u,'Y',d*(.08+.05*follow))
+  basis['Hand'+u]=Matrix.Rotation(d*(.145+.09*follow),4,'Y')@Matrix.Rotation(.09+.07*follow-.045*bend,4,'X')@Matrix.Rotation(d*.055*follow,4,'Z')
  # Secondary joints share the driver bind axes and carry no independent motion.
  for k,src,w in [('Lumbar','Spine',.5),('Thoracic','Chest',.5)]+[(k+u,src+u,w) for u in ('.L','.R') for k,src,w in [('Knee','Shin',.5),('Hip','Thigh',.6),('Deltoid','UpperArm',.48),('Ankle','Foot',.5)]]:
   basis[k]=Quaternion().slerp(basis[src].to_quaternion(),w).to_matrix().to_4x4()

@@ -239,7 +239,7 @@ from skin import refine
 refine(r,actions[:10],12)
 clear();bpy.context.view_layer.update()
 bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'Yanis-Appuis-01.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'Yanis-Appuis-02.blend'),compress=True)
 # Restore the originally sampled helper transforms exactly once.
 for a in actions:
  clear();r.animation_data.action=a
