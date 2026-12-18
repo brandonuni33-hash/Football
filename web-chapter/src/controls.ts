@@ -2,6 +2,8 @@ import {touchscreen} from './touch'
 import './controls.css'
 import type { Input, Match } from './sim'
 
+export const LAB_STICK_TRAVEL=.43
+
 type Shot = 'pass' | 'shoot'
 type Hold = 'sprint' | 'shield' | 'brake' | 'fine' | 'jockey'
 type Button = Shot | Hold | 'call' | 'tackle' | 'feint' | 'slide' | 'intercept' | 'header' | 'cushion'
@@ -51,6 +53,7 @@ export class Controls {
   private readonly el: HTMLElement
   private outerSteps=0
   private autoSprint=false
+  private outerBlend=0
   private labMode:LabControlsMode='adaptive'
 
   showFineCount(remaining:number){
@@ -62,12 +65,13 @@ export class Controls {
     else delete button.dataset.remaining
   }
 
-  constructor(el: HTMLElement, training=false, private fineEnabled=false, private joystickSprint=false) {
+  constructor(el: HTMLElement, training=false, private fineEnabled=false, private joystickSprint=false, private floatingStick=false) {
     this.el = el
     el.classList.add('stp-pad')
     el.classList.toggle('has-touch', touchscreen())
     el.innerHTML = `
-      <div class="stp-stick" id="move-joystick" aria-label="Déplacement"><i></i></div>
+      <div class="stp-stick" id="move-joystick" aria-label="Déplacement et vitesse"><i></i></div>
+      ${this.floatingStick?'<div class="stp-stick-target" aria-hidden="true"></div>':''}
       <div class="stp-buttons">
         ${layouts.attack.map(()=>'<button type="button" tabindex="-1"><span></span><i></i></button>').join('')}
       </div>
@@ -78,7 +82,8 @@ export class Controls {
         <span><b>C</b> Freiner</span><span><b>Espace</b> Tacle</span>
       </div>`
     this.buttons = Array.from(el.querySelectorAll('button'))
-    this.bindStick(el.querySelector<HTMLElement>('.stp-stick')!)
+    if(this.floatingStick)el.classList.add('floating-stick')
+    this.bindStick(el.querySelector<HTMLElement>('.stp-stick')!,el.querySelector<HTMLElement>('.stp-stick-target')??undefined)
     for (const btn of this.buttons) this.bindButton(btn)
     this.layout(training?(this.fineEnabled?'adaptive':'training'):'support')
     if(this.fineEnabled){
@@ -107,37 +112,52 @@ export class Controls {
     if (tap) this.taps[tap] = true
   }
 
-  private bindStick(root: HTMLElement) {
+  private bindStick(root: HTMLElement, target=root){
     const knob = root.querySelector('i')!
+    const floating=target!==root
     let captured: number | undefined
+    let x0=0,y0=0,radius=1,vw=0,vh=0
     const sample = (ev: PointerEvent) => {
       if (captured !== ev.pointerId) return
-      const rect = root.getBoundingClientRect()
-      const range = rect.width * .34
-      const {x,z} = this.move = axis((ev.clientX - rect.x - rect.width / 2) / range,
-                                    (ev.clientY - rect.y - rect.height / 2) / range)
-      knob.style.transform = `translate(${x*range}px,${z*range}px)`
+      const x=ev.clientX-x0,z=ev.clientY-y0,len=Math.hypot(x,z)
+      let travel=radius
+      if(floating&&len>.001){
+        // Near a screen edge, retain a usable throw in that direction.
+        const ex=x>0?vw-x0:x0,ez=z>0?vh-y0:y0
+        travel=Math.max(radius*.68,Math.min(radius,
+         Math.abs(x)>.01?(ex-5)*len/Math.abs(x):Infinity,
+         Math.abs(z)>.01?(ez-5)*len/Math.abs(z):Infinity))
+      }
+      this.move=axis(x/travel,z/travel)
+      knob.style.transform=`translate3d(${this.move.x*radius}px,${this.move.z*radius}px,0)`
     }
     const clear = () => {
-      this.move = axis(0,0)
-      knob.style.transform = ''
+      this.move=axis(0,0)
+      knob.style.transform=''
+      root.style.transform=''
       root.classList.remove('pressed')
-      captured = undefined
+      captured=undefined
     }
     this.releases.push(clear)
-    root.onpointerdown = ev => {
+    target.onpointerdown = ev => {
       ev.preventDefault()
-      if (captured !== undefined) return
-      captured = ev.pointerId
-      root.setPointerCapture(captured)
+      if(captured!==undefined)return
+      const rect=root.getBoundingClientRect()
+      const cx=rect.x+rect.width*.5,cy=rect.y+rect.height*.5
+      radius=rect.width*(floating?LAB_STICK_TRAVEL:.34)
+      x0=floating?ev.clientX:cx;y0=floating?ev.clientY:cy
+      vw=window.innerWidth;vh=window.innerHeight
+      captured=ev.pointerId
+      target.setPointerCapture(captured)
       root.classList.add('pressed')
+      if(floating)root.style.transform=`translate3d(${x0-cx}px,${y0-cy}px,0)`
       sample(ev)
     }
-    root.onpointermove = sample
-    root.onpointerup = root.onpointercancel = root.onlostpointercapture = ev => {
-      if (ev.pointerId === captured) clear()
+    target.onpointermove=sample
+    target.onpointerup=target.onpointercancel=target.onlostpointercapture=ev=>{
+      if(ev.pointerId===captured)clear()
     }
-    root.oncontextmenu = () => false
+    target.oncontextmenu=()=>false
   }
 
   private bindButton(btn: HTMLButtonElement) {
@@ -268,9 +288,15 @@ export class Controls {
         this.autoSprint=this.outerSteps>=7
       }
     }
+    if(this.floatingStick){
+      const tilt=Math.hypot(this.move.x,this.move.z)
+      const wanted=this.autoSprint?Math.max(.20,Math.min(1,(tilt-.86)/.14)):0
+      this.outerBlend+=.17*(wanted-this.outerBlend)
+    }
     const input: Input = {
       ...(separate ? primary : arrows), aimX:aim.x, aimZ:aim.z,
       sprint: this.autoSprint || this.holds.has('sprint') || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
+      ...(this.floatingStick&&this.autoSprint&&{sprintEffort:this.outerBlend}),
       shield, brake,
       ...(this.fineEnabled&&{fine,jockey:this.holds.has('jockey') || this.keys.has('KeyG')}),
       ...this.taps,
@@ -283,7 +309,7 @@ export class Controls {
     this.taps = {}
     this.keys.clear()
     this.holds.clear()
-    this.outerSteps=0;this.autoSprint=false
+    this.outerSteps=0;this.autoSprint=false;this.outerBlend=0
     this.releases.forEach(clear => clear())
   }
 

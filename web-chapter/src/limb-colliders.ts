@@ -84,8 +84,8 @@ export class LimbColliders {
       .setFriction(.08).setFrictionCombineRule(R.CoefficientCombineRule.Min),body)
     this.colliders.push({side,part,proximal,distal,body,shape})
   }
-  private sync(snap:boolean,sweepBoots=false) {
-    this.root.updateWorldMatrix(true,true)
+  private sync(snap:boolean,sweepBoots=false,matricesReady=false) {
+    if(!matricesReady)this.root.updateWorldMatrix(true,true)
     for(const {part,proximal,distal,body} of this.colliders){
       if(part==='boot'){
         // Decompose removes the reflective axis from model rotations. A boot
@@ -109,11 +109,11 @@ export class LimbColliders {
   /** Teleport the collider with its actor rather than imparting swept velocity. */
   reset() { this.sync(true) }
   /** Publish the latest posed transforms as position-based kinematic targets. */
-  publish(passive=false,sweepBoots=false) {
+  publish(passive=false,sweepBoots=false,matricesReady=false) {
     // The lab sizes deliberate impulses separately from the contact animation.
     // In passive mode we still register a solid obstacle at every physics tick
     // without treating the IK pose placement as an uncontrolled kicking speed.
-    this.sync(passive,sweepBoots)
+    this.sync(passive,sweepBoots,matricesReady)
   }
   /** True only when the physical solver registered a boot impulse this tick. */
   bootContact(ball:R.Collider){

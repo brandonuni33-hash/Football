@@ -11,7 +11,7 @@ try{
   const page=await browser.newPage({...devices['iPhone 13 landscape'],deviceScaleFactor:1})
   const errors=[]
   page.on('pageerror',e=>errors.push(String(e)))
-  await page.goto(server.resolvedUrls.local[0]+'lab.html?test'+(before?'&appui=avant':''))
+  await page.goto(server.resolvedUrls.local[0]+'lab.html?test&joystick=fixe'+(before?'&appui=avant':''))
   await page.waitForFunction(()=>window.__lab&&window.__lab.pose().astra)
   const stick=page.locator('.stp-stick'),box=await stick.boundingBox()
   assert(box)

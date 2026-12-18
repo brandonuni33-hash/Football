@@ -26,7 +26,7 @@ import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {createActor,loadActors} from './actors'
 import {buildCity} from './city'
-import {Controls,type LabControlsMode} from './controls'
+import {Controls,LAB_STICK_TRAVEL,type LabControlsMode} from './controls'
 import {BALL_RADIUS as radius,bootSurface,type ContactTarget,type Side,type Surface} from './contact-target'
 import type {Input,Player} from './sim'
 import {defaults,touchOutput,receiveGesture,type ReceiveGesture} from './oriented-touch'
@@ -35,8 +35,11 @@ const step=1/60, {clamp,smoothstep}=T.MathUtils
 const $=(id:string)=>document.getElementById(id)!
 const canvas=$('lab-world') as HTMLCanvasElement
 const params=new URLSearchParams(location.search)
-const mobileFlow=params.get('fps')!=='avant'&&matchMedia('(pointer:coarse)').matches
+const perfDiag=params.get('diag')==='1'
+const leanFrame=params.get('fps')!=='avant'
+const mobileFlow=leanFrame&&matchMedia('(pointer:coarse)').matches
 const stickSprint=params.get('sprint')!=='bouton'
+const floatingStick=matchMedia('(pointer:coarse)').matches&&params.get('joystick')!=='fixe'
 const fluidView=params.get('fluidite')!=='v2'
 const newYanis=params.get('yanis')!=='v1.5'&&params.get('skin')!=='astra-v1'
 const latestAstra=newYanis&&!['v1','v1.6','legacy'].includes(params.get('yanis')??'')
@@ -68,9 +71,9 @@ const bodyStyle=new BodyBallDissociation()
 const labTitle=skillDrills?(latestAstra?'LAB FOOTBALL · YANIS 05':fluidView?'LAB FOOTBALL · V2.1':'LAB FOOTBALL · V2'):pivotFeet?'YANIS · PIVOTS V1.7':newYanis&&turnAppuis?'YANIS · APPUIS V1.6':turnAppuis&&sharpFeint?'APPUIS EN VIRAGE · V1.5':sharpFeint?'FEINTES D’ÉPAULE · V1.4':verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
 const fineAppuis=new FineAppuis()
 const adapt=new AdaptiveIntent(),tuning={...adaptiveDefaults}
-const controls=new Controls($('lab-pad'),true,adaptive,stickSprint)
+const controls=new Controls($('lab-pad'),true,adaptive,stickSprint,floatingStick)
 if(mobileFlow)document.body.classList.add('mobile-flow')
-if(firstAppui)$('lab-pad').style.setProperty('--close-ring-inset',`${50-100*.34*secureStick}%`)
+if(firstAppui)$('lab-pad').style.setProperty('--close-ring-inset',`${50-100*(floatingStick?LAB_STICK_TRAVEL:.34)*secureStick}%`)
 const player:Player={id:0,name:'Toi',team:0,x:0,z:0,vx:0,vz:0,fx:1,fz:0,keeper:false,action:'idle',actionTime:0,hasBall:false,calling:false}
 const ball={x:0,y:radius,z:0,vx:0,vy:0,vz:0}
 const scene=new T.Scene()
@@ -275,7 +278,7 @@ function reset(){
   }
  }
  limbs.reset();rivalLimbs?.setEnabled(trainingDuel);if(trainingDuel)rivalLimbs?.reset()
- $('tip').textContent=receiveMode?'Lance une passe. Avant le contact : dose le stick au contact. Neutre : amorti. Côté : intérieur ou extérieur. Arrière : tiré semelle.':trainingDuel?'Dépasse le défenseur vers la droite en gardant la balle.':adaptive?(bodyMode?'En mouvement : tape sur Toucher fin. Retape pour annuler. Sur place : maintiens.':'Dose le stick. Maintiens Toucher fin pour les petits appuis, puis passe au Sprint.'):'Feinte en course : demi-stick de côté, puis à fond de l’autre côté.'
+ $('tip').textContent=receiveMode?'Lance une passe. Avant le contact : dose le stick au contact. Neutre : amorti. Côté : intérieur ou extérieur. Arrière : tiré semelle.':trainingDuel?'Dépasse le défenseur vers la droite en gardant la balle.':adaptive?(bodyMode?(floatingStick?'Petit cercle : conduite serrée. Plus loin : course. Bord maintenu : sprint.':'En mouvement : tape sur Toucher fin. Retape pour annuler. Sur place : maintiens.'):'Dose le stick. Maintiens Toucher fin pour les petits appuis, puis passe au Sprint.'):'Feinte en course : demi-stick de côté, puis à fond de l’autre côté.'
  previous.set(ball.x,ball.y,ball.z);poses.forEach(k=>k.save())
  $('touch').textContent='—'
  render(1)
@@ -1152,7 +1155,7 @@ function tick(input:Input){
  }
  sweepFineBoot=fineZone>.07&&handover==='player'&&dist<.43&&speedBall<.66
  sweepCloseBoot=ballFirst&&!freeBody&&!plan&&!ct&&coupled>.55&&ball.y<.17&&dist<.36&&v>.075&&speedBall<.88
- limbs.publish(true,sweepFineBoot||sweepCloseBoot);if(trainingDuel)rivalLimbs?.publish(true)
+ limbs.publish(true,sweepFineBoot||sweepCloseBoot,leanFrame);if(trainingDuel)rivalLimbs?.publish(true)
  if(debug?.visible)debug.sample(ball,limbs,footJoints,loadedSide,struck, pad)
  // No positional assistance or ball tracking forces: the sphere rolls and rebounds independently.
  const bvel=body.linvel()
@@ -1220,7 +1223,7 @@ function render(dt:number,alpha=1){
  const factor=Math.max(1,.77/cam.aspect)
  const wanted=Math.max((receiveMode?(wide?7:detailView?2.7:4.7):wide?7:detailView?2.12:2.86)*factor,trainingDuel?Math.max((Math.abs(duel!.defender.x-p.x)+1.6)/(.78*cam.aspect),(Math.abs(duel!.defender.z-p.z)+1.5)*2):0)
  viewDistance=viewDistance?T.MathUtils.damp(viewDistance,wanted,7,dt):wanted
- const distance=viewDistance
+ const distance=viewDistance*(1+(floatingStick&&!detailView&&!receiveMode?.037*smoothstep(latestSpeed,2.1,5.45):0))
  const lookY=(wide?.72:detailView?.85:1.00)+(trackBall?clamp(center.y-.18,0,3)*.54:0),baseY=wide?2.1:detailView?1.18:1.55
  focus.y=fluidView?T.MathUtils.damp(focus.y,lookY,9,dt):lookY
  const wantY=baseY+distance*.44
@@ -1252,7 +1255,7 @@ async function start(){
  scene.add(actor.root);footJoints=['left_foot','right_foot'].map(n=>actor.root.getObjectByName(n)!);poses.push(poseBuffer(actor.root));chest=actor.root.getObjectByName("chest")!
  if(master){
   const native=latestAstra&&master.animations.some(c=>c.name==='STP • Course inclinée')
-  astraSkin=bindAstra(actor,master,newYanis,native);canvas.dataset.actor='astra';canvas.dataset.rig=native?'stp-humanoid-v2.1':newYanis?'stp-humanoid-v1':'astra-v1'
+  astraSkin=bindAstra(actor,master,newYanis,native,leanFrame);canvas.dataset.actor='astra';canvas.dataset.rig=native?'stp-humanoid-v2.1':newYanis?'stp-humanoid-v1':'astra-v1'
  }
  else canvas.dataset.actor='proxy'
  world=new R.World({x:0,y:-9.81,z:0});world.timestep=step;world.maxCcdSubsteps=4
@@ -1336,6 +1339,8 @@ async function start(){
  }
  let prev=performance.now(),accum=0,elapsed=0,frames=0,shown=0,renderAt=-Infinity,lowWindows=0,misses=0
  let frameInput:Input={x:0,z:0}
+ const tickSamples:number[]=[],drawSamples:number[]=[]
+ const p95=(v:number[])=>v.sort((a,b)=>a-b)[Math.max(0,Math.ceil(v.length*.95)-1)]??0
  function animate(now:number){
   const wall=clamp((now-prev)/1000,0,.33);prev=now
   if(document.hidden){accum=elapsed=frames=shown=misses=0;renderAt=now;requestAnimationFrame(animate);return}
@@ -1344,17 +1349,20 @@ async function start(){
   accum=Math.min(accum+wall*slow,step*4)
   const activePoses=fluidView&&!trainingDuel?1:poses.length
   if(!fluidView)frameInput=controls.sample(!receiveMode)
+  const tickAt=perfDiag?performance.now():0
   accum=driveLabSteps(accum,step,()=>fluidView?controls.sample(!receiveMode):frameInput,input=>{
    frameInput=input
    previous.set(ball.x,ball.y,ball.z)
    for(let i=0;i<activePoses;i++)poses[i].save()
    tick(input)
   })
+  if(perfDiag)tickSamples.push(performance.now()-tickAt)
   // Budget display work on 120 Hz phones, without skipping physics or
   // drawing at 30 Hz when the display is already following 60 Hz.
   const minInterval=mobileFlow&&quality!=='sharp'&&wall<.0098?.0135:
    !fluidView&&lowWindows>=2&&quality!=='sharp'?.0315:0
   if((now-renderAt)/1000>=minInterval){
+   const drawAt=perfDiag?performance.now():0
    const visualDt=clamp((now-renderAt)/1000,0,.10),alpha=accum/step
    for(let i=0;i<activePoses;i++)poses[i].display(alpha)
    render(visualDt,alpha)
@@ -1365,12 +1373,15 @@ async function start(){
      vx:player.vx,vz:player.vz,neutral:Math.hypot(frameInput.x,frameInput.z)<.06,x:player.x,z:player.z})
    }
    for(let i=0;i<activePoses;i++)poses[i].restore()
+   if(perfDiag)drawSamples.push(performance.now()-drawAt)
    renderAt=now;shown++
   }
   elapsed+=wall;frames++;if(wall>.022)misses++
   if(elapsed>=1.15){
    const fps=frames/elapsed, shownFps=Math.round(shown/elapsed)
-   $('fps').textContent=shownFps+' i/s'
+   $('fps').textContent=shownFps+' i/s'+(perfDiag?
+    ` · écran ${Math.round(fps)} · étape ${p95(tickSamples).toFixed(1)} ms · rendu CPU ${p95(drawSamples).toFixed(1)} ms`:'')
+   tickSamples.length=drawSamples.length=0
    if(fluidView&&quality!=='sharp'){
     const next=pacing.observe(fps,misses/frames,mobileFlow)
     if(next!==scale){

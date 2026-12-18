@@ -34,7 +34,7 @@ function mergeCompatible(scene:Group){
 }
 
 const zAxis=new Vector3(0,0,1)
-export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSkin>>,humanoid=false,latest=false){
+export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSkin>>,humanoid=false,latest=false,lean=false){
  const root=actor.root,source=root.children[0],wrap=new Group()
  const scene=clone(base.scene) as Group;wrap.name=humanoid?'STP-Humanoid-V1-Yanis':'STP-Astra-V1'
  // Keep the decorative rig outside the physics root. The collision solver
@@ -123,7 +123,9 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
  }
  return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3){
   wrap.position.copy(root.position);wrap.quaternion.copy(root.quaternion);wrap.scale.copy(root.scale)
-  wrap.updateMatrixWorld(true)
+  // World-space IK below updates only the chains it reads. Do not
+  // traverse every bone with the stale pose before retargeting.
+  if(lean)wrap.updateWorldMatrix(true,false);else wrap.updateMatrixWorld(true)
   dst.position.copy(baseHip).add(v.subVectors(src.position,ref))
   for(const {a,b,left,right,key} of links){
    q.copy(a.quaternion)
@@ -159,12 +161,13 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
     for(let iter=0;iter<2;iter++){
      l.foot.getWorldPosition(goal)
      if(goal.distanceToSquared(ball)>.127)break
-     let min=.112
+     let min2=.112*.112
      for(const p of shoe.points){
-      const d=samplePoint.copy(p).applyMatrix4(l.foot.matrixWorld).distanceTo(ball)
-      if(d<min){min=d;closePoint.copy(samplePoint)}
+      const d=samplePoint.copy(p).applyMatrix4(l.foot.matrixWorld).distanceToSquared(ball)
+      if(d<min2){min2=d;closePoint.copy(samplePoint)}
      }
-     if(min>=.112)break
+     if(min2>=.112*.112)break
+     const min=Math.sqrt(min2)
      escape.copy(closePoint).sub(ball)
      if(escape.y<0)escape.y=0
      if(escape.lengthSq()<.000039)escape.copy(goal).sub(ball).setY(0)
