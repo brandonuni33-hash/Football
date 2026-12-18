@@ -1,3 +1,5 @@
+import {FinePhrasing} from './fine-phrasing'
+import {approachToKeep,controlPocketExit,possessionWeight} from './near-possession'
 import {strongFootGrip,gripStrength,shortCarryExit,shotProfile,strikeVelocity,strikeLabels,curveImpulse,type StrikeStyle} from './ball-actions'
 import {LabDefense,type DefenseContact} from './lab-defense'
 import {solveAerialContact,type AerialKind} from './lab-aerial'
@@ -45,7 +47,9 @@ const legacyCarry=params.get('conduite')==='avant'
 const wideBootCarry=!legacyCarry&&params.get('conduite')!=='contacts'
 const turnOutsideBoot=params.get('cheville')!=='avant'
 const newMicroCarry=wideBootCarry&&turnOutsideBoot&&params.get('virage')!=='avant'
+const nearPossession=newMicroCarry&&params.get('possession')!=='avant'
 const arcAppuis=new VerticalAppuis()
+const finePhrasing=new FinePhrasing()
 const pivotFeet=turnAppuis&&plantGuard&&params.get('pivot')!=='v1.6'
 const sharpFeint=verticalMode&&params.get('feinte')!=='v1.3'
 const shoulderFeint=new ShoulderFeint()
@@ -109,7 +113,7 @@ let workshop:LabControlsMode='adaptive',rollSpin=0,flight=null as {kind:AerialKi
 let airSerial=0,airMemo=new T.Vector3(),airMemoSerial=-1
 let gripNow=0,labAction:null|{kind:string;time:number;vx:number;vy:number;vz:number;spin?:number;error?:number}=null
 const actionBallPrevious=new T.Vector3(),aerialSurface=new T.Vector3()
-type Plan={microTurn?:boolean;landing?:{x:number;z:number;yaw:number};carryLane?:Side;tight?:number;strike?:StrikeStyle;defense?:DefenseContact;resume?:boolean;adaptive?:boolean;receive?:ReceiveGesture,cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
+type Plan={possession?:boolean;microTurn?:boolean;landing?:{x:number;z:number;yaw:number};carryLane?:Side;tight?:number;strike?:StrikeStyle;defense?:DefenseContact;resume?:boolean;adaptive?:boolean;receive?:ReceiveGesture,cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
 type Hit={action?:string;intentionalFine?:boolean;exit?:number;pivot:boolean,time:number,side:Side,surface:Surface,error:number,alignment:number,gap:number,speed:number,deltaV:number}
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
@@ -210,6 +214,8 @@ let entrySpeed=0,exitSide=0
 let plan:Plan|null=null,recovery=0,collect=0,time=0,cooldown=0,snap=true,failed=0
 let lastGap=0,peakGap=0,positionUpdates=0,freeSteps=0
 let arcX=0,arcZ=0,arcRate=0,arcHold=0,arcSign:Side=1,arcUntil=0
+let handover:'player'|'rival'|null=null,zoneControl=0,settledAt=-10
+let sweepFineBoot=false,microNudges=0,lastMicroNudge=0
 const center=new T.Vector3(),pad=new T.Vector3(),normal=new T.Vector3(),offset=new T.Vector3()
 const focus=new T.Vector3(),eye=new T.Vector3()
 const practice=new URLSearchParams(location.search).has('test')
@@ -227,7 +233,9 @@ function reset(){
  shoulder=new Shoulder();heading.reset();closeStep.reset()
  adapt.reset();fineAppuis.reset();bodyStyle.reset();vertical.reset();shoulderFeint.reset();finesse=0;loadedSide=0;debug?.reset();controls.reset();plan=null;time=cooldown=failed=peakGap=positionUpdates=freeSteps=0;events.length=0
  neutral=0;lastCut=-2;inside=0;axisX=1;axisZ=0
- lastGap=.43;collect=recovery=0;arcX=arcZ=arcRate=arcHold=arcUntil=0;arcSign=1;arcAppuis.reset()
+ handover=receiveMode||workshop==='aerial'||workshop==='lab-defense'?null:'player'
+ zoneControl=0;settledAt=handover==='player'?0:-10;sweepFineBoot=false;microNudges=lastMicroNudge=0
+ lastGap=.43;collect=recovery=0;arcX=arcZ=arcRate=arcHold=arcUntil=0;arcSign=1;arcAppuis.reset();finePhrasing.reset()
  Object.assign(player,{x:-9,z:0,vx:0,vz:0,fx:1,fz:0,action:'idle',actionTime:0})
  body.setTranslation({x:-8.57,y:radius+.001,z:.045},true)
  body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true)
@@ -254,7 +262,24 @@ function tick(input:Input){
 
  time+=step;cooldown=Math.max(0,cooldown-step)
  actionBallPrevious.set(ball.x,ball.y,ball.z)
+ const beforeBallX=ball.vx,beforeBallY=ball.vy,beforeBallZ=ball.vz
  world.step();syncBall()
+ if(sweepFineBoot&&limbs.bootContact(ballCollider)){
+  // Do not turn the IK foot's swept speed into a kick. Limit only the
+  // extra velocity from a real boot manifold; no impulse without contact.
+  const x=ball.vx-beforeBallX,z=ball.vz-beforeBallZ
+  const d=Math.hypot(x,z),cap=.21,scale=d>cap?cap/d:1
+  const ax=beforeBallX+x*scale,az=beforeBallZ+z*scale
+  const horizontal=Math.hypot(ax,az),ceiling=Math.max(.43,Math.hypot(beforeBallX,beforeBallZ))
+  const bound=Math.min(1,ceiling/Math.max(.001,horizontal))
+  const ay=Math.min(ball.vy,Math.max(.082,beforeBallY))
+  if(scale<1||bound<1||ay<ball.vy){
+   const mass=body.mass()
+   body.applyImpulse({x:mass*(ax*bound-ball.vx),y:mass*(ay-ball.vy),z:mass*(az*bound-ball.vz)},true)
+   syncBall()
+  }
+  if(d>.018){microNudges++;lastMicroNudge=Math.min(cap,d)}
+ }
  const p=player
  if(attempt){
   const prev=attempt.stick
@@ -328,6 +353,18 @@ function tick(input:Input){
  }
  const gapX=ball.x-p.x,gapZ=ball.z-p.z,gap=Math.hypot(gapX,gapZ)
  const ballSpeed=Math.hypot(ball.vx,ball.vz)
+ if(nearPossession){
+  if(rival?.carrying)handover='rival'
+  else if(handover==='rival'||handover==='player'&&(gap>.76||ball.y>.23||ballSpeed>2.65&&ballSpeed>speed+.98))handover=null
+ }
+ const zone=nearPossession&&skillDrills&&!noGather&&!receiveMode&&!shielding&&!input.sprint&&!input.brake&&
+  !rival?.carrying&&ball.y<.182&&gap<.69&&ballSpeed<1.6&&speed<1.82?
+  possessionWeight(rawLength,tuning.appuiDead):0
+ const fineZone=nearPossession&&freeBody&&handover==='player'&&!rival?.carrying&&!receiveMode&&!defensive&&!aerial&&
+  desiredSpeed>.035&&!input.sprint&&!input.brake&&ball.y<.168&&gap<.62&&ballSpeed<.78?
+  possessionWeight(rawLength,tuning.appuiDead):0
+ zoneControl=Math.max(zone,fineZone)
+ const keep=zone>.035
  const canArc=newMicroCarry&&verticalMode&&!noGather&&!receiveMode&&!shielding&&!input.sprint&&!input.brake&&
   microMagnitude>=tuning.appuiDead+.012&&microMagnitude<.253&&desiredSpeed>.024&&speed<.85&&gap<.69&&ball.y<.185
  if(canArc&&Math.hypot(arcX,arcZ)>.9){
@@ -358,7 +395,12 @@ function tick(input:Input){
  const intent=sideChange?cross:0
  const sharp=sideChange&&!input.sprint?smoothstep(1-alongPath,.14,.95):0
  let targetSpeed=desiredSpeed,moveX=ux,moveZ=uz
- if(microTurn&&gap>.25&&gap<.62){
+ if(keep||fineZone>.035){
+  const lane=gapX*p.fz-gapZ*p.fx
+  const side=Math.abs(lane)>.074?Math.sign(lane):preferred
+  const guide=approachToKeep({x:ux,z:uz},{x:gapX,z:gapZ},gap,desiredSpeed,keep?zone:fineZone*.32,handover==='player',arcSign,side)
+  moveX=guide.x;moveZ=guide.z;targetSpeed=guide.speed
+ }else if(microTurn&&gap>.25&&gap<.62){
   const towardX=gapX/gap,towardZ=gapZ/gap
   const forwardIntent=ux*towardX+uz*towardZ
   const guide=forwardIntent>-.33?.42*smoothstep(gap,.27,.54):0
@@ -381,6 +423,17 @@ function tick(input:Input){
    // ball is already rolling away. Decelerate on the first light contact.
    if(profile?.entry&&ballSpeed>speed+.22)targetSpeed=Math.max(targetSpeed,Math.min(speed,desiredSpeed+1.6*profile.entry))
   }
+ }
+ if(fineZone>.045&&gap>.02&&gap<.36){
+  // Let the shoe reach around the ball; don't send the body's center
+  // through it while the user is deliberately taking tiny steps.
+  const rx=gapX/gap,rz=gapZ/gap
+  const toward=(moveX*rx+moveZ*rz)*targetSpeed
+  const room=Math.max(0,(gap-.183)*3.5)+Math.max(0,ball.vx*rx+ball.vz*rz)*.78
+  const clip=Math.max(0,toward-room)*clamp(fineZone*1.35,0,1)
+  const nudge=gap<.17?.052*clamp((.17-gap)/.10,0,1)*fineZone:0
+  const x=moveX*targetSpeed-rx*(clip+nudge),z=moveZ*targetSpeed-rz*(clip+nudge)
+  targetSpeed=Math.hypot(x,z);moveX=x/Math.max(.001,targetSpeed);moveZ=z/Math.max(.001,targetSpeed)
  }
  // A short preparation step, not a displacement or a force on the ball.
  // If a reachable ball is about to be overrun, shorten the stride during gathering.
@@ -467,6 +520,7 @@ function tick(input:Input){
   if(touch){
    body.applyImpulse({x:body.mass()*(touch.x-ball.vx),y:0,z:body.mass()*(touch.z-ball.vz)},true)
    syncBall();plan=null;collect=recovery=0;cooldown=.14
+   if(nearPossession){handover=duel.carrying?'rival':null;zoneControl=0}
   }
   if(attempt&&duel.carrying){receiveMiss=true;finishReception('Ballon intercepté')}
   if(before!==duel.result&&!receiveMode){$('tip').textContent=duel.result;messageUntil=time+1}
@@ -518,7 +572,7 @@ function tick(input:Input){
  const dx=ball.x-p.x,dz=ball.z-p.z
  const forward=dx*Math.sin(rootYaw)+dz*Math.cos(rootYaw)
  const lateral=dx*Math.cos(rootYaw)-dz*Math.sin(rootYaw)
- const stopping=profile?!profile.active&&!microTurn:desiredSpeed<.10&&!microTurn
+ const stopping=profile?!profile.active&&!microTurn&&!keep:desiredSpeed<.10&&!microTurn&&!keep
  const neutralFootwork=cadenceUpdate&&!receiveMode&&!shielding&&!input.brake&&!!profile?.fineRequested&&(verticalMode?!!micro&&micro.mix>.65:!profile.active)
  const stopAutoSole=cadenceUpdate&&!receiveMode
  if(stopAutoSole&&plan&&!plan.receive&&!plan.strike&&!plan.defense&&!plan.hit&&stopping)plan=null
@@ -592,17 +646,23 @@ function tick(input:Input){
   const landingSpace=arcSurface==='inside'?arcWidth<.29:arcWidth>.087
   const arcTouch=microTurn&&landingSpace&&time>=arcUntil&&dist>.17&&dist<.485&&forward>-.15&&
    speedBall<.91&&radial>-.56&&(dist<.37||radial>-.23)
-  if(resumeTouch||(microTurn?arcTouch:tightAssist>0?tightTouch:(delicate&&!collect?shortTouch:acceptable))){
+  const waitingFirst=time-settledAt>.31||!events.length
+  const keepTurn=keep&&microTurn&&landingSpace&&time>=arcUntil
+  const keepTouch=keep&&(!microTurn||keepTurn||waitingFirst&&events.length===0)&&
+   dist>.162&&dist<(handover==='player'?.52:.47)&&forward>-.19&&lateral*arcSide<.355&&
+   speedBall<(waitingFirst?1.32:1.04)&&(radial>-.19||dist<.43&&radial>-.84)
+  const closeArc=keepTouch&&keepTurn
+  if(resumeTouch||(keep?keepTouch:microTurn?arcTouch:tightAssist>0?tightTouch:(delicate&&!collect?shortTouch:acceptable))){
    const cut=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
    // Reach across the body only if the ball is close to the preferred boot.
    const weak=lateral*preferred<-.125 || (!sideChange&&Math.abs(lateral)<.12 && cut*preferred<-.68)
    const legacyFoot:Side=transfer||(weak?(preferred===1?-1:1):preferred)
    const turn=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
-   const useAdaptive=(delicate||resumeTouch||tightTouch||arcTouch)&&!collect&&!stopping
+   const useAdaptive=(delicate||resumeTouch||tightTouch||arcTouch||keepTouch)&&!collect&&!stopping
    const previousTouch=events.at(-1)
    const boot=useAdaptive?chooseBoot({lateral,forward,exit:turn,back:ux*Math.sin(rootYaw)+uz*Math.cos(rootYaw),preferred,
     support:loadedSide,last:previousTouch?.side??0,lastAge:time-(previousTouch?.time??-10),speed:v,gap:dist,fine:finesse,precision:labCapability.precision,weakFoot:labCapability.weakFoot,strongBias:tightTouch?tightAssist:0}):undefined
-   const straightCarry=wideBootCarry&&!arcTouch&&tightTouch&&Math.abs(turn)<.30&&Math.abs(intent)<.37&&alongPath>.80
+   const straightCarry=wideBootCarry&&!closeArc&&!arcTouch&&(keepTouch||tightTouch)&&Math.abs(turn)<.30&&Math.abs(intent)<.37&&alongPath>.80
    const strideCarry=wideBootCarry&&turnOutsideBoot&&!tightAssist&&!delicate&&!input.sprint&&!shielding&&
     !collect&&!stopping&&!resumeTouch&&v>.72&&forward>.16&&Math.abs(turn)<.27&&Math.abs(intent)<.34&&alongPath>.88
    const sprintBoot=newMicroCarry&&!!input.sprint&&!shielding&&!collect&&!resumeTouch&&!stopping&&
@@ -611,13 +671,14 @@ function tick(input:Input){
    // Open onto the same side as the reachable boot. Never cross the legs
    // to use the preferred foot when the ball is already on the other side.
    const laneSide:Side=Math.abs(lateral)>.070?(lateral>0?1:-1):preferred
-   const side=arcTouch?arcSide:sprintBoot?sprintSide:straightCarry||strideCarry||tightTouch&&insideLane?laneSide:boot?.side??legacyFoot
+   const side=keepTouch||arcTouch?arcSide:sprintBoot?sprintSide:straightCarry||strideCarry||tightTouch&&insideLane?laneSide:boot?.side??legacyFoot
    const hook=collect&&!transfer&&entrySpeed>1.8&&turn*side>-.38
    const chosen=tightTouch&&boot?.surface==='sole'?'inside':boot?.surface==='sole'&&stopAutoSole&&(resumeTouch||!requestedSole(!!profile?.fineRequested,profile?.m??0,ux*Math.sin(rootYaw)+uz*Math.cos(rootYaw)))?'inside':boot?.surface
-   const surface:Surface=arcTouch?arcSurface:straightCarry||strideCarry||sprintBoot?(lateral*side>=.073?'outside':'laces'):wideBootCarry&&turnOutsideBoot&&(tightTouch&&insideLane||shielding&&!stopping&&!collect)?'inside':chosen??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces')
+   const closeSurface:Surface=closeArc?arcSurface:insideLane?'inside':lateral*side>.084?'outside':'laces'
+   const surface:Surface=keepTouch?closeSurface:arcTouch?arcSurface:straightCarry||strideCarry||sprintBoot?(lateral*side>=.073?'outside':'laces'):wideBootCarry&&turnOutsideBoot&&(tightTouch&&insideLane||shielding&&!stopping&&!collect)?'inside':chosen??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces')
    const spec=bootSurface(side,surface)
-   if(arcTouch)arcUntil=time+.34
-   plan={microTurn:arcTouch,carryLane:straightCarry||strideCarry||sprintBoot?side:undefined,tight:arcTouch?Math.max(.78,carryAssist):tightTouch?tightAssist:undefined,resume:resumeTouch,adaptive:useAdaptive,cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
+   if(arcTouch||closeArc)arcUntil=time+.32
+   plan={possession:keepTouch,microTurn:arcTouch||closeArc,carryLane:straightCarry||strideCarry||sprintBoot?side:undefined,tight:keepTouch?Math.max(.7,zone):arcTouch?Math.max(.78,carryAssist):tightTouch?tightAssist:undefined,resume:resumeTouch,adaptive:useAdaptive,cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
   }
  }
  let ct:ContactTarget|undefined
@@ -639,21 +700,21 @@ function tick(input:Input){
     const follow=plan.adaptive?Math.min(.73,v+.12):plan.pivot?1.9:v+.32
     plan.point.x+=plan.dirX*follow*step;plan.point.z+=plan.dirZ*follow*step
    }
-   const release=plan.microTurn&&plan.landing?.095:plan.microTurn?.026:plan.tight?.016:plan.strike?.072:plan.defense?.023:plan.adaptive?.012:plan.receive?plan.receive==='pull'?.09:plan.receive==='cushion'?.045:.064:sole&&stopping&&!stopAutoSole?.55:sole&&recovery?.075:plan.cut?.045:.025
+   const release=plan.microTurn&&plan.landing?.095:plan.microTurn?.026:plan.possession?.020:plan.tight?.016:plan.strike?.072:plan.defense?.023:plan.adaptive?.012:plan.receive?plan.receive==='pull'?.09:plan.receive==='cushion'?.045:.064:sole&&stopping&&!stopAutoSole?.55:sole&&recovery?.075:plan.cut?.045:.025
    const weight=1-smoothstep(plan.hold,release,release+(plan.microTurn&&plan.landing?.069:plan.microTurn?.106:plan.adaptive?.075:.115))
-   if(weight<=0){cooldown=plan.tight?.021:plan.adaptive?.055/Math.max(.4,profile?.gait.cadence??1):.035;plan=null}
+   if(weight<=0){cooldown=plan.possession&&!plan.microTurn?.047:plan.tight?.021:plan.adaptive?.055/Math.max(.4,profile?.gait.cadence??1):.035;plan=null}
    else ct={receive:plan.receive,microTurn:plan.microTurn,
     landing:plan.landing?{...plan.landing,blend:smoothstep(plan.hold,.017,.106)}:undefined,
     outsideTouch:turnOutsideBoot&&(plan.carryLane||plan.microTurn)&&plan.surface==='outside'?1-smoothstep(plan.hold,.031,.088):undefined,sweep:plan.receive?0:plan.hit?-smoothstep(plan.hold,0,.115):1-smoothstep(plan.age,0,.083),cut:plan.cut,pivot:plan.pivot||plan.receive==='cushion'||plan.receive==='shield',side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
   }else{
-   if(!plan.receive&&!plan.strike&&!plan.defense&&(stopping&&plan.surface!=='sole' || !plan.adaptive&&!collect&&!stopping&&plan.surface==='sole'||plan.microTurn&&(!microTurn||dist>.53)||plan.tight&&!plan.microTurn&&(!tightAssist||dist>.55||!insideLane&&(dx*ux+dz*uz)/Math.max(.05,dist)<-.28)||plan.adaptive&&!plan.tight&&!plan.resume&&!delicate)){plan=null}
+   if(!plan.receive&&!plan.strike&&!plan.defense&&(stopping&&plan.surface!=='sole' || !plan.adaptive&&!collect&&!stopping&&plan.surface==='sole'||plan.possession&&(!keep||dist>.59)||plan.microTurn&&!plan.possession&&(!microTurn||dist>.53)||plan.tight&&!plan.possession&&!plan.microTurn&&(!tightAssist||dist>.55||!insideLane&&(dx*ux+dz*uz)/Math.max(.05,dist)<-.28)||plan.adaptive&&!plan.tight&&!plan.resume&&!delicate)){plan=null}
    else {
     if(!plan.receive&&!plan.strike&&!plan.defense&&!stopping&&!collect){
-     if(!plan.microTurn&&plan.dirX*ux+plan.dirZ*uz<-.35){
+     if(!plan.possession&&!plan.microTurn&&plan.dirX*ux+plan.dirZ*uz<-.35){
       if(plan.adaptive){plan.age=Math.min(plan.age,.036);plan.cut=cross}
       else {plan.age=step;plan.cut=cross}
      }
-     if(plan.carryLane&&plan.dirX*ux+plan.dirZ*uz<.87){
+     if(!plan.possession&&plan.carryLane&&plan.dirX*ux+plan.dirZ*uz<.87){
       plan.carryLane=undefined
       // Keep the reachable leg but expose the surface for the new direction.
       const across=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
@@ -669,7 +730,7 @@ function tick(input:Input){
       plan.yaw=bootSurface(plan.side,plan.surface).yaw
      }
     }
-    const prep=smoothstep(plan.age,0,plan.microTurn?.091:plan.strike?.110:plan.defense?.082:plan.tight?.052:plan.adaptive?.064:plan.cut?.098:.083)
+    const prep=smoothstep(plan.age,0,plan.microTurn?.091:plan.possession?.068:plan.strike?.110:plan.defense?.082:plan.tight?.052:plan.adaptive?.064:plan.cut?.098:.083)
     // Only predict during preparation; at impact aim at the actual ball.
     const lead=(1-prep)*.035
     if(plan.receive&&attempt&&(plan.age<.09||dist>.305&&time-attempt.intentAt<.037)){
@@ -694,14 +755,17 @@ function tick(input:Input){
  if(!verticalMode&&profile?.active||input.sprint||input.brake||shielding||ct)fineAppuis.cancel()
  const rhythm=fineAppuis.sample(step,neutralFootwork&&!ct,dist,v,finesse,tuning.cadence,p.x,p.z,rootYaw,ball.x,ball.z,ball.vx,ball.vz)
  const freeMicroPose=verticalMode&&!ct?vertical.sample(step,micro?.mix??0,neutralFootwork&&fineAppuis.braced,
-  p.x,p.z,p.vx,p.vz,rootYaw,actor.feet,tuning.cadence,tuning.appuiLift,feint?.unlock??0,turnAppuis,heading.rate,plantGuard&&turnAppuis,pivotFeet,steer>.12?Math.atan2(stickX,stickZ):rootYaw):undefined
+  p.x,p.z,p.vx,p.vz,rootYaw,actor.feet,tuning.cadence,tuning.appuiLift,feint?.unlock??0,turnAppuis,heading.rate,plantGuard&&turnAppuis,pivotFeet,steer>.12?Math.atan2(stickX,stickZ):rootYaw,nearPossession&&freeBody?tuning.fineSteps:undefined):undefined
  const quietArc=arcAppuis.sample(step,microTurn?.95:0,false,p.x,p.z,p.vx,p.vz,rootYaw,actor.feet,.78,.014,0,true,heading.rate,true,true,Math.atan2(ux,uz))
  const microPose=freeMicroPose??quietArc
+ const phrasing=nearPossession?finePhrasing.sample(step,!!freeMicroPose&&freeBody&&!input.sprint,
+  ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw),vertical.pose.beats,vertical.pose.phase,vertical.pose.weight,
+  rawLength<tuning.appuiDead+.009):undefined
  actor.root.position.set(p.x,0,p.z)
  astraPhaseBefore=actor.gaitPhase?.()??0
  const request=plan?.strike?(plan.strike.startsWith('pass')?'pass':'shoot'):defending&&defending.action!=='none'&&defending.action!=='jockey'?'tackle':shielding?'shield':v>.1?'run':'idle'
  const poseTime=plan?.strike?plan.age:defending?.age??shieldTime
- actor.update(step,v,request,0,poseTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,preserveFoot:plantGuard&&freeBody,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
+ actor.update(step,v,request,0,poseTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,fineAccent:phrasing,preserveFoot:plantGuard&&freeBody,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
  loadedSide=actor.supportSide?.()??0
  snap=false;actor.root.updateMatrixWorld(true)
  let struck=false
@@ -739,6 +803,15 @@ function tick(input:Input){
     tvx=touch.x;tvz=touch.z
     receiveReport={kind:touch.zone,gesture:touch.gesture,surface:plan.surface,timing:touch.timing,offset:timingOffset,speed:Math.hypot(tvx,tvz),risk:touch.risk,vx:tvx,vz:tvz,time,prep:touch.prep,side:plan.side,gap:dist,error,alignment}
     plan.dirX=tvx/Math.max(.01,receiveReport.speed);plan.dirZ=tvz/Math.max(.01,receiveReport.speed)
+   }else if(plan.possession){
+    const c=Math.cos(rootYaw),s=Math.sin(rootYaw)
+    const lane=plan.carryLane&&!plan.microTurn?clamp((plan.side*.174-lateral)*2.1,-.28,.28):0
+    const push=controlPocketExit({x:plan.dirX+c*lane,z:plan.dirZ-s*lane},{x:dx,z:dz},v,!!plan.microTurn||Math.abs(cross)>.41||alongPath<.69,arcSign)
+    // Taper into the usual free carry at the very edge of the first ring.
+    const free=shortCarryExit({dirX:plan.dirX,dirZ:plan.dirZ,dx,dz,playerSpeed:v,desiredSpeed,assist:tightAssist,
+     laneSide:plan.carryLane,strongSide:preferred,lateral,rightX:c,rightZ:-s,power:tuning.power,distance:tuning.distance})
+    const amount=clamp(zone*1.35,0,1)
+    tvx=T.MathUtils.lerp(free.x,push.x,amount);tvz=T.MathUtils.lerp(free.z,push.z,amount)
    }else if(plan.tight){
     const exit=shortCarryExit({dirX:plan.dirX,dirZ:plan.dirZ,dx,dz,playerSpeed:v,desiredSpeed,
      assist:plan.microTurn?Math.max(.65,plan.tight):tightAssist,laneSide:plan.carryLane,strongSide:preferred,lateral,rightX:Math.cos(rootYaw),rightZ:-Math.sin(rootYaw),
@@ -800,6 +873,10 @@ function tick(input:Input){
     const across=side*clamp(projected+flank,safe,.390)
     const ahead=clamp(forward+(tvx*s+tvz*c)*.043-.061,.036,.342)
     plan.landing={x:p.x+c*across+s*ahead,z:p.z-s*across+c*ahead,yaw:rootYaw+side*.055}
+   }
+   if(nearPossession&&!plan.defense){
+    handover=plan.strike?null:'player'
+    if(handover==='player')settledAt=time
    }
    plan.hit=true;plan.hold=0;plan.point.set(ball.x,ball.y,ball.z)
    struck=true
@@ -873,7 +950,8 @@ function tick(input:Input){
    }else astraFrame=undefined
   }else astraFrame=undefined
  }
- limbs.publish(true);if(trainingDuel)rivalLimbs?.publish(true)
+ sweepFineBoot=fineZone>.07&&handover==='player'&&dist<.43&&speedBall<.66
+ limbs.publish(true,sweepFineBoot);if(trainingDuel)rivalLimbs?.publish(true)
  if(debug?.visible)debug.sample(ball,limbs,footJoints,loadedSide,struck, pad)
  // No positional assistance or ball tracking forces: the sphere rolls and rebounds independently.
  const bvel=body.linvel()
@@ -942,7 +1020,7 @@ function render(dt:number,alpha=1){
  const v=Math.hypot(player.vx,player.vz)
  const gapText=lastGap.toFixed(2).replace('.',',')+' m'
  if($('gap').textContent!==gapText)$('gap').textContent=gapText
- const pace=gripNow>.67||plan?.tight&&plan.tight>.67?'Pied fort':bodyStyle.held&&v>.34?'Corps libre':shielding?'Protection':v<.065?(cadenceUpdate&&finesse>.35&&lastGap<.86?'Appuis sur place':'Arrêt'):finesse>.35?'Toucher fin':v<.68&&adaptive&&!receiveMode?'Micro-appuis':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
+ const pace=zoneControl>.14&&handover==='player'?'Porteur · contrôle serré':gripNow>.67||plan?.tight&&plan.tight>.67?'Pied fort':bodyStyle.held&&v>.34?'Corps libre':shielding?'Protection':v<.065?(cadenceUpdate&&finesse>.35&&lastGap<.86?'Appuis sur place':'Arrêt'):finesse>.35?'Toucher fin':v<.68&&adaptive&&!receiveMode?'Micro-appuis':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
  if($('pace').textContent!==pace)$('pace').textContent=pace
 }
 let chest:T.Object3D
@@ -1017,7 +1095,7 @@ async function start(){
    pose:()=>({feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),rhythmSide:verticalMode?vertical.pose.swing:fineAppuis.side,beats:verticalMode?vertical.pose.beats:fineAppuis.count,
     feintLean:shoulderFeint.pose.lean,feintBeats:shoulderFeint.pose.beat,feintReversals:shoulderFeint.pose.reversals,feintUnlock:shoulderFeint.pose.unlock,
     anchorYaw:vertical.pose.feet.map(f=>f.yaw),microPlant:vertical.pose.feet.map(f=>f.planted),
-    microWeight:vertical.pose.weight,microPhase:vertical.pose.phase,ankles:astraSkin?.ankleGap()??[],bodyLoad:bodyStyle.pose.load,bodyShoulders:bodyStyle.pose.shoulders,camera:cam.position.toArray(),yaw:actor.root.rotation.y,step:closeStep.phase,footPlan:closeStep.count,astra:!!astraSkin,vx:player.vx,vz:player.vz}),
+    microWeight:vertical.pose.weight,microPhase:vertical.pose.phase,fineAccent:{...finePhrasing.pose},ankles:astraSkin?.ankleGap()??[],bodyLoad:bodyStyle.pose.load,bodyShoulders:bodyStyle.pose.shoulders,camera:cam.position.toArray(),yaw:actor.root.rotation.y,step:closeStep.phase,footPlan:closeStep.count,astra:!!astraSkin,vx:player.vx,vz:player.vz}),
    astraBank:()=>({clips:astraSkin?.clips,frame:astraFrame,rig:canvas.dataset.rig}),
    alignAstra:()=>{astraSkin?.update();return astraSkin?.ankleGap()??[]},
    visibleAnkles:()=>{astraSkin?.update();return astraSkin?.anklePositions()??[]},
@@ -1096,5 +1174,5 @@ async function start(){
  }
  requestAnimationFrame(animate)
 }
-function snapshot(){return {workshop,labAction,rollSpin,gripNow,bodyFree:bodyStyle.held,bodyResume:bodyStyle.restart,slow,fine:finesse,microWeight:vertical.pose.weight,support:loadedSide,receive:receiveMode?{active:!!attempt,arrival:attempt?.arrived??null,report:receiveReport??null,miss:receiveMiss,launches:receiveLaunches}:null,shielding,duel:trainingDuel&&duel?{steals:duel.steals,beaten:duel.beaten,recoveries:duel.recoveries,carrying:duel.carrying,d:{...duel.defender}}:null,feints:shoulder.count,shoulder:shoulder.side,result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hold:plan.hold,hit:plan.hit,landing:plan.landing}:null}}
+function snapshot(){return {carrier:handover,zoneControl,microNudges,lastMicroNudge,workshop,labAction,rollSpin,gripNow,bodyFree:bodyStyle.held,bodyResume:bodyStyle.restart,slow,fine:finesse,microWeight:vertical.pose.weight,support:loadedSide,receive:receiveMode?{active:!!attempt,arrival:attempt?.arrived??null,report:receiveReport??null,miss:receiveMiss,launches:receiveLaunches}:null,shielding,duel:trainingDuel&&duel?{steals:duel.steals,beaten:duel.beaten,recoveries:duel.recoveries,carrying:duel.carrying,d:{...duel.defender}}:null,feints:shoulder.count,shoulder:shoulder.side,result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hold:plan.hold,hit:plan.hit,landing:plan.landing,possession:plan.possession}:null}}
 start().catch(e=>{$('loading').textContent='Impossible de charger le laboratoire. Recharge la page.';console.error(e)})

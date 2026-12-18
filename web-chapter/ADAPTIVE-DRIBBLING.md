@@ -299,3 +299,28 @@ de l'appui porteur : côté extérieur du ballon pour un intérieur, côté appu
 pour un extérieur. La pose est limitée par la largeur de la stance et fixée
 dans le référentiel du terrain au contact. Si le placement ne paraît pas
 accessible, on attend la prochaine fenêtre plutôt que de croiser les jambes.
+
+### Porteur de balle et premier cercle
+Le premier cercle donne la priorité à la conservation sans enclencher le
+geste de protection. La simulation distingue le porteur effectif et un ballon
+libre. Un joueur proche peut préparer une récupération, mais n'en prend le
+contrôle qu'après un contact vérifié. Dans le cercle, la correction porte sur
+le déplacement du joueur et la longueur de sa touche ; jamais sur une
+attraction du ballon entre les touches. Un adversaire peut dépouiller le
+porteur. Le gain décroît sur une petite transition après 35 % d'inclinaison ;
+le Sprint et les ateliers de réception n'en héritent pas. Sous Toucher fin, le
+porteur peut se rapprocher légèrement du ballon sans préparer de touche. Seul
+un contact physique de la chaussure produit une micro-poussée ; sa vitesse
+ajoutée est bornée pour éviter un coup de pied involontaire. La cadence par
+défaut est de 4 appuis/s, avec 3 appuis/s dans les Réglages.
+
+La désignation d'un joueur qui va chercher un ballon libre en match collectif
+reste distincte de l'attribution de la possession et n'est pas ajoutée au
+moteur principal ici. `?possession=avant` compare le Lab précédent.
+`HOME=/tmp node tests/near-possession.mjs` vérifie la première touche, les arcs,
+la perte provoquée par l'adversaire et l'absence de rappel d'une balle libre.
+
+Toucher fin, direction marquée : groupes de trois appuis vers la gauche ou
+quatre vers la droite. L'alternance reste continue, sans réinitialiser
+artificiellement le pied porteur. Le buste s'incline brièvement vers la sortie
+à la fin du groupe, sans impulsion de déplacement ni action sur le ballon.

@@ -38,7 +38,7 @@ export class VerticalAppuis {
  private startYaw=0
  private endYaw=0
  reset(){this.pose.weight=this.pose.phase=this.pose.beats=this.pose.load=0;this.pose.swing=1;this.newBeat=true;this.wasVisible=false;this.strideBend=0;this.clearance=0}
- sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0,turnAware=false,headingRate=0,stanceGuard=false,pivotFeet=false,wantedYaw=yaw){
+ sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0,turnAware=false,headingRate=0,stanceGuard=false,pivotFeet=false,wantedYaw=yaw,stepRate?:number){
   const o=this.pose
   const engage=clamp(amount)*(1-ease((Math.hypot(vx,vz)-.69)/.76))
   const previous=o.weight
@@ -65,7 +65,7 @@ export class VerticalAppuis {
   }
   const turnDemand=pivotFeet?angle(wantedYaw,yaw):0
   const pivotRush=pivotFeet?ease((Math.abs(turnDemand)-.23)/.83)*(1-ease((Math.hypot(vx,vz)-.48)/.7)):0
-  const rate=clamp(4.85*cadence,3.8,5.75)*(1+pivotRush*.19)
+  const rate=stepRate!==undefined?clamp(stepRate,3,4):clamp(4.85*cadence,3.8,5.75)*(1+pivotRush*.19)
   // Reversal shortens the last part of the current landing, not its lift.
   // Never teleport the phase, drag the support boot or skip the landing.
   const unstick=1+.64*clamp(release)*ease((o.phase-.37)/.34)

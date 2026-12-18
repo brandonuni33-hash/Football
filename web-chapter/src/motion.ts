@@ -22,7 +22,8 @@ const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
 export type LabPose={kind:'slide'|'header'|'chest'|'head'|'knee';weight:number;side?:1|-1}
 export type MotionInput={workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
-export type Frame={workshopPose?:LabPose,preserveFoot?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+import type {FineAccent} from './fine-phrasing'
+export type Frame={fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -195,6 +196,16 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
     const joint=get(side+name)
     if(joint)joint.quaternion.slerp(neutralFoot,mp.weight)
    }
+  }
+  const phrase=frame?.fineAccent
+  if(phrase?.side&&phrase.weight>.012){
+   const w=phrase.weight,side=phrase.side*mirror
+   // Keep the planted ankle and the world motion intact: the near shoulder
+   // and chest move over the chosen exit, then settle on the following beat.
+   hips.position.x+=side*w*.018
+   spine.rotateX(w*.087);spine.rotateZ(-side*w*.080)
+   chest.rotateX(w*.089);chest.rotateZ(-side*w*.101)
+   neck.rotateX(-w*.035)
   }
   info.braceFoot=frame?.braceFoot
   info.preserveFoot=frame?.preserveFoot

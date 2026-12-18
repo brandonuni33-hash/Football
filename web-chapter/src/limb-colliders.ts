@@ -84,7 +84,7 @@ export class LimbColliders {
       .setFriction(.08).setFrictionCombineRule(R.CoefficientCombineRule.Min),body)
     this.colliders.push({side,part,proximal,distal,body,shape})
   }
-  private sync(snap:boolean) {
+  private sync(snap:boolean,sweepBoots=false) {
     this.root.updateWorldMatrix(true,true)
     for(const {part,proximal,distal,body} of this.colliders){
       if(part==='boot'){
@@ -98,7 +98,7 @@ export class LimbColliders {
         this.a.addScaledVector(this.b,.5)
         this.q.setFromUnitVectors(up,this.b.normalize())
       }
-      if(snap){
+      if(snap&&!(sweepBoots&&part==='boot')){
         body.setTranslation(this.a,true)
         body.setRotation(this.q,true)
       }
@@ -109,11 +109,22 @@ export class LimbColliders {
   /** Teleport the collider with its actor rather than imparting swept velocity. */
   reset() { this.sync(true) }
   /** Publish the latest posed transforms as position-based kinematic targets. */
-  publish(passive=false) {
+  publish(passive=false,sweepBoots=false) {
     // The lab sizes deliberate impulses separately from the contact animation.
     // In passive mode we still register a solid obstacle at every physics tick
     // without treating the IK pose placement as an uncontrolled kicking speed.
-    this.sync(passive)
+    this.sync(passive,sweepBoots)
+  }
+  /** True only when the physical solver registered a boot impulse this tick. */
+  bootContact(ball:R.Collider){
+    let hit=false
+    for(const limb of this.colliders){
+      if(limb.part!=='boot'||hit)continue
+      this.world.contactPair(ball,limb.shape,m=>{
+        for(let i=0;i<m.numContacts();i++)if(m.contactDist(i)<.008&&m.contactImpulse(i)>.0001)hit=true
+      })
+    }
+    return hit
   }
   /** Set false for a rival that is present in the scene but not playing. */
   setEnabled(enabled:boolean) { for(const limb of this.colliders) limb.body.setEnabled(enabled) }

@@ -4,7 +4,7 @@ import {bodyBallDefaults} from './body-ball-dissociation'
 import type {Side,Surface} from './contact-target'
 
 export const adaptiveDefaults={
- dead:.10,micro:.30,close:.60,dynamic:.85,cadence:1,strideMin:.30,strideMax:1.55,
+ dead:.10,micro:.30,close:.60,dynamic:.85,cadence:1,fineSteps:4,strideMin:.30,strideMax:1.55,
  distance:1,power:1,pelvis:1,torso:1,inertia:1,accel:1,decel:1,finesse:1,sensitivity:1,
  rolling:1,restitution:.48,friction:.05,...bodyBallDefaults,...verticalDefaults,...feintDefaults,
 }

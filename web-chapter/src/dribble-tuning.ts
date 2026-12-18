@@ -8,6 +8,7 @@ const sliders:Slider[]=[
  ['dead','Zone neutre',.05,.17,.01],['micro','Seuil micro-appuis',.20,.40,.01],
  ['close','Seuil conduite serrée',.44,.72,.01],['dynamic','Seuil conduite dynamique',.75,.95,.01],
  ['sensitivity','Sensibilité du joystick',.72,1.35,.01],['finesse','Intensité du Toucher fin',.50,1.35,.05],
+ ['fineSteps','Rythme Toucher fin',3,4,1,'appuis/s'],
  ['cadence','Fréquence des appuis',.65,1.40,.05],['strideMin','Foulée minimale',.17,.60,.01,'m'],
  ['strideMax','Foulée maximale',.85,2.50,.05,'m'],['pelvis','Rotation du bassin',.60,1.40,.05],
  ['torso','Rotation du torse',.50,1.50,.05],['inertia','Inertie',.60,1.50,.05],
