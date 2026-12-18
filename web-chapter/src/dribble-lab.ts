@@ -142,7 +142,7 @@ function advanceExact(){
 function toggleCleanView(){
  cleanView=!cleanView
  document.body.classList.toggle('clean-validation',cleanView)
- resize()
+ resize();previous.set(ball.x,ball.y,ball.z);render(step,1)
  if(cleanView&&!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{})
  if(!cleanView&&document.fullscreenElement)document.exitFullscreen?.().catch(()=>{})
 }

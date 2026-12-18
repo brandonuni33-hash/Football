@@ -121,6 +121,7 @@ try{
    await p.locator('summary').filter({hasText:'Options visuelles'}).click()
    await p.locator('#validation-full').click()
    assert.equal(await p.locator('body').evaluate(b=>b.classList.contains('clean-validation')),true)
+   await p.evaluate(()=>window.advanceDisplay(2,1000/60))
    if(capture)await p.screenshot({path:capture+'/clean-'+m+'.png'})
    await p.locator('#lab-world').click()
    await p.locator('#validation-free').click()
