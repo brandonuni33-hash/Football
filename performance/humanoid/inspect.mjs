@@ -75,3 +75,16 @@ for(const name of ['Dissociation','Flexion','Equilibre','Deroule','Micro']){
  if(name!=='Deroule')console.log('support_mm',name,(1000*slip).toFixed(2))
 }
 axes.forEach((n,i)=>{console.log('local_deg',n,(peak[i]*180/Math.PI).toFixed(2));assert(peak[i]>.01)})
+import {paint} from './weights.js'
+const original=test.meshes.map(m=>m.material)
+for(const name of ['Knee','Hip','Ankle','Lumbar','Thoracic','Forearm','Deltoid','Thigh']){
+ paint(test,name)
+ let max=0
+ for(const m of test.meshes){
+  const c=m.geometry.attributes.color
+  for(let i=0;i<c.count;i++)max=Math.max(max,c.getY(i))
+ }
+ assert(max>.1,name)
+}
+paint(test,'')
+test.meshes.forEach((m,i)=>assert.equal(m.material,original[i]))

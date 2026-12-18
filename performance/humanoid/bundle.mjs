@@ -8,7 +8,7 @@ export async function addRig(dir){
  const html=page.slice(0,page.indexOf('<div class="toolbar game">'))
  .replace('STP • Terrain & mouvement','STP Humanoid Rig · Yanis')
  .replace('Performance','Humanoid Rig')
- .replace(/<nav>.*<\/nav>/,'<nav><a href="./studio.html">Studio</a><button class="active">Rig V2</button></nav>')
+ .replace(/<nav>.*<\/nav>/,'<nav><a href="./studio.html">Studio</a><button class="active">Rig V2.1</button></nav>')
  .replace('V1 · LAB','YANIS / U15')
  .replace('Glisser pour tourner','Glisser pour tourner')
  .replace('</style>',`
@@ -29,13 +29,17 @@ export async function addRig(dir){
  <aside><h2>Yanis · morphologie</h2>
  <select id="preset" aria-label="Gabarit"><option>Référence · 170 cm</option><option>Compact · 158 cm</option><option>Élancé · 190 cm</option></select>
  <div id="sliders"></div><p>Duo affiche la référence à gauche et le gabarit choisi à droite. Les proportions sont exprimées en % de la base.</p>
+ <div id="skinPanel"><h3>Skinning · poids des os</h3>
+ <select id="skinMode" aria-label="Influence des os">
+ <option value="">Rendu normal</option><option value="Knee">Genou</option><option value="Thigh">Cuisse</option><option value="Hip">Hanche</option><option value="Ankle">Cheville</option><option value="Deltoid">Épaule</option><option value="Forearm">Avant-bras</option><option value="Lumbar">Lombaires</option><option value="Thoracic">Thorax</option></select>
+ <p>Bleu sombre · 0 %　Turquoise · 50 %　Jaune · 100 %<br>Influence de l’os choisi sur les sommets visibles.</p></div>
  <h3>Chaussures · football</h3><select id="zone" aria-label="Zone de contact"></select><div class="readout" id="padHeight"></div><p>Les points orange suivent la surface choisie sur chaque chaussure. La mesure indique leur hauteur au-dessus du terrain.</p>
  <h3>Appuis · gabarit actif</h3><div class="readout" id="values"></div>
  <p>Distance sous les crampons. Le vert indique un appui possible à moins de 5 mm du sol. Le bleu indique le pied levé.</p>
  <h3>Inspection</h3><p id="details"></p>
- <a id="download" href="./Yanis-Runtime.glb?v=2" download>Exporter le GLB · 10 tests</a>
+ <a id="download" href="./Yanis-Runtime.glb?v=21" download>Exporter le GLB · 10 tests</a>
  <p>Le fichier contient Yanis de référence, le squelette runtime et les mouvements de validation. Les variations restent dans le labo.</p>
- </aside></main><script src="./init.js"></script><script src="./rig.js?v=2"></script></body></html>`)
+ </aside></main><script src="./init.js"></script><script src="./rig.js?v=21"></script></body></html>`)
  copyFileSync('humanoid/out/Yanis-Runtime.glb',path('Yanis-Runtime.glb'))
  await build({entryPoints:['humanoid/view.js'],outfile:path('rig.js'),target:'safari16',bundle:true,minify:true,legalComments:'inline'})
 }

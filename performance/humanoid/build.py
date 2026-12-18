@@ -226,8 +226,13 @@ for a in actions:
  for fc in list(a.fcurves):
   if fc.group and fc.group.name in helpers:a.fcurves.remove(fc)
 bpy.context.view_layer.update()
+import sys
+sys.path.insert(0,str(Path(__file__).parent))
+from skin import refine
+refine(r,actions,12)
+clear();bpy.context.view_layer.update()
 bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'Yanis-STP-Humanoid-V2.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'Yanis-STP-Humanoid-V2.1.blend'),compress=True)
 # Restore the originally sampled helper transforms exactly once.
 for a in actions:
  clear();r.animation_data.action=a
@@ -263,4 +268,5 @@ for o in bpy.context.scene.objects:
  bpy.context.view_layer.objects.active=o
  bpy.ops.object.modifier_move_to_index(modifier=mod.name,index=0)
  bpy.ops.object.modifier_apply(modifier=mod.name)
+refine(r,actions,10)
 export(out/'Yanis-Runtime.glb',True)

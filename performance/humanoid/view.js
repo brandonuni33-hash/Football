@@ -1,3 +1,4 @@
+import {paint} from './weights.js'
 import {zones} from './boots.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -12,8 +13,8 @@ async function start(){
  box.prepend(canvas)
  $('actor').textContent=gl?'YANIS  /  STP HUMANOID':'YANIS  /  ARTICULATIONS'
  $('details').textContent=gl?'45 os de déformation. Active le maillage pour examiner les plis et le squelette pour afficher les articulations.':'WebGL 2 indisponible. Seules les articulations sont projetées. Ouvre le lien dans Safari pour inspecter la peau.'
- if(!gl){$('wire').closest('label').hidden=true;$('bones').checked=true;$('bones').disabled=true}
- const file=await new GLTFLoader().loadAsync('./Yanis-Runtime.glb?v=2',e=>window.stpStartup.status('Yanis · '+(e.loaded/1e6).toFixed(1)+' Mo'))
+ if(!gl){$('skinPanel').hidden=true;$('wire').closest('label').hidden=true;$('bones').checked=true;$('bones').disabled=true}
+ const file=await new GLTFLoader().loadAsync('./Yanis-Runtime.glb?v=21',e=>window.stpStartup.status('Yanis · '+(e.loaded/1e6).toFixed(1)+' Mo'))
  for(const pad of Object.keys(zones))$('zone').add(new Option(pad,pad))
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.04,60)
  const sun=new T.DirectionalLight(0xffefd7,2.3);sun.position.set(3,5,4)
@@ -35,6 +36,7 @@ async function start(){
   return {...rig,helper,points,rings,dots}
  }
  function remove(r){
+  paint(r,'')
   scene.remove(r.group,r.helper,r.points,...r.rings,...r.dots)
   for(const m of [...r.meshes,r.helper,r.points,...r.rings,...r.dots]){m.geometry.dispose();m.material.dispose();m.skeleton?.dispose()}
  }
@@ -72,6 +74,7 @@ async function start(){
   const m=r.sample($('clip').value,t)
   const points=r.points.geometry.attributes.position
   r.points.visible=r.helper.visible=$('bones').checked
+  paint(r,$('skinMode').value)
   for(const mesh of r.meshes)mesh.material.wireframe=$('wire').checked
   r.joints.forEach((b,i)=>{
    v.setFromMatrixPosition(b.matrixWorld);points.setXYZ(i,v.x,v.y,v.z)
