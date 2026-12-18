@@ -9,6 +9,7 @@ export const contactReplays={
  circle055:circle(.055),circle09:circle(.09),circle214:circle(.214),
  diagonal:{label:'Diagonale · 45°',stick:.18,count:110,heading:()=>Math.PI/4},
  turn45:turn(45),turn90:turn(90),
+ 'deux-pas':{label:'Deux pas lents, puis 90°',stick:.18,count:170,heading:i=>i<41?0:Math.PI/2},
  'angle-vif':{label:'Virage vif à 90°',stick:.17,count:176,heading:i=>i<58?0:i<110?Math.PI/2:-Math.PI/4},
  'lateraux':{label:'Pas latéraux gauche / droite',stick:.13,count:160,heading:i=>i<28?0:((Math.floor((i-28)/34)%2===0)?Math.PI/2:-Math.PI/2)},
  'frein-tour':{label:'Arrêt, puis départ 135°',stick:.18,count:166,heading:i=>i<70?0:Math.PI*.75,moving:(i:number)=>i<57||i>=79},

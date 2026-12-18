@@ -1,3 +1,4 @@
+import {strideRelease} from './stride-pocket'
 import {masteryTouch,masteryBlend,masteryApproach,type MasteryMode,type GroundPoint} from './ball-mastery'
 import {ContinuityBlend} from './movement-continuity'
 import {contactView} from './contact-view'
@@ -45,7 +46,10 @@ const canvas=$('lab-world') as HTMLCanvasElement
 const params=new URLSearchParams(location.search)
 const masteryLab=params.has('maitrise')
 const masteryParam=params.get('maitrise')
-const masteryMode:MasteryMode=masteryParam==='options'||masteryParam==='directe'?masteryParam:'reference'
+const stridePocket=masteryParam==='foulee'
+const masteryMode:MasteryMode=stridePocket?'options':masteryParam==='options'||masteryParam==='directe'?masteryParam:'reference'
+let strideTrace:ReturnType<typeof strideRelease>|undefined
+let strideCount=0
 const validation=masteryLab||params.has('mouvement')
 const continuous=masteryLab||params.get('mouvement')==='1'
 let masteryLast:ReturnType<typeof masteryTouch>|undefined
@@ -187,7 +191,7 @@ function initContactControls(){
  if(validation){
   aside.innerHTML='<header><b id="validation-mode"></b><span id="contact-run"></span></header><div class="contact-tools"><select id="contact-replay" aria-label="Replay"></select><button id="contact-play">Relancer</button><button id="validation-free">Jeu libre</button><button id="contact-compare">A/B</button></div><div class="contact-tools"><button id="validation-pause">Pause</button><button id="validation-frame" title="Avancer de 16,7 ms">+1 image</button><select id="validation-rate" aria-label="Vitesse"><option value="1">100 %</option><option value=".5">50 %</option><option value=".25">25 %</option></select><select id="validation-camera" aria-label="Caméra"><option value="gameplay">Gameplay</option><option value="side">Latérale</option><option value="feet">Jambes</option><option value="top">Dessus</option></select></div><details><summary>Options visuelles</summary><div class="contact-tools"><button id="contact-overlay">Contacts</button><button id="contact-export">Journal JSON</button><button id="validation-full">Plein écran</button><button id="validation-origin">Version d’origine</button></div><small id="contact-legend">Jaune : appui · violet : chaussure · bleu : collider · turquoise : surface · vert : prévision · orange : impulsion</small></details>'
   if(masteryLab){
-   aside.innerHTML=aside.innerHTML.replace('<button id="contact-compare">A/B</button>','<select id="mastery-mode" aria-label="Profil de maîtrise"><option value="reference">A · Référence</option><option value="directe">B · Touches directes</option><option value="options">C · Garde des options</option></select>').replace('<button id="validation-origin">Version d’origine</button>','<button id="mastery-noball" title="Terminer un replay avec ballon pour caler la vitesse">Sans ballon · même vitesse</button>')
+   aside.innerHTML=aside.innerHTML.replace('<button id="contact-compare">A/B</button>','<select id="mastery-mode" aria-label="Profil de maîtrise"><option value="reference">A · Référence</option><option value="directe">B · Touches directes</option><option value="options">C · Garde des options</option><option value="foulee">D · Ballon à une foulée</option></select>').replace('<button id="validation-origin">Version d’origine</button>','<button id="mastery-noball" title="Terminer un replay avec ballon pour caler la vitesse">Sans ballon · même vitesse</button>')
    aside.insertAdjacentHTML('beforeend','<small id="mastery-feedback"></small>')
    // Keep comparison by first play explicit; changing preset enters free play unless a replay is running.
   }
@@ -207,7 +211,7 @@ function initContactControls(){
   if(masteryLab){
    masteryHud=$('mastery-feedback')
    const choice=$('mastery-mode') as HTMLSelectElement
-   choice.value=masteryMode
+   choice.value=stridePocket?'foulee':masteryMode
    choice.onchange=()=>{
     const url=new URL(location.href);url.searchParams.set('maitrise',choice.value)
     url.searchParams.set('vue',validationCam)
@@ -433,7 +437,7 @@ function syncBall(){
 }
 function reset(){
  if(stagedNoBall)body.setEnabled(true)
- stagedNoBall=false;referenceMotion=undefined;masteryLast=undefined;masteryTouches=0
+ stagedNoBall=false;referenceMotion=undefined;masteryLast=undefined;masteryTouches=0;strideTrace=undefined;strideCount=0
  continuingBody.reset();supportPlanner.reset();touchPlanner.reset();contactResolver.reset();contactJournal.reset();contactTick=0;continuousImpulseCount=0;visualContactTime=-10;replay=undefined;replayPaused=false;replayEnded=false;replayTick=0;viewStamp=-1;if(replayLabel)replayLabel.textContent='Jeu libre'
  shownImpact=undefined
  stamina=1
@@ -1135,7 +1139,12 @@ function tick(input:Input){
   // Never wait on a new direction, an interception, or a genuine recovery.
   const rollSettling=cleanRoll&&(!foundationCarry||Math.abs(arcRate)<.32)&&rawLength<.247&&!input.sprint&&keep&&continuing&&Math.abs(arcRate)<.58&&!resume&&!collect&&!stopping&&
    time-settledAt<.33&&dist>.19&&dist<.51&&forward>0
-  if(!rollSettling&&(resumeTouch||guideTouch||walkingRecovery||walkReady&&(walkTouch||(keep?keepTouch:microTurn?arcTouch:tightAssist>0?tightTouch:(delicate&&!collect?shortTouch:acceptable))))){
+  // Don't ask for another tap on the same line while a clean ground
+  // touch is still rolling inside reach. Do not delay a requested cut.
+  const strideQuiet=stridePocket&&masteryHere&&continuing&&!resume&&!collect&&!stopping&&!guideTouch&&
+   Math.abs(arcRate)<.38&&dot>.82&&forward>.13&&forward<.46&&dist<.50&&
+   speedBall>.31&&opening>-.08&&time-settledAt<.235
+  if(!rollSettling&&!strideQuiet&&(resumeTouch||guideTouch||walkingRecovery||walkReady&&(walkTouch||(keep?keepTouch:microTurn?arcTouch:tightAssist>0?tightTouch:(delicate&&!collect?shortTouch:acceptable))))){
    const cut=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
    // Reach across the body only if the ball is close to the preferred boot.
    const weak=lateral*preferred<-.125 || (!sideChange&&Math.abs(lateral)<.12 && cut*preferred<-.68)
@@ -1447,6 +1456,12 @@ function tick(input:Input){
      {x:tvx,z:tvz},!events.length)
     masteryLast=adjust;masteryTouches++
     tvx=adjust.x;tvz=adjust.z
+    if(stridePocket){
+     strideTrace=strideRelease({p,ball,bodyVelocity:{x:p.vx,z:p.vz},intent:{x:ux,z:uz},input:rawLength,yaw:rootYaw,support:loadedSide,feet:actor.feet,bodyPace:v},
+      {pace:{x:tvx,z:tvz},side:plan.side,arc:arcRate,turning:!!(plan.microTurn||newSideIntent||fullTurnUntil>time||plan.ticket?.curved)})
+     tvx=strideTrace.x;tvz=strideTrace.z
+     if(strideTrace.extended)strideCount++
+    }
     if(!replay&&masteryHud)refreshReplay()
    }
    const mass=body.mass()
@@ -1783,7 +1798,7 @@ async function start(){
     tick(input)
     return {t:time,gap:lastGap,z:ball.z-player.z,v:Math.hypot(ball.vx,ball.vz),count:events.length,carrier:handover,phase:labAttacking?'attack':'defend',pace:Math.hypot(player.vx,player.vz),by:ball.y}
    }),advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
-   contactJournal:()=>contactJournal.read(),contactReplay:beginContactReplay,contactTrace:()=>({...labContactTrace}),masteryRead:()=>({last:masteryLast,touches:masteryTouches,withoutBall:stagedNoBall,mode:masteryMode}),continuityPose:()=>({phase:actor.gaitPhase?.()??0,appui:loadedSide,yaw:actor.root.rotation.y,feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],speed:Math.hypot(player.vx,player.vz),body:astraFrame?.weight??0,rig:canvas.dataset.rig,impulses:continuousImpulseCount}),replayState:()=>({id:replay,tick:replayTick,paused:replayPaused,ended:replayEnded,cam:validationCam,rate:slow,clean:cleanView}),
+   contactJournal:()=>contactJournal.read(),contactReplay:beginContactReplay,contactTrace:()=>({...labContactTrace}),masteryRead:()=>({last:masteryLast,touches:masteryTouches,withoutBall:stagedNoBall,mode:stridePocket?'foulee':masteryMode,stride:strideTrace,strideCount}),continuityPose:()=>({phase:actor.gaitPhase?.()??0,appui:loadedSide,yaw:actor.root.rotation.y,feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],speed:Math.hypot(player.vx,player.vz),body:astraFrame?.weight??0,rig:canvas.dataset.rig,impulses:continuousImpulseCount}),replayState:()=>({id:replay,tick:replayTick,paused:replayPaused,ended:replayEnded,cam:validationCam,rate:slow,clean:cleanView}),
    ballDepth:()=>{const q=ballCollider.translation(),r=ballCollider.rotation();return Math.max(0,...limbs.colliders.map(b=>-(ballCollider.shape.contactShape(q,r,b.shape.shape,b.body.translation(),b.body.rotation(),0)?.distance??0)))},
    tuning,snapshot,view:()=>{previous.set(ball.x,ball.y,ball.z);render(step,1)},sample:()=>controls.sample(!receiveMode),
    pose:()=>({feintFeet:feintSteps.frame.weight,feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),rhythmSide:verticalMode?vertical.pose.swing:fineAppuis.side,beats:verticalMode?vertical.pose.beats:fineAppuis.count,
