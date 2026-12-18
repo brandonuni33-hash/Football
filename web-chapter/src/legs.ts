@@ -103,7 +103,17 @@ export class SupportLeg {
   }else if(!support)this.planted=false
   const boot=input.boot
   const precise=input.contact
-  if(precise && precise.side===side && precise.weight>0){
+  const stepTarget=input.stepTarget
+  if(stepTarget?.side===side&&stepTarget.weight>.001){
+   ankle.set(stepTarget.x,stepTarget.y,stepTarget.z).applyMatrix4(input.inverse)
+   const range=Math.hypot(ankle.x,ankle.z)
+   const w=stepTarget.weight*(1-smoothstep(range,.37,.57))
+   // Foot opens first; the stance foot remains locked on the pitch.
+   target.lerp(ankle,w)
+   fixedFoot.setFromRotationMatrix(input.inverse).multiply(aim.setFromAxisAngle(up,stepTarget.yaw))
+   footQ.slerp(fixedFoot,w)
+   if(w>.17)this.locked=false
+  }else if(precise && precise.side===side && precise.weight>0){
    const {pad,normal}=bootSurface(precise.side,precise.surface)
    aim.setFromAxisAngle(up,precise.yaw)
    ankle.set(precise.x,precise.y,precise.z).applyMatrix4(input.inverse)

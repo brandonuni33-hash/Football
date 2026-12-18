@@ -142,3 +142,31 @@ La V4.1 ne change pas la physique ni les réglages graphiques et ne promet pas
   la trajectoire, les deux surfaces latérales et les touches précoces/tardives.
 - Aucun test de cette version sur appareil physique. Les mesures d'IPS de
   la V4 ne sont pas un benchmark de ce correctif.
+
+## V6 : personnage Astra et petits appuis
+
+- Personnage contrôlé : peau du runtime Astra
+  `537e39b58e34b2c5fca7a4b2d27789f8f94c178b:performance/assets/STP-Runtime-V1.glb`.
+  Géométrie, UV, rig et couleurs préservés ; textures et clip de revue allégés
+  pour le navigateur. Pas de nouveau personnage ni de changement de la branche Astra.
+- Le squelette du Lab reste celui qui valide les contacts et porte les colliders.
+  La méthode de transfert d’Astra est réutilisée pour la peau. Les jambes visibles
+  rapprochent leurs chevilles de celles du Lab par un calcul à deux segments ;
+  l’orientation du pied est conservée. Ce n’est pas une garantie de tangence
+  exacte entre deux chaussures de formes légèrement différentes.
+- À petit stick et près du ballon, un changement franc prépare un pied, puis
+  ouvre le bassin et laisse les épaules suivre avec retard. Le pied opposé
+  reste sur le verrouillage d’appui existant. Une vraie touche garde la priorité
+  sur le petit appui ; aucun déplacement forcé du ballon ne vient de l’animation.
+- La règle de petits appuis est désactivée en accélération forte, sprint,
+  réception et frein. Les courbes de vitesse du personnage restent les mêmes.
+- Comparaison sans redéploiement : `?appuis=v5` pour l’animation précédente,
+  `?skin=proxy` pour afficher le rig précédent à des fins de diagnostic.
+- Contrôles : `node tests/dribble-close-appuis.mjs`, conduite, réception et
+  ergonomie mobile. Vérifier le ressenti et les i/s sur un appareil physique.
+
+### Repères
+
+- [GDC / Activision : pilotage du pivot selon l’appui](https://www.activision.com/cdn/research/AndrewHoytGDC24_Presentation_ppt_Main_16-9.pdf#page=19).
+- [Analyse biomécanique des changements de direction en football](https://pubmed.ncbi.nlm.nih.gov/33115317/).
+- [Mouvement du bassin dans les contacts de l’intérieur du pied](https://www.jstage.jst.go.jp/article/biomechanisms/26/0/26_115/_article/-char/en).

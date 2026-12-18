@@ -1,5 +1,6 @@
 import {AnimationClip,AnimationMixer,Group,MathUtils,Matrix4,Quaternion,Vector3} from 'three'
 import {SupportLeg} from './legs'
+import type {StepTarget} from './close-step'
 import type {ContactTarget} from './contact-target'
 import type {Match,Player} from './sim'
 
@@ -15,8 +16,8 @@ const gait:Record<string,[number,number]>={
 const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
-export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
-export type Frame={fake?:number,sharp?:number,intent?:number,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
+export type Frame={fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -166,6 +167,14 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   info.boot=p?.boot
   info.training=frame?.training
   info.contact=frame?.contact
+  info.stepTarget=frame?.contact?undefined:frame?.stepTarget
+  if(info.stepTarget){
+   const f=info.stepTarget
+   hips.rotateY(f.hip)
+   chest.rotateY(f.shoulder)
+   hips.position.x-=f.side*f.weight*.018
+   hips.position.y-=f.weight*.012
+  }
   if(frame?.training&&frame.contact){
    const load=frame.contact.weight*(frame.contact.pivot||frame.contact.surface==='sole'?1:.45)
    hips.position.y-=.051*load

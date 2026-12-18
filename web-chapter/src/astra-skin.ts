@@ -1,0 +1,128 @@
+import {Group, Object3D, Quaternion, SkinnedMesh, Vector3} from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import type {Actor} from './actors'
+
+// Uses the rig/bind asset and binding basis from performance/retarget.js,
+// Astra commit 537e39b. Source rig remains authoritative for football contact.
+export async function loadAstraSkin(){
+ return (await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'actors/astra-v1.glb')).scene
+}
+
+function mergeCompatible(scene:Group){
+ const collections=new Map<string,SkinnedMesh[]>()
+ scene.traverse(o=>{
+  if(!(o instanceof SkinnedMesh)||Array.isArray(o.material)||o.geometry.groups.length>1)return
+  const attr=Object.keys(o.geometry.attributes).sort()
+  const key=[o.parent?.id,o.material.id,Number(!!o.geometry.index),o.bindMatrix.elements.join(','),
+   o.matrix.elements.join(','),o.skeleton.bones.map(b=>b.id).join(','),...attr.map(k=>[k,o.geometry.attributes[k].itemSize,o.geometry.attributes[k].normalized,o.geometry.attributes[k].array.constructor.name].join(':'))].join('|')
+  const bucket=collections.get(key)
+  if(bucket)bucket.push(o)
+  else collections.set(key,[o])
+ })
+ for(const bucket of collections.values()){
+  if(bucket.length<2)continue
+  const first=bucket[0], merged=mergeGeometries(bucket.map(m=>m.geometry))
+  if(!merged)continue
+  first.geometry=merged
+  for(const other of bucket.slice(1))other.removeFromParent()
+ }
+}
+
+const zAxis=new Vector3(0,0,1)
+export function bindAstra(actor:Actor,base:Group){
+ const root=actor.root,source=root.children[0],wrap=new Group()
+ const scene=clone(base) as Group;wrap.name='STP-Astra-V1'
+ // Keep the decorative rig outside the physics root. The collision solver
+ // must not traverse/update Astra's meshes on every fixed simulation tick.
+ wrap.add(scene);root.parent!.add(wrap);root.updateMatrixWorld(true);wrap.updateMatrixWorld(true)
+ const map:Record<string,string>={hips:'Hips',spine:'Spine',chest:'Chest',neck:'Neck',head:'Head'}
+ for(const s of ['left','right'])for(const [a,b] of Object.entries({upper_arm:'UpperArm',lower_arm:'Forearm',
+  hand:'Hand',upper_leg:'Thigh',lower_leg:'Shin',foot:'Foot'}))map[s+'_'+a]=b+(s==='left'?'L':'R')
+ const links=Object.entries(map).map(([name,target])=>{
+  const a=source.getObjectByName(name),b=scene.getObjectByName(target)
+  if(!a||!b||!b.parent)throw new Error('Os Astra manquant : '+target)
+  const basis=b.parent.getWorldQuaternion(new Quaternion()),rest=b.quaternion.clone()
+  return {a,b,left:basis.clone().invert(),right:basis.multiply(rest),key:name}
+ })
+ const src=links[0].a,dst=links[0].b,baseHip=dst.position.clone(),ref=src.position.clone()
+ const v=new Vector3(),q=new Quaternion()
+ const soles=['L','R'].map(side=>{
+  const foot=scene.getObjectByName('Foot'+side)!
+  const inv=foot.matrixWorld.clone().invert(),points:Vector3[]=[]
+  scene.traverse(o=>{
+   if(!(o instanceof SkinnedMesh)||!/^2[456]_/.test(o.name)||o.name.endsWith(side==='L'?'_D':'_G'))return
+   for(let i=0;i<o.geometry.attributes.position.count;i++){
+    const p=o.getVertexPosition(i,new Vector3()).applyMatrix4(o.matrixWorld)
+    if((p.x>0)===(side==='L'))points.push(p.applyMatrix4(inv))
+   }
+  })
+  const extremes=new Set<Vector3>()
+  for(const x of [-1,0,1])for(const y of [-1,0,1])for(const z of [-1,0,1]){
+   const axis=new Vector3(x,y,z)
+   if(points.length&&axis.lengthSq())extremes.add(points.reduce((a,b)=>a.dot(axis)>b.dot(axis)?a:b))
+  }
+  return {foot,points:extremes}
+ })
+ const legs=['left','right'].map((side,i)=>{
+  const t=side==='left'?'L':'R'
+  const thigh=scene.getObjectByName('Thigh'+t)!,shin=scene.getObjectByName('Shin'+t)!,foot=soles[i].foot
+  return {thigh,shin,foot,srcFoot:source.getObjectByName(side+'_foot')!,srcShin:source.getObjectByName(side+'_lower_leg')!,
+   a:shin.position.length(),b:foot.position.length()}
+ })
+ const armAdjust=[-.16,.16].map(x=>new Quaternion().setFromAxisAngle(zAxis,x))
+ scene.updateMatrixWorld(true)
+ mergeCompatible(scene)
+ source.traverse(o=>{if(o instanceof SkinnedMesh)o.visible=false})
+ scene.traverse(o=>{if(o instanceof SkinnedMesh)o.frustumCulled=false})
+ const hips=new Vector3(),knee=new Vector3(),goal=new Vector3(),axis=new Vector3(),pole=new Vector3(),targetKnee=new Vector3(),restFoot=new Quaternion()
+ const baseWorld=new Quaternion(),rotate=new Quaternion(),inv=new Quaternion(),old=new Vector3(),dir=new Vector3(),actual=new Vector3()
+ function orient(o:Object3D,a:Vector3,b:Vector3){
+  if(a.lengthSq()<1e-8||b.lengthSq()<1e-8)return
+  o.getWorldQuaternion(baseWorld)
+  rotate.setFromUnitVectors(a.normalize(),b.normalize()).multiply(baseWorld)
+  o.parent!.getWorldQuaternion(inv).invert()
+  o.quaternion.copy(inv).multiply(rotate).normalize()
+ }
+ return {root:wrap,update(){
+  wrap.position.copy(root.position);wrap.quaternion.copy(root.quaternion);wrap.scale.copy(root.scale)
+  wrap.updateMatrixWorld(true)
+  dst.position.copy(baseHip).add(v.subVectors(src.position,ref))
+  for(const {a,b,left,right,key} of links){
+   q.copy(a.quaternion)
+   if(key.endsWith('upper_arm'))q.multiply(armAdjust[key.startsWith('left')?0:1])
+   b.quaternion.copy(left).multiply(q).multiply(right).normalize()
+  }
+  // Bring the visible ankle to the physical Lab ankle. Preserve the target's
+  // native thigh/shin lengths and boot rotation, even in a short held pivot.
+  for(const l of legs){
+   l.thigh.getWorldPosition(hips);l.shin.getWorldPosition(knee)
+   l.srcFoot.getWorldPosition(goal)
+   axis.subVectors(goal,hips)
+   const n=axis.length()
+   if(n<.09)continue
+   axis.multiplyScalar(1/n)
+   const d=Math.min(n,l.a+l.b-.003),a=(l.a*l.a-l.b*l.b+d*d)/(2*d)
+   const h=Math.sqrt(Math.max(0,l.a*l.a-a*a))
+   l.srcShin.getWorldPosition(pole).sub(hips);pole.addScaledVector(axis,-pole.dot(axis))
+   if(pole.lengthSq()<1e-5){pole.set(0,0,1).applyQuaternion(root.quaternion);pole.addScaledVector(axis,-pole.dot(axis))}
+   pole.normalize();targetKnee.copy(hips).addScaledVector(axis,a).addScaledVector(pole,h)
+   l.foot.getWorldQuaternion(restFoot)
+   orient(l.thigh,old.subVectors(knee,hips),dir.subVectors(targetKnee,hips))
+   l.foot.getWorldPosition(actual)
+   orient(l.shin,old.subVectors(actual,targetKnee),dir.subVectors(goal,targetKnee))
+   l.foot.parent!.getWorldQuaternion(inv).invert()
+   l.foot.quaternion.copy(inv).multiply(restFoot).normalize()
+  }
+  let floor=.002
+  for(const {foot,points} of soles){
+   foot.updateWorldMatrix(true,false)
+   const m=foot.matrixWorld.elements
+   for(const p of points)floor=Math.min(floor,p.x*m[1]+p.y*m[5]+p.z*m[9]+m[13])
+  }
+  dst.position.y+=Math.min(.034,.002-floor)
+ },ankleGap(){
+  return legs.map(l=>l.foot.getWorldPosition(v).distanceTo(l.srcFoot.getWorldPosition(goal)))
+ }}
+}

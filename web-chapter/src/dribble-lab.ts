@@ -1,4 +1,6 @@
 import {BodySteering} from './body-steering'
+import {CloseStep} from './close-step'
+import {bindAstra,loadAstraSkin} from './astra-skin'
 import {LimbColliders,configureLimbCollisionGroups} from './limb-colliders'
 import {createLabBallMaterial} from './lab-ball-surface'
 import {poseBuffer} from './pose-buffer'
@@ -26,7 +28,8 @@ renderer.outputColorSpace=T.SRGBColorSpace
 const mobile=matchMedia('(pointer:coarse)').matches
 const params=new URLSearchParams(location.search)
 const legacyBody=params.get('locomotion')==='v3'
-const heading=new BodySteering()
+const heading=new BodySteering(),closeStep=new CloseStep()
+const useCloseStep=params.get('appuis')!=='v5'
 type Quality='auto'|'fluid'|'sharp'
 let quality:Quality='auto', autoEconomy=mobile
 const profileNames:Record<Quality,string>={auto:'Auto',fluid:'Fluide',sharp:'Net'}
@@ -64,6 +67,7 @@ type Hit={pivot:boolean,time:number,side:Side,surface:Surface,error:number,align
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
 let poses:ReturnType<typeof poseBuffer>[]=[],shielding=false
+let astraSkin:ReturnType<typeof bindAstra>|undefined
 let limbs:LimbColliders, rivalLimbs:LimbColliders|undefined, ballCollider:R.Collider
 const previous=new T.Vector3()
 let messageUntil=0,shieldTime=0,viewDistance=0
@@ -108,7 +112,7 @@ function setReceive(on:boolean){
  $('lab-subtitle').textContent=on?'ATELIER PREMIÈRE TOUCHE':'LAB DE CONDUITE'
  reset()
 }
-let shoulder=new Shoulder();heading.reset()
+let shoulder=new Shoulder();heading.reset();closeStep.reset()
 let neutral=0,axisX=1,axisZ=0,lastCut=-2,inside:Side|0=0
 let entrySpeed=0,exitSide=0
 let plan:Plan|null=null,recovery=0,collect=0,time=0,cooldown=0,snap=true,failed=0
@@ -125,7 +129,7 @@ function reset(){
  shielding=false;shieldTime=messageUntil=0;viewDistance=0
  attempt=undefined;receiveReport=undefined;receiveMiss=false;receiveLaunches=0;
  if(receiveMode){$('receive-result').textContent='Prêt';$('feed').removeAttribute('disabled')}
- shoulder=new Shoulder();heading.reset()
+ shoulder=new Shoulder();heading.reset();closeStep.reset()
  controls.reset();plan=null;time=cooldown=failed=peakGap=positionUpdates=freeSteps=0;events.length=0
  neutral=0;lastCut=-2;inside=0;axisX=1;axisZ=0
  lastGap=.43;collect=recovery=0
@@ -283,12 +287,14 @@ function tick(input:Input){
   const angle=exitSide*.7*smoothstep(recovery,.18,.39)
   p.fx=ux*Math.cos(angle)-uz*Math.sin(angle);p.fz=uz*Math.cos(angle)+ux*Math.sin(angle)
  }
+ const shortStep=useCloseStep&&!legacyBody?closeStep.sample(step,p.x,p.z,heading.yaw,input.x,input.z,v,
+  Math.hypot(ball.x-p.x,ball.z-p.z),receiving||!!plan?.receive||!!input.sprint||!!input.shield||!!input.brake||recovery>.17):undefined
  if(!legacyBody){
   if(receiving||plan?.receive){heading.reset(actor.root.rotation.y)}
   else{
    // Keep the dribble simulation and the selected contact surface. Feed a
    // continuous chest direction to the existing rig instead of a velocity snap.
-   const dir=heading.step(step,input.brake?0:input.x,input.brake?0:input.z,p.vx,p.vz,!!collect||replant)
+   const dir=heading.step(step*(shortStep?closeStep.bodyTempo():1),input.brake?0:input.x,input.brake?0:input.z,p.vx,p.vz,!!collect||replant)
    p.fx=dir.x;p.fz=dir.z
   }
   actor.root.rotation.set(0,heading.yaw,0,'YXZ')
@@ -399,7 +405,7 @@ function tick(input:Input){
  const supportShift=plan&&ct?.receive&&ct.receive!=='cushion'?
   clamp((plan.dirX*Math.cos(rootYaw)-plan.dirZ*Math.sin(rootYaw))*.44+ct.side*.14,-.48,.48)*ct.weight:0
  actor.root.position.set(p.x,0,p.z)
- actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
+ actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
  snap=false;actor.root.updateMatrixWorld(true)
  let struck=false
  if(plan&&!plan.hit&&ct&&ct.weight>.90){
@@ -525,6 +531,7 @@ function render(dt:number,alpha=1){
  viewDistance=viewDistance?T.MathUtils.damp(viewDistance,wanted,7,dt):wanted
  const distance=viewDistance
  eye.set(focus.x,(wide?2.1:detailView?1.18:1.55)+distance*.44,focus.z+distance)
+ astraSkin?.update()
  cam.position.copy(eye);cam.lookAt(focus.x,wide?.72:detailView?.85:1.00,focus.z);renderer.render(scene,cam)
  const v=Math.hypot(player.vx,player.vz)
  const gapText=lastGap.toFixed(2).replace('.',',')+' m'
@@ -534,9 +541,14 @@ function render(dt:number,alpha=1){
 }
 let chest:T.Object3D
 async function start(){
- await R.init();await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true)]);setQuality('auto')
+ await R.init()
+ const [, , master]=await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true),
+  params.get('skin')==='proxy'?Promise.resolve(undefined):loadAstraSkin()])
+ setQuality('auto')
  actor=createActor(0,{skin:2,hair:2,number:10,training:true})
  scene.add(actor.root);footJoints=['left_foot','right_foot'].map(n=>actor.root.getObjectByName(n)!);poses.push(poseBuffer(actor.root));chest=actor.root.getObjectByName("chest")!
+ if(master){astraSkin=bindAstra(actor,master);canvas.dataset.actor='astra'}
+ else canvas.dataset.actor='proxy'
  world=new R.World({x:0,y:-9.81,z:0});world.timestep=step;world.maxCcdSubsteps=4
  const wall=(x:number,y:number,z:number,a:number,b:number,c:number)=>{
   world.createCollider(R.ColliderDesc.cuboid(a,b,c).setTranslation(x,y,z).setRestitution(.62).setFriction(.08))
@@ -578,7 +590,8 @@ async function start(){
     return {t:time,gap:lastGap,z:ball.z-player.z,v:Math.hypot(ball.vx,ball.vz),count:events.length}
    }),advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
    snapshot,view:()=>render(step),sample:()=>controls.sample(),
-   pose:()=>({feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),camera:cam.position.toArray(),yaw:actor.root.rotation.y,vx:player.vx,vz:player.vz}),
+   pose:()=>({feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),camera:cam.position.toArray(),yaw:actor.root.rotation.y,step:closeStep.phase,footPlan:closeStep.count,astra:!!astraSkin,vx:player.vx,vz:player.vz}),
+   alignAstra:()=>{astraSkin?.update();return astraSkin?.ankleGap()??[]},
    limbContacts:()=>[...limbs.colliders,...(rivalLimbs?.colliders??[])].flatMap(b=>{
     const out:{side:number;part:string;dist:number;impulse:number}[]=[]
     world.contactPair(ballCollider,b.shape,m=>{

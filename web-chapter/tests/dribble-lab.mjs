@@ -50,10 +50,10 @@ if(left.contacts.filter(h=>h.side===1).length<left.contacts.length*.75)throw Err
 await page.click('#foot')
 const frame=Math.round(snapshots['pivot0.7_96'].contacts.find(h=>h.pivot).time*60)
 await page.evaluate(frame=>{const l=window.__lab;l.reset();l.advance(96,{x:.7,z:0});l.advance(frame-96,{x:-.7,z:0})},frame)
-await page.screenshot({path:'captures/lab/mobile.png'})
+if(!process.env.SKIP_CAPTURES)await page.screenshot({path:'captures/lab/mobile.png'})
 for(const n of [4,9,16]){
  await page.evaluate(n=>window.__lab.advance(n,{x:-.7,z:0}),n)
- await page.screenshot({path:'captures/lab/pivot'+n+'.png'})
+ if(!process.env.SKIP_CAPTURES)await page.screenshot({path:'captures/lab/pivot'+n+'.png'})
 }
 console.log('errors',errors)
 const assert=(condition,msg)=>{if(!condition)throw Error(msg)}
