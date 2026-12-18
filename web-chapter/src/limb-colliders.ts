@@ -1,0 +1,124 @@
+import R from '@dimforge/rapier3d-compat'
+import { Object3D, Quaternion, Vector3 } from 'three'
+import type { Side } from './contact-target'
+
+// Rapier groups: high 16 bits are memberships; low 16 bits are filters.
+// The ball is the only contact partner of a limb; limbs never solve against
+// each other or the fixed pitch, and cannot push the actors' locomotion.
+const BALL = 0x0001, LIMBS = 0x0002, ENVIRONMENT = 0x0004
+const groups = (membership:number, filter:number) => (membership << 16) | filter
+export const BALL_GROUPS = groups(BALL, LIMBS | ENVIRONMENT)
+export const LIMB_GROUPS = groups(LIMBS, BALL)
+export const BALL_ENVIRONMENT_GROUPS = groups(ENVIRONMENT, BALL)
+
+/** Call once on the isolated ball world after creating its pitch/wall colliders.
+ * Future fixed environment colliders can use BALL_ENVIRONMENT_GROUPS directly. */
+export function configureLimbCollisionGroups(world:R.World, ball:R.Collider) {
+  world.forEachCollider(collider => {
+    if(collider.handle===ball.handle) collider.setCollisionGroups(BALL_GROUPS)
+    else if(!collider.parent() || collider.parent()?.isFixed()) collider.setCollisionGroups(BALL_ENVIRONMENT_GROUPS)
+  })
+}
+
+export type LimbPart = 'boot' | 'shin' | 'thigh'
+type Binding = {
+  side:Side
+  part:LimbPart
+  proximal:Object3D
+  distal?:Object3D
+  body:R.RigidBody
+  shape:R.Collider
+}
+const up=new Vector3(0,1,0)
+// Convex radius included gives half width .048, sole -.076 and toe .175.
+// Each is just inside the corresponding authored bootSurface control point.
+const BOOT_CENTER=new Vector3(0,-.033,.063)
+const BOOT_CORE = [.032,.027,.096,.016] as const
+const CAPSULE_RADIUS = {shin:.043,thigh:.058} as const
+
+/** Six solid kinematic shapes fixed to the posed joints of one actor.
+ * Pose the animation at the fixed simulation tick, then publish before step.
+ * reset() after teleports/reset to avoid giving the ball a fictitious sweep. */
+export class LimbColliders {
+  readonly colliders: Binding[]=[]
+  private readonly a=new Vector3()
+  private readonly b=new Vector3()
+  private readonly scale=new Vector3()
+  private readonly q=new Quaternion()
+  constructor(private readonly world:R.World, private readonly root:Object3D) {
+    root.updateWorldMatrix(true,true)
+    for(const side of [1,-1] as const){
+      const prefix=side===1?'left_':'right_'
+      const thigh=root.getObjectByName(prefix+'upper_leg')
+      const shin=root.getObjectByName(prefix+'lower_leg')
+      const foot=root.getObjectByName(prefix+'foot')
+      if(!thigh || !shin || !foot) throw new Error('Missing collision joints: '+prefix)
+    }
+    for(const side of [1,-1] as const){
+      const prefix=side===1?'left_':'right_'
+      const thigh=root.getObjectByName(prefix+'upper_leg')!
+      const shin=root.getObjectByName(prefix+'lower_leg')!
+      const foot=root.getObjectByName(prefix+'foot')!
+      this.add(side,'boot',foot)
+      this.add(side,'shin',shin,foot)
+      this.add(side,'thigh',thigh,shin)
+    }
+    this.reset()
+  }
+  private add(side:Side,part:LimbPart,proximal:Object3D,distal?:Object3D) {
+    proximal.matrixWorld.decompose(this.a,this.q,this.scale)
+    const s=Math.max(.001, Math.min(Math.abs(this.scale.x),Math.abs(this.scale.y),Math.abs(this.scale.z)))
+    let desc:R.ColliderDesc
+    if(part==='boot'){
+      const [x,y,z,bevel]=BOOT_CORE
+      desc=R.ColliderDesc.roundCuboid(x*s,y*s,z*s,bevel*s)
+    }else{
+      const length=distal!.getWorldPosition(this.b).distanceTo(this.a), radius=CAPSULE_RADIUS[part]*s
+      // Slight joint overlap closes the knee and the ankle while keeping a
+      // round cross section; hip is only the endpoint, not a pelvis hitbox.
+      desc=R.ColliderDesc.capsule(Math.max(.02,length*.5-radius*.63),radius)
+    }
+    const body=this.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased())
+    const shape=this.world.createCollider(desc.setCollisionGroups(LIMB_GROUPS)
+      .setRestitution(0).setRestitutionCombineRule(R.CoefficientCombineRule.Min)
+      .setFriction(.08).setFrictionCombineRule(R.CoefficientCombineRule.Min),body)
+    this.colliders.push({side,part,proximal,distal,body,shape})
+  }
+  private sync(snap:boolean) {
+    this.root.updateWorldMatrix(true,true)
+    for(const {part,proximal,distal,body} of this.colliders){
+      if(part==='boot'){
+        // Decompose removes the reflective axis from model rotations. A boot
+        // is symmetric about local X and so mirrors without reversing its toe.
+        proximal.matrixWorld.decompose(this.a,this.q,this.scale)
+        this.a.copy(BOOT_CENTER).applyMatrix4(proximal.matrixWorld)
+      }else{
+        this.a.setFromMatrixPosition(proximal.matrixWorld)
+        this.b.setFromMatrixPosition(distal!.matrixWorld).sub(this.a)
+        this.a.addScaledVector(this.b,.5)
+        this.q.setFromUnitVectors(up,this.b.normalize())
+      }
+      if(snap){
+        body.setTranslation(this.a,true)
+        body.setRotation(this.q,true)
+      }
+      body.setNextKinematicTranslation(this.a)
+      body.setNextKinematicRotation(this.q)
+    }
+  }
+  /** Teleport the collider with its actor rather than imparting swept velocity. */
+  reset() { this.sync(true) }
+  /** Publish the latest posed transforms as position-based kinematic targets. */
+  publish(passive=false) {
+    // The lab sizes deliberate impulses separately from the contact animation.
+    // In passive mode we still register a solid obstacle at every physics tick
+    // without treating the IK pose placement as an uncontrolled kicking speed.
+    this.sync(passive)
+  }
+  /** Set false for a rival that is present in the scene but not playing. */
+  setEnabled(enabled:boolean) { for(const limb of this.colliders) limb.body.setEnabled(enabled) }
+  dispose() {
+    for(const limb of this.colliders) this.world.removeRigidBody(limb.body)
+    this.colliders.length=0
+  }
+}

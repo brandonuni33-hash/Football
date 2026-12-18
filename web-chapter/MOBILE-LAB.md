@@ -117,3 +117,28 @@ désormais l’ordre YXZ et la mise à jour de cap remet explicitement X/Z à z�
 puis boucle de rendu + déplacements + arrêt dans quatre directions en portrait.
 La V4.1 ne change pas la physique ni les réglages graphiques et ne promet pas
 60 i/s sur un appareil non testé.
+
+## V5 : collisions, timing et orientation
+
+- Six colliders solides par personnage (chaussures, tibias, cuisses) et
+  sphère CCD existante côté ballon. Les formes suivent le squelette animé,
+  mais ne se poussent ni entre elles ni contre le sol. Les poses IK
+  reconstruites ne comptent pas comme des frappes. Les vraies impulsions
+  volontaires restent conditionnées par le contact pied-ballon.
+- Le pied prépare le geste dans les ~120 dernières millisecondes prédites,
+  sans l'amener vers un ballon encore éloigné. Le pied est contrôlé à l'impact,
+  le transfert d'appui du bassin est orienté par la sortie choisie.
+- La commande dans les ~32 ms du contact donne la sortie la plus maîtrisée
+  à inclinaison identique. Un stick préparé trop tôt ou une réorientation
+  tardive laisse la balle plus loin. Une réorientation tardive exige un
+  second contact réel et n'est possible que tant que le ballon est à portée.
+- Ordre des sorties à inclinaison et timing comparables : avant courte,
+  côté plus loin, arrière nettement plus loin. Le joystick neutre reste un amorti.
+  Le réglage Sortie latérale permet de comparer intérieur et extérieur du pied.
+- La texture du ballon est procédurale : panneaux, coutures et relief léger,
+  sans téléchargement supplémentaire.
+- `node --import tsx --test tests/limb-colliders.ts tests/oriented-timing.ts`
+  valide les contacts et les profils. Les tests navigateur vérifient ensuite
+  la trajectoire, les deux surfaces latérales et les touches précoces/tardives.
+- Aucun test de cette version sur appareil physique. Les mesures d'IPS de
+  la V4 ne sont pas un benchmark de ce correctif.

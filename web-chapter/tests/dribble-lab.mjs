@@ -72,7 +72,11 @@ assert(snapshots.outside.contacts.some(h=>h.surface==='inside'),'lateral transfe
 assert(snapshots.stop.contacts.some(h=>h.surface==='sole'),'sole stop')
 for(const [name,s] of Object.entries(snapshots))if(name.startsWith('pivot')){
  const pull=s.contacts.find(h=>h.pivot)
- assert(pull && pull.surface===(name.startsWith('pivot0.38')?'inside':'outside') && s.contacts.some(h=>h.time>pull.time+.25)&&s.ball.vx<0&&s.gap<.85&&s.peakGap<1,name)
+ // A solid foot can stop the ball at the last sampled frame. Still
+ // require a real rearward exit after the pivot and a close playable ball.
+ const exitsBackward=pull&&s.trace.some(p=>p.time>pull.time+.20&&p.bx<-.35)
+ const endsUnderControl=s.ball.vx<-.01||(Math.abs(s.ball.vx)<.05&&s.gap<.37&&exitsBackward)
+ assert(pull && pull.surface===(name.startsWith('pivot0.38')?'inside':'outside') && s.contacts.some(h=>h.time>pull.time+.25)&&endsUnderControl&&s.gap<.85&&s.peakGap<1,name)
 }
 assert(errors.length===0,'JS errors')
 console.log('All contact assertions passed')
