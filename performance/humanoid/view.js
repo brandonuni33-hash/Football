@@ -10,7 +10,7 @@ async function start(){
  const ctx=renderer?null:canvas.getContext('2d')
  box.prepend(canvas)
  $('actor').textContent=gl?'YANIS  /  STP HUMANOID':'YANIS  /  ARTICULATIONS'
- $('details').textContent=gl?'37 os de déformation. Active le maillage pour examiner les plis et le squelette pour afficher les articulations.':'WebGL 2 indisponible. Seules les articulations sont projetées. Ouvre le lien dans Safari pour inspecter la peau.'
+ $('details').textContent=gl?'43 os de déformation. Active le maillage pour examiner les plis et le squelette pour afficher les articulations.':'WebGL 2 indisponible. Seules les articulations sont projetées. Ouvre le lien dans Safari pour inspecter la peau.'
  if(!gl){$('wire').closest('label').hidden=true;$('bones').checked=true;$('bones').disabled=true}
  const file=await new GLTFLoader().loadAsync('./Yanis-Runtime.glb',e=>window.stpStartup.status('Yanis · '+(e.loaded/1e6).toFixed(1)+' Mo'))
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.04,60)

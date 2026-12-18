@@ -8,7 +8,7 @@ export async function addRig(dir){
  const html=page.slice(0,page.indexOf('<div class="toolbar game">'))
  .replace('STP • Terrain & mouvement','STP Humanoid Rig · Yanis')
  .replace('Performance','Humanoid Rig')
- .replace(/<nav>.*<\/nav>/,'<nav><a href="./studio.html">Studio</a><button class="active">Rig V1</button></nav>')
+ .replace(/<nav>.*<\/nav>/,'<nav><a href="./studio.html">Studio</a><button class="active">Rig V1.1</button></nav>')
  .replace('V1 · LAB','YANIS / U15')
  .replace('Glisser pour tourner','Glisser pour tourner')
  .replace('</style>',`

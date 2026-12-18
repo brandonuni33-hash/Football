@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 assert.equal(g.animations.length,10)
 for(const cfg of [standard,small,tall]){
  const rig=fit(g,cfg)
- assert.equal(rig.joints.length,37)
+ assert.equal(rig.joints.length,43)
  assert.equal(rig.soles.length,2)
  const h=rig.model.getObjectByName('Hips')
  const foot=rig.model.getObjectByName('FootL')
@@ -51,3 +51,26 @@ for(const c of source.animations.slice(0,3)){
 }
 assert.equal(steps,90)
 console.log('Dot',steps,source.animations.slice(0,3).map(c=>c.name).join(' '))
+// Confirm that the corrective bones actually move in the exported clips.
+const test=fit(g,standard)
+const axes=['Spine','Chest','Head','Neck','ShoulderL','DeltoidL','HipL','AnkleL','KneeL','ToeL','FootR']
+const rest=axes.map(n=>test.model.getObjectByName(n).quaternion.clone())
+const peak=axes.map(()=>0)
+for(const name of ['Dissociation','Flexion','Equilibre','Deroule','Micro']){
+ const anchor={}
+ let slip=0
+ for(let f=0;f<=90;f++){
+  const t=f/60
+  const {heights}=test.sample(name,t)
+  axes.forEach((n,i)=>{const a=test.model.getObjectByName(n).quaternion.angleTo(rest[i]);peak[i]=Math.max(peak[i],a)})
+  if(name==='Deroule')continue
+  for(const [j,n] of ['FootR','FootL'].entries()){
+   const p=test.model.getObjectByName(n).getWorldPosition(new T.Vector3())
+   if(heights[j]>.005){delete anchor[n];continue}
+   anchor[n]??=p
+   slip=Math.max(slip,Math.hypot(p.x-anchor[n].x,p.z-anchor[n].z))
+  }
+ }
+ if(name!=='Deroule')console.log('support_mm',name,(1000*slip).toFixed(2))
+}
+axes.forEach((n,i)=>{console.log('local_deg',n,(peak[i]*180/Math.PI).toFixed(2));assert(peak[i]>.01)})

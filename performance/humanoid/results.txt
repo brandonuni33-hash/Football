@@ -29,3 +29,18 @@
 190 Relance -3.11 3.11 0.00 0.00
 190 Transfert 0.04 0.00 0.00 0.00
 Dot 90 walk jog run
+support_mm Dissociation 0.00
+support_mm Flexion 0.09
+support_mm Equilibre 0.02
+support_mm Micro 0.20
+local_deg Spine 24.90
+local_deg Chest 32.25
+local_deg Head 18.36
+local_deg Neck 11.96
+local_deg ShoulderL 9.74
+local_deg DeltoidL 27.51
+local_deg HipL 33.51
+local_deg AnkleL 20.26
+local_deg KneeL 45.87
+local_deg ToeL 30.37
+local_deg FootR 44.06

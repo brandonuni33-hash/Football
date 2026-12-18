@@ -7,7 +7,11 @@ export function bindHumanoid(actor,scene){
   const get=n=>scene.getObjectByName(n+side)
   const shin=get('Shin'),hand=get('Hand'),knee=get('Knee'),twist=get('Twist')
   if(![shin,hand,knee,twist,get('Toe')].every(Boolean))throw Error('STP Humanoid V1 required')
-  return {shin,hand,knee,twist,shinInv:shin.quaternion.clone().invert(),
+  const correctives=[['Hip','Thigh',.6],['Deltoid','UpperArm',.48],['Ankle','Foot',.5]].map(([out,src,w])=>{
+   const a=get(src),b=get(out)
+   return {a,b,w,inv:a.quaternion.clone().invert(),rest:b.quaternion.clone()}
+  })
+  return {correctives,shin,hand,knee,twist,shinInv:shin.quaternion.clone().invert(),
    handInv:hand.quaternion.clone().invert(),k0:knee.quaternion.clone(),t0:twist.quaternion.clone()}
  })
  const base=bindMaster(actor,scene)
@@ -15,6 +19,10 @@ export function bindHumanoid(actor,scene){
  return {...base,update(){
   base.update()
   for(const c of chains){
+   for(const {a,b,w,inv,rest} of c.correctives){
+    q.multiplyQuaternions(inv,a.quaternion)
+    b.quaternion.copy(rest).multiply(tmp.identity().slerp(q,w))
+   }
    q.multiplyQuaternions(c.shinInv,c.shin.quaternion)
    c.knee.quaternion.copy(c.k0).multiply(tmp.identity().slerp(q,.5))
    q.multiplyQuaternions(c.handInv,c.hand.quaternion)

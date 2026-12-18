@@ -31,8 +31,8 @@ export function fit(file,shape){
    if(o.isSkinnedMesh)meshes.push(o)
  })
  for(const b of joints){
-   const dest=warp(rests.get(b).clone(),/Arm|Forearm|Hand|Twist|Thumb|Index|Middle|Ring|Little|Cap/.test(b.name))
-   if(/^(Shin|Knee|Foot|Toe)/.test(b.name)){
+   const dest=warp(rests.get(b).clone(),/Deltoid|Arm|Forearm|Hand|Twist|Thumb|Index|Middle|Ring|Little|Cap/.test(b.name))
+   if(/^(Shin|Knee|Ankle|Foot|Toe)/.test(b.name)){
      const thigh=rests.get(model.getObjectByName('Thigh'+b.name.slice(-1)))
      const ankle=rests.get(model.getObjectByName('Foot'+b.name.slice(-1)))
      dest.copy(rests.get(b)).addScaledVector((b.name.startsWith('Toe')?ankle:rests.get(b)).clone().sub(thigh),leg)
