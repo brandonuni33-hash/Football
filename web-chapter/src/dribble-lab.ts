@@ -1,3 +1,4 @@
+import {stanceHeading} from './stance-heading'
 import {ShoulderFeint} from './shoulder-feint'
 import {VerticalAppuis,appuiIntent} from './vertical-appuis'
 import {BodyBallDissociation} from './body-ball-dissociation'
@@ -25,6 +26,8 @@ const step=1/60, {clamp,smoothstep}=T.MathUtils
 const $=(id:string)=>document.getElementById(id)!
 const canvas=$('lab-world') as HTMLCanvasElement
 const params=new URLSearchParams(location.search)
+const newYanis=params.get('yanis')!=='v1.5'&&params.get('skin')!=='astra-v1'
+const plantGuard=params.get('yanis')!=='v1.5'&&params.get('guard')!=='off'
 const adaptive=params.get('dribble')!=='v6'
 const cadenceUpdate=adaptive&&params.get('appuis')!=='v1'
 const bodyMode=cadenceUpdate&&params.get('body')!=='v1.1'
@@ -34,7 +37,7 @@ const sharpFeint=verticalMode&&params.get('feinte')!=='v1.3'
 const shoulderFeint=new ShoulderFeint()
 const vertical=new VerticalAppuis()
 const bodyStyle=new BodyBallDissociation()
-const labTitle=turnAppuis&&sharpFeint?'APPUIS EN VIRAGE · V1.5':sharpFeint?'FEINTES D’ÉPAULE · V1.4':verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
+const labTitle=newYanis&&turnAppuis?'YANIS · APPUIS V1.6':turnAppuis&&sharpFeint?'APPUIS EN VIRAGE · V1.5':sharpFeint?'FEINTES D’ÉPAULE · V1.4':verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
 const fineAppuis=new FineAppuis()
 const adapt=new AdaptiveIntent(),tuning={...adaptiveDefaults}
 const controls=new Controls($('lab-pad'),true,adaptive)
@@ -378,8 +381,12 @@ function tick(input:Input){
    // gets too far around it. The move vector is still the thumb's.
    const turnDelta=steer>.12?Math.abs(Math.atan2(Math.sin(Math.atan2(stickX,stickZ)-heading.yaw),Math.cos(Math.atan2(stickX,stickZ)-heading.yaw))):0
    const turnTempo=turnAppuis&&micro?1-.32*micro.mix*smoothstep(turnDelta,.28,1.42):1
+   const oldYaw=heading.yaw
    const dir=heading.step(step*turnTempo*(shortStep?closeStep.bodyTempo():1)*(delicate?Math.sqrt(tuning.pelvis):1),input.brake?0:stickX,input.brake?0:stickZ,p.vx,p.vz,!!collect||replant)
-   p.fx=dir.x;p.fz=dir.z
+   if(plantGuard&&turnAppuis&&freeBody&&micro&&vertical.pose.weight>.16){
+    heading.yaw=stanceHeading(oldYaw,heading.yaw,actor.feet[0],actor.feet[1],vertical.pose.weight)
+    p.fx=Math.sin(heading.yaw);p.fz=Math.cos(heading.yaw)
+   }else {p.fx=dir.x;p.fz=dir.z}
   }
   actor.root.rotation.set(0,heading.yaw,0,'YXZ')
  }
@@ -509,9 +516,9 @@ function tick(input:Input){
  if(!verticalMode&&profile?.active||input.sprint||input.brake||shielding||ct)fineAppuis.cancel()
  const rhythm=fineAppuis.sample(step,neutralFootwork&&!ct,dist,v,finesse,tuning.cadence,p.x,p.z,rootYaw,ball.x,ball.z,ball.vx,ball.vz)
  const microPose=verticalMode&&!ct?vertical.sample(step,micro?.mix??0,neutralFootwork&&fineAppuis.braced,
-  p.x,p.z,p.vx,p.vz,rootYaw,actor.feet,tuning.cadence,tuning.appuiLift,feint?.unlock??0,turnAppuis,heading.rate):undefined
+  p.x,p.z,p.vx,p.vz,rootYaw,actor.feet,tuning.cadence,tuning.appuiLift,feint?.unlock??0,turnAppuis,heading.rate,plantGuard&&turnAppuis):undefined
  actor.root.position.set(p.x,0,p.z)
- actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,noCarry:verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
+ actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,preserveFoot:plantGuard&&freeBody,noCarry:verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
  loadedSide=actor.supportSide?.()??0
  snap=false;actor.root.updateMatrixWorld(true)
  let struck=false
@@ -659,11 +666,11 @@ let chest:T.Object3D
 async function start(){
  await R.init()
  const [, , master]=await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true),
-  params.get('skin')==='proxy'?Promise.resolve(undefined):loadAstraSkin()])
+  params.get('skin')==='proxy'?Promise.resolve(undefined):loadAstraSkin(newYanis)])
  setQuality('auto')
  actor=createActor(0,{skin:2,hair:2,number:10,training:true})
  scene.add(actor.root);footJoints=['left_foot','right_foot'].map(n=>actor.root.getObjectByName(n)!);poses.push(poseBuffer(actor.root));chest=actor.root.getObjectByName("chest")!
- if(master){astraSkin=bindAstra(actor,master);canvas.dataset.actor='astra'}
+ if(master){astraSkin=bindAstra(actor,master,newYanis);canvas.dataset.actor='astra';canvas.dataset.rig=newYanis?'stp-humanoid-v1':'astra-v1'}
  else canvas.dataset.actor='proxy'
  world=new R.World({x:0,y:-9.81,z:0});world.timestep=step;world.maxCcdSubsteps=4
  const wall=(x:number,y:number,z:number,a:number,b:number,c:number)=>{
@@ -719,6 +726,7 @@ async function start(){
     microWeight:vertical.pose.weight,microPhase:vertical.pose.phase,ankles:astraSkin?.ankleGap()??[],bodyLoad:bodyStyle.pose.load,bodyShoulders:bodyStyle.pose.shoulders,camera:cam.position.toArray(),yaw:actor.root.rotation.y,step:closeStep.phase,footPlan:closeStep.count,astra:!!astraSkin,vx:player.vx,vz:player.vz}),
    alignAstra:()=>{astraSkin?.update();return astraSkin?.ankleGap()??[]},
    visibleAnkles:()=>{astraSkin?.update();return astraSkin?.anklePositions()??[]},
+   visibleLegs:()=>{astraSkin?.update();return {ankles:astraSkin?.anklePositions()??[],knees:astraSkin?.kneePositions()??[]}},
    visibleShoulders:()=>{astraSkin?.update();return astraSkin?.shoulderPositions()??[]},
    limbContacts:()=>[...limbs.colliders,...(rivalLimbs?.colliders??[])].flatMap(b=>{
     const out:{side:number;part:string;dist:number;impulse:number}[]=[]

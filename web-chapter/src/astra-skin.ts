@@ -6,8 +6,8 @@ import type {Actor} from './actors'
 
 // Uses the rig/bind asset and binding basis from performance/retarget.js,
 // Astra commit 537e39b. Source rig remains authoritative for football contact.
-export async function loadAstraSkin(){
- return (await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'actors/astra-v1.glb')).scene
+export async function loadAstraSkin(humanoid=false){
+ return (await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'actors/'+(humanoid?'yanis-humanoid-v1.glb':'astra-v1.glb'))).scene
 }
 
 function mergeCompatible(scene:Group){
@@ -31,9 +31,9 @@ function mergeCompatible(scene:Group){
 }
 
 const zAxis=new Vector3(0,0,1)
-export function bindAstra(actor:Actor,base:Group){
+export function bindAstra(actor:Actor,base:Group,humanoid=false){
  const root=actor.root,source=root.children[0],wrap=new Group()
- const scene=clone(base) as Group;wrap.name='STP-Astra-V1'
+ const scene=clone(base) as Group;wrap.name=humanoid?'STP-Humanoid-V1-Yanis':'STP-Astra-V1'
  // Keep the decorative rig outside the physics root. The collision solver
  // must not traverse/update Astra's meshes on every fixed simulation tick.
  wrap.add(scene);root.parent!.add(wrap);root.updateMatrixWorld(true);wrap.updateMatrixWorld(true)
@@ -72,6 +72,17 @@ export function bindAstra(actor:Actor,base:Group){
    a:shin.position.length(),b:foot.position.length()}
  })
  const shownArms=['left_upper_arm','right_upper_arm'].map(key=>links.find(l=>l.key===key)!.b)
+ // Astra's Humanoid bridge (31864d2): the corrective bones are applied
+ // after transferring and solving the physical rig. No Studio clips run
+ // on these same bones. Toe and finger joints keep their reference pose.
+ const compensation=humanoid?['L','R'].map(side=>{
+  const get=(name:string)=>scene.getObjectByName(name+side)
+  const shin=get('Shin'),hand=get('Hand'),knee=get('Knee'),twist=get('Twist')
+  if(!shin||!hand||!knee||!twist||!get('Toe'))throw Error('Yanis: rig STP Humanoid V1 incomplet')
+  return {shin,hand,knee,twist,shinInv:shin.quaternion.clone().invert(),
+   handInv:hand.quaternion.clone().invert(),k0:knee.quaternion.clone(),t0:twist.quaternion.clone()}
+ }):[]
+ const adjust=new Quaternion(),offsetQ=new Quaternion()
  const armAdjust=[-.16,.16].map(x=>new Quaternion().setFromAxisAngle(zAxis,x))
  scene.updateMatrixWorld(true)
  mergeCompatible(scene)
@@ -116,6 +127,13 @@ export function bindAstra(actor:Actor,base:Group){
    l.foot.parent!.getWorldQuaternion(inv).invert()
    l.foot.quaternion.copy(inv).multiply(restFoot).normalize()
   }
+  for(const c of compensation){
+   adjust.multiplyQuaternions(c.shinInv,c.shin.quaternion)
+   c.knee.quaternion.copy(c.k0).multiply(offsetQ.identity().slerp(adjust,.5))
+   adjust.multiplyQuaternions(c.handInv,c.hand.quaternion)
+   adjust.set(0,adjust.y,0,adjust.w).normalize()
+   c.twist.quaternion.copy(c.t0).multiply(offsetQ.identity().slerp(adjust,.55))
+  }
   let floor=.002
   for(const {foot,points} of soles){
    foot.updateWorldMatrix(true,false)
@@ -127,6 +145,8 @@ export function bindAstra(actor:Actor,base:Group){
   return legs.map(l=>l.foot.getWorldPosition(v).distanceTo(l.srcFoot.getWorldPosition(goal)))
  },anklePositions(){
   return legs.map(l=>l.foot.getWorldPosition(v).toArray())
+ },kneePositions(){
+  return legs.map(l=>l.shin.getWorldPosition(v).toArray())
  },shoulderPositions(){
   return shownArms.map(a=>a.getWorldPosition(v).toArray())
  }}

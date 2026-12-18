@@ -31,6 +31,7 @@ export function installDribblePanel(enabled:boolean,s:DribbleSettings,receive:{w
    (new URLSearchParams(location.search).get('micro')==='v1.2'?'<a href="?micro=v1.3">Revenir aux appuis V1.3</a>':'<a href="?micro=v1.2">Comparer les appuis V1.2</a>')+
    (new URLSearchParams(location.search).get('feinte')==='v1.3'?'<a href="?feinte=v1.4">Revenir aux feintes V1.4</a>':'<a href="?feinte=v1.3">Comparer la feinte V1.3</a>')+
    (new URLSearchParams(location.search).get('virage')==='v1.4'?'<a href="?virage=v1.5">Revenir aux appuis V1.5</a>':'<a href="?virage=v1.4">Comparer les virages V1.4</a>')+
+   (new URLSearchParams(location.search).get('yanis')==='v1.5'?'<a href="?yanis=v1.6">Revenir à Yanis V1.6</a>':'<a href="?yanis=v1.5">Comparer à la V1.5</a>')+
    '<a href="?dribble=v6">Comparer à la V6</a><button type="button" data-reset>Réinitialiser</button></div>'+
    sliders.map(([id,label,min,max,step])=>`<label class="tune-row"><span>${label}</span><input id="tune-${id}" type="range" min="${min}" max="${max}" step="${step}" value="${s[id]}"><output for="tune-${id}"></output></label>`).join('')+
    '<label class="tune-row"><span>Fenêtre de contrôle</span><input id="tune-window" type="range" min="90" max="260" step="10" value="180"><output for="tune-window">180 ms</output></label>'+

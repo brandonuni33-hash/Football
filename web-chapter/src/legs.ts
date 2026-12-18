@@ -217,7 +217,8 @@ export class SupportLeg {
   // A loaded boot braced against a fast ball remains a solid obstacle. The
   // pose overlap safeguard is useful for swing IK, but pulling an anchored
   // boot out of the way before Rapier resolves contact can open a tunnel.
-  if(input.training&&input.ball&&!(input.braceFoot&&(stationary&&this.locked||microFoot?.planted)&&!precise)){
+  const preserveAnchor=!!(input.preserveFoot&&micro&&micro.weight>.36&&microFoot?.planted&&!precise)
+  if(input.training&&input.ball&&!preserveAnchor&&!(input.braceFoot&&(stationary&&this.locked||microFoot?.planted)&&!precise)){
    const b=input.ball
    centre.set(b.x,b.y,b.z).applyMatrix4(input.inverse)
    if(centre.distanceToSquared(target)<.20){
@@ -235,6 +236,11 @@ export class SupportLeg {
         normal.y=0
         if(normal.lengthSq()<.12)normal.set(side*.55,0,-1)
         normal.normalize()
+       }
+       if(input.preserveFoot&&micro&&micro.weight>.44&&!microFoot?.planted&&normal.x*side<0){
+        // No "ducking" the moving boot into the other leg to resolve a
+        // ball visual overlap. The sphere may hit the real leg collider.
+        normal.x=0;normal.y=Math.max(normal.y,.28);normal.normalize()
        }
        correction.copy(normal).multiplyScalar(depth)
       }

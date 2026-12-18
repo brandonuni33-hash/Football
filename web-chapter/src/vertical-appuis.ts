@@ -34,8 +34,9 @@ export class VerticalAppuis {
  private newBeat=true
  private wasVisible=false
  private strideBend=0
- reset(){this.pose.weight=this.pose.phase=this.pose.beats=this.pose.load=0;this.pose.swing=1;this.newBeat=true;this.wasVisible=false;this.strideBend=0}
- sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0,turnAware=false,headingRate=0){
+ private clearance=0
+ reset(){this.pose.weight=this.pose.phase=this.pose.beats=this.pose.load=0;this.pose.swing=1;this.newBeat=true;this.wasVisible=false;this.strideBend=0;this.clearance=0}
+ sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0,turnAware=false,headingRate=0,stanceGuard=false){
   const o=this.pose
   const engage=clamp(amount)*(1-ease((Math.hypot(vx,vz)-.69)/.76))
   const previous=o.weight
@@ -75,7 +76,7 @@ export class VerticalAppuis {
    // input, take only the travel needed for the slowly advancing pelvis.
    const width=.106
    let dx=0,dz=0
-   this.strideBend=0
+   this.strideBend=0;this.clearance=0
    if(turnAware){
     // Solve the landing ahead of the ongoing pelvis turn, not in the old
     // facing direction. A crossed stance is repaired by the airborne foot,
@@ -83,7 +84,7 @@ export class VerticalAppuis {
     const lead=clamp(headingRate*seconds*.70,-.53,.53)
     const forward=yaw+lead
     const c=Math.cos(forward),s=Math.sin(forward)
-    const wide=width+.021*ease((Math.abs(headingRate)-.48)/3.2)
+    const wide=width+(stanceGuard?.017:0)+.021*ease((Math.abs(headingRate)-.48)/3.2)
     const fx=x+vx*seconds*.56,fz=z+vz*seconds*.56
     const oldLat=((a.x-x)*c-(a.z-z)*s)*side
     const oldFore=(a.x-x)*s+(a.z-z)*c
@@ -91,7 +92,7 @@ export class VerticalAppuis {
     if(speed>.035||stanceTooNarrow||Math.abs(headingRate)>.63){
      let tx=fx+c*side*wide,tz=fz-s*side*wide
      const split=((tx-b.x)*c-(tz-b.z)*s)*side
-     const separation=clamp(.142-split,0,.108)
+     const separation=clamp((stanceGuard?.165:.142)-split,0,.108)
      tx+=c*side*separation;tz-=s*side*separation
      dx=tx-a.x;dz=tz-a.z
      const max=stanceTooNarrow?.27:.038+Math.min(.185,speed*seconds*2.15)+.04*Math.abs(lead)
@@ -125,6 +126,18 @@ export class VerticalAppuis {
    const bend=this.strideBend*height*o.swing
    sw.x+=Math.cos(sw.yaw)*bend;sw.z-=Math.sin(sw.yaw)*bend
   }
+  if(stanceGuard&&o.weight>.10){
+   // Correct only the lifting shoe while its lateral plan is stale (e.g.
+   // an opposite stick nudge halfway through the step). The support never
+   // slides. Keep the final corrected spot when putting the shoe down.
+   const c=Math.cos(yaw),s=Math.sin(yaw)
+   const gap=((sw.x-b.x)*c-(sw.z-b.z)*s)*o.swing
+   if(o.phase<.70){
+    const target=clamp(.125-gap,0,.059)*ease(swingTime/.26)
+    this.clearance=lerp(this.clearance,target,1-Math.exp(-dt*30))
+   }
+   sw.x+=c*this.clearance*o.swing;sw.z-=s*this.clearance*o.swing
+  }
   sw.y=floor+height*(lift+.021*move)
   sw.yaw=a.yaw;sw.planted=swingTime>=1
   st.x=b.x;st.z=b.z;st.y=floor;st.yaw=b.yaw;st.planted=true
@@ -132,7 +145,7 @@ export class VerticalAppuis {
   if(engage>.004||o.weight>.025||previous>.025){
    o.phase+=dt*rate*unstick
    if(o.phase>=1){
-    if(this.wasVisible){a.x=this.endX;a.z=this.endZ}
+    if(this.wasVisible){a.x=stanceGuard?sw.x:this.endX;a.z=stanceGuard?sw.z:this.endZ}
     if(o.weight>.5)o.beats++
     o.phase-=1
     o.swing=o.swing===1?-1:1

@@ -20,8 +20,8 @@ const gait:Record<string,[number,number]>={
 const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
-export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
-export type Frame={shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
+export type Frame={preserveFoot?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -195,6 +195,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
    }
   }
   info.braceFoot=frame?.braceFoot
+  info.preserveFoot=frame?.preserveFoot
   info.contact=frame?.contact
   info.stepTarget=frame?.contact?undefined:frame?.stepTarget
   const neckFeint=frame?.shoulderFeint

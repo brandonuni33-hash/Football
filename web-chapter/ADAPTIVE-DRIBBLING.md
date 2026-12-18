@@ -153,3 +153,30 @@ suite adaptative ont un écart maximal de **12 mm** au point d’impact attendu.
   également contrôlés. Le ressenti sur téléphone reste à éprouver.
 - A/B : **Réglages → Comparer les virages V1.4** (`?virage=v1.4`).
   Tests : `HOME=/tmp node tests/turning-appuis.mjs`.
+
+## V1.6 · Nouveau Yanis et stabilité à faible inclinaison
+- Runtime de **Yanis, STP Humanoid Rig V1 d’Astra**, produit sur
+  `feature/stp-humanoid-rig-v1@31864d22e7ace7d3f49a5b08f3f2c441bda6b0ae`.
+  La copie chargée dans le lab conserve les 37 os, transformations et poids.
+  256 références de géométrie et de liaison inversée vérifiées identiques.
+  Les textures seules sont redimensionnées/compressées ; les dix clips
+  d'inspection restent dans la livraison d'Astra. Runtime web : 3,43 Mo
+  contre 9,04 Mo original. Le jeu n'écrase aucun fichier source d'Astra.
+- Le transfert réutilise la base et la compensation de genou/avant-bras du
+  pont d'Astra, après l'IK des chevilles. Le contact ballon et les six volumes
+  solides restent sur le rig de simulation préexistant.
+- À faible inclinaison, le bassin ne peut plus continuer à pivoter quand ce
+  pivot ferme l'espace entre les chaussures. La prochaine repose libère
+  ce pivot. Le pied chargé ne fuit pas pour éviter un chevauchement avec le
+  ballon ; seul le pied en l'air peut corriger sa trajectoire. Les colliders
+  gardent la dernière décision sur un choc réel.
+- Couverture navigateur : 64 virages avec et sans ballon (16, 23, 33 et
+  41 % de stick, huit angles dans les deux sens) et six circuits de joystick.
+  Sur cette série, aucun croisement mesuré des chevilles/genoux en V1.6.
+  La V1.5 ne croisait pas selon le seuil de cette série mais présentait
+  **13 cas à moins de 7 cm d’écart latéral entre les chevilles visibles**,
+  contre zéro après correctif. Ce test ne couvre pas tous les gestes possibles.
+- **Réglages → Comparer à la V1.5** (`?yanis=v1.5`) réactive le rig historique
+  et la pose de référence. `?guard=off` garde Yanis mais désactive le garde-fou
+  pour isoler les deux changements. Contrôle : `HOME=/tmp node tests/yanis-footwork.mjs`.
+  La fluidité et le ressenti sur iPhone physique restent à évaluer.
