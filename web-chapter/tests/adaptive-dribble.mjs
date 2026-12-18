@@ -79,6 +79,7 @@ try{
  await send('touchMove',[p1,{...p3,id:p2.id}])
  const sprintThumb=await page.evaluate(()=>window.__lab.sample())
  await send('touchCancel',[])
+ await page.waitForFunction(()=>{const s=window.__lab.sample();return s.x===0&&!s.sprint&&!s.fine})
  const cancelled=await page.evaluate(()=>window.__lab.sample())
  const stats={both,gesture,secondThumb,sprintThumb,cancelled,errors}
  mkdirSync('captures/lab',{recursive:true})

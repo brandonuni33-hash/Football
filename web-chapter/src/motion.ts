@@ -17,8 +17,8 @@ const gait:Record<string,[number,number]>={
 const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
-export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
-export type Frame={adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type MotionInput={inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
+export type Frame={braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -44,7 +44,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
  const localBall=new Vector3(),neutralFoot=new Quaternion()
  const target:Record<string,number>={}
  let phase=(.16+index*.287)%1,elapsed=index*.87,velocity=0,previous=0
- let shoulders=0,bracing=0,lean=0,yawRate=0,bank=0,drive=0,focus=0,state='idle',age=0,lastX=0,lastZ=0,ready=false
+ let shift=0,rhythmHip=0,rhythmChest=0,shoulders=0,bracing=0,lean=0,yawRate=0,bank=0,drive=0,focus=0,state='idle',age=0,lastX=0,lastZ=0,ready=false
  const mirror=Math.sign(model.scale.x)
  function update(dt:number,speed:number,request='idle',_turn=0,actionTime=0,frame?:Frame){
   dt=clamp(dt,0,.1)
@@ -172,14 +172,28 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   info.boot=p?.boot
   info.training=frame?.training
   info.adaptive=tweak
+  info.braceFoot=frame?.braceFoot
   info.contact=frame?.contact
   info.stepTarget=frame?.contact?undefined:frame?.stepTarget
-  if(info.stepTarget){
-   const f=info.stepTarget
-   hips.rotateY(f.hip*(tweak?.pelvis??1))
-   chest.rotateY(f.shoulder*(tweak?.torso??1))
-   hips.position.x-=f.side*f.weight*.018
+  const f=info.stepTarget
+  if(teleport)shift=rhythmHip=rhythmChest=0
+  shift=damp(shift,f?.rhythm?f.load??0:0,26,dt)
+  rhythmHip=damp(rhythmHip,f?.rhythm?f.hip:0,24,dt)
+  rhythmChest=damp(rhythmChest,f?.rhythm?f.shoulder:0,21,dt)
+  if(Math.abs(shift)+Math.abs(rhythmHip)+Math.abs(rhythmChest)>.001){
+   hips.position.x-=shift*.027
+   hips.rotateY(rhythmHip*(tweak?.pelvis??1))
+   chest.rotateY(rhythmChest*(tweak?.torso??1))
+   chest.rotateZ(-shift*.077)
+   arms[0].rotateZ(-rhythmChest*.66);arms[1].rotateZ(-rhythmChest*.66)
+  }
+  if(f){
    hips.position.y-=f.weight*.012
+   if(!f.rhythm){
+    hips.rotateY(f.hip*(tweak?.pelvis??1))
+    chest.rotateY(f.shoulder*(tweak?.torso??1))
+    hips.position.x-=f.side*f.weight*.018
+   }
   }
   if(tweak){
    // Reuse authored walk/carry poses. Lower the pelvis; the floor solver

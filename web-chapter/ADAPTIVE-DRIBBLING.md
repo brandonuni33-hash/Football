@@ -45,3 +45,19 @@ Le sprint seul garde dans cet essai les mêmes **5,5 m/s** et le même écart ma
 **0,82 m** qu'en V6. Ces écarts sont mesurés entre le centre du joueur et la
 balle, pas depuis la chaussure. Les **38 touches intentionnelles** dans cette
 suite adaptative ont un écart maximal de **12 mm** au point d’impact attendu.
+
+## V1.1 · Battement des appuis et semelle volontaire
+- Maintenir **Toucher fin** sans bouger le joystick (R ou F1 au clavier).
+  À proximité du ballon, le pied disponible se lève et revient rapidement ; l'autre
+  reste en appui. Le bassin transfère la charge, les épaules et les bras
+  contrebalancent sans faire avancer le joueur. Pas de course automatique vers la
+  balle. Une direction au stick ou le Sprint reprennent la main immédiatement.
+- Au neutre et avec **Freiner**, aucune semelle automatique en conduite libre.
+  La semelle en conduite demande **Toucher fin + un vrai retrait du stick** ;
+  les réceptions en retrait de l'atelier gardent leur fonctionnement.
+- Si un ballon arrive vite sur les jambes, la préparation replante les pieds
+  et laisse le contact au moteur physique. Le ballon et les six volumes solides
+  gardent leur fonctionnement, sans force d’attraction.
+- Comparaison : **Réglages → Appuis V1** (ou `?appuis=v1`).
+  Tests : `HOME=/tmp node tests/fine-appuis.mjs` et
+  `HOME=/tmp node tests/adaptive-dribble.mjs`.

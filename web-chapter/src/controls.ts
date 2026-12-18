@@ -23,7 +23,7 @@ const tapKeys: Record<string, Button> = {
 }
 const heldKeys = new Set([
   'KeyA','KeyS','KeyW','KeyD','ArrowLeft','ArrowUp','ArrowDown','ArrowRight',
-  'ShiftLeft','ShiftRight','KeyF','KeyC','KeyR',
+  'ShiftLeft','ShiftRight','KeyF','KeyC','KeyR','F1',
 ])
 
 /** Return a unit-disc vector, preserving partial stick deflection. */
@@ -76,7 +76,7 @@ export class Controls {
 
   private key = (ev: KeyboardEvent) => {
     const code = ev.code
-    if (!heldKeys.has(code) && !tapKeys[code]) return
+    if (code==='F1'&&!this.fineEnabled || !heldKeys.has(code) && !tapKeys[code]) return
     if (ev.type === 'keyup') {
       this.keys.delete(code)
       return
@@ -231,7 +231,7 @@ export class Controls {
       sprint: this.holds.has('sprint') || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
       shield: this.holds.has('shield') || this.keys.has('KeyF'),
       brake: this.holds.has('brake') || this.keys.has('KeyC'),
-      ...(this.fineEnabled&&{fine:this.holds.has('fine') || this.keys.has('KeyR')}),
+      ...(this.fineEnabled&&{fine:this.holds.has('fine') || this.keys.has('KeyR') || this.keys.has('F1')}),
       ...this.taps,
     }
     this.taps = {}

@@ -1,6 +1,6 @@
 import type {TweakGait} from './adaptive-dribble'
 import type {Side} from './contact-target'
-export type StepTarget={side:Side;x:number;y:number;z:number;yaw:number;weight:number;hip:number;shoulder:number}
+export type StepTarget={side:Side;x:number;y:number;z:number;yaw:number;weight:number;hip:number;shoulder:number;rhythm?:boolean;load?:number}
 const clamp=(v:number)=>Math.max(0,Math.min(1,v))
 const smooth=(v:number)=>{const a=clamp(v);return a*a*(3-2*a)}
 const angle=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))

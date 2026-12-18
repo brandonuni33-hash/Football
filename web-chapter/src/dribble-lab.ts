@@ -1,3 +1,4 @@
+import {FineAppuis,requestedSole} from './fine-appuis'
 import {AdaptiveIntent,adaptiveDefaults,chooseBoot,softRelease,labCapability} from './adaptive-dribble'
 import {installDribblePanel,createDribbleDebug} from './dribble-tuning'
 import {BodySteering} from './body-steering'
@@ -22,6 +23,8 @@ const $=(id:string)=>document.getElementById(id)!
 const canvas=$('lab-world') as HTMLCanvasElement
 const params=new URLSearchParams(location.search)
 const adaptive=params.get('dribble')!=='v6'
+const cadenceUpdate=adaptive&&params.get('appuis')!=='v1'
+const fineAppuis=new FineAppuis()
 const adapt=new AdaptiveIntent(),tuning={...adaptiveDefaults}
 const controls=new Controls($('lab-pad'),true,adaptive)
 const player:Player={id:0,name:'Toi',team:0,x:0,z:0,vx:0,vz:0,fx:1,fz:0,keeper:false,action:'idle',actionTime:0,hasBall:false,calling:false}
@@ -115,7 +118,7 @@ function finishReception(label:string){
 function setReceive(on:boolean){
  receiveMode=on;document.body.classList.toggle('receiving',on);$('receive').setAttribute('aria-pressed',String(on))
  $('receive-panel').hidden=!on
- $('lab-subtitle').textContent=on?'ATELIER PREMIÈRE TOUCHE':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
+ $('lab-subtitle').textContent=on?'ATELIER PREMIÈRE TOUCHE':adaptive?(cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':'CONDUITE ADAPTATIVE · V1'):'LAB DE CONDUITE · V6'
  reset()
 }
 let shoulder=new Shoulder();heading.reset();closeStep.reset()
@@ -136,7 +139,7 @@ function reset(){
  attempt=undefined;receiveReport=undefined;receiveMiss=false;receiveLaunches=0;
  if(receiveMode){$('receive-result').textContent='Prêt';$('feed').removeAttribute('disabled')}
  shoulder=new Shoulder();heading.reset();closeStep.reset()
- adapt.reset();finesse=0;loadedSide=0;debug?.reset();controls.reset();plan=null;time=cooldown=failed=peakGap=positionUpdates=freeSteps=0;events.length=0
+ adapt.reset();fineAppuis.reset();finesse=0;loadedSide=0;debug?.reset();controls.reset();plan=null;time=cooldown=failed=peakGap=positionUpdates=freeSteps=0;events.length=0
  neutral=0;lastCut=-2;inside=0;axisX=1;axisZ=0
  lastGap=.43;collect=recovery=0
  Object.assign(player,{x:-9,z:0,vx:0,vz:0,fx:1,fz:0,action:'idle',actionTime:0})
@@ -342,6 +345,9 @@ function tick(input:Input){
  const forward=dx*Math.sin(rootYaw)+dz*Math.cos(rootYaw)
  const lateral=dx*Math.cos(rootYaw)-dz*Math.sin(rootYaw)
  const stopping=profile?!profile.active:desiredSpeed<.10
+ const neutralFootwork=cadenceUpdate&&!receiveMode&&!shielding&&!input.brake&&!!profile?.fineRequested&&!profile.active
+ const stopAutoSole=cadenceUpdate&&!receiveMode
+ if(stopAutoSole&&plan&&!plan.receive&&!plan.hit&&stopping)plan=null
  const dist=Math.hypot(dx,dz)
  const speedBall=Math.hypot(ball.vx,ball.vz)
  const decel=(recovery?2.65:clamp(speedBall*1.6,2.1,4.7))*(adaptive?tuning.rolling:1)
@@ -369,7 +375,7 @@ function tick(input:Input){
  if(!receiving&&(!rival?.carrying||(!rival.lock&&dist<=.37))&&!plan&&recovery<.17&&cooldown===0&&ball.y<.24){
   const along=dx*ux+dz*uz,closing=(p.vx-ball.vx)*ux+(p.vz-ball.vz)*uz
   const reach=sideChange&&magnitude<.59?.635:sideChange?.55-.032*sharp:(speedBall<.2?.47:.34)+.031*v+(recent&&dot<.8?.115:0)
-  const acceptable=collect?dist<(entrySpeed>1.8?.435:.55):stopping?(input.brake||shielding||neutral>.13)&&dist<.56&&(speedBall>.15||shielding&&shieldTime<.2||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
+  const acceptable=stopAutoSole&&stopping?false:collect?dist<(entrySpeed>1.8?.435:.55):stopping?(input.brake||shielding||neutral>.13)&&dist<.56&&(speedBall>.15||shielding&&shieldTime<.2||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
    (sideChange||along>-.1||dist<.39) && (sideChange||dist<.35||closing>.15||speedBall<.5)
   const shortReach=clamp(.481+.068*v+.06*tuning.distance-.044*finesse,.39,.64)
   const shortTouch=dist<shortReach&&forward>-.26&&dist>.17&&
@@ -386,7 +392,8 @@ function tick(input:Input){
     support:loadedSide,last:previousTouch?.side??0,lastAge:time-(previousTouch?.time??-10),speed:v,gap:dist,fine:finesse,precision:labCapability.precision,weakFoot:labCapability.weakFoot}):undefined
    const side=boot?.side??legacyFoot
    const hook=collect&&!transfer&&entrySpeed>1.8&&turn*side>-.38
-   const surface:Surface=boot?.surface??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces')
+   const chosen=boot?.surface==='sole'&&stopAutoSole&&!requestedSole(!!profile?.fineRequested,profile?.m??0,ux*Math.sin(rootYaw)+uz*Math.cos(rootYaw))?'inside':boot?.surface
+   const surface:Surface=chosen??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces')
    const spec=bootSurface(side,surface)
    plan={adaptive:useAdaptive,cut:collect||stopping?0:intent,pivot:!!collect,side,surface,age:0,hold:0,hit:false,yaw:hook?side*.47:collect?side*.12:spec.yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
   }
@@ -403,14 +410,14 @@ function tick(input:Input){
     const follow=(plan.receive==='pull'?1.85:plan.receive==='side'?1.60:.17)*
      (1-smoothstep(plan.hold,.043,.12))
     plan.point.x+=plan.dirX*follow*step;plan.point.z+=plan.dirZ*follow*step
-   }else if(sole&&recovery>.28){plan.point.set(ball.x,ball.y,ball.z)}else if(sole&&stopping&&dist<.48&&speedBall<.12&&plan.hold<.65){
+   }else if(sole&&recovery>.28){plan.point.set(ball.x,ball.y,ball.z)}else if(sole&&stopping&&!stopAutoSole&&dist<.48&&speedBall<.12&&plan.hold<.65){
     plan.point.set(ball.x,ball.y,ball.z)
    }else if(!sole){
     // Visible follow-through in the direction of the strike; fixed world contact then release.
     const follow=plan.adaptive?Math.min(.73,v+.12):plan.pivot?1.9:v+.32
     plan.point.x+=plan.dirX*follow*step;plan.point.z+=plan.dirZ*follow*step
    }
-   const release=plan.adaptive?.012:plan.receive?plan.receive==='pull'?.09:plan.receive==='cushion'?.045:.064:sole&&stopping?.55:sole&&recovery?.075:plan.cut?.045:.025
+   const release=plan.adaptive?.012:plan.receive?plan.receive==='pull'?.09:plan.receive==='cushion'?.045:.064:sole&&stopping&&!stopAutoSole?.55:sole&&recovery?.075:plan.cut?.045:.025
    const weight=1-smoothstep(plan.hold,release,release+(plan.adaptive?.075:.115))
    if(weight<=0){cooldown=plan.adaptive?.055/Math.max(.4,profile?.gait.cadence??1):.035;plan=null}
    else ct={receive:plan.receive,sweep:plan.receive?0:plan.hit?-smoothstep(plan.hold,0,.115):1-smoothstep(plan.age,0,.083),cut:plan.cut,pivot:plan.pivot||plan.receive==='cushion'||plan.receive==='shield',side:plan.side,surface:plan.surface,weight,x:plan.point.x,y:plan.point.y,z:plan.point.z,yaw:plan.yaw}
@@ -452,8 +459,10 @@ function tick(input:Input){
  if(plan&&!plan.hit&&plan.age>(plan.receive?.69:.25)){plan=null;failed++}
  const supportShift=plan&&ct?.receive&&ct.receive!=='cushion'?
   clamp((plan.dirX*Math.cos(rootYaw)-plan.dirZ*Math.sin(rootYaw))*.44+ct.side*.14,-.48,.48)*ct.weight:0
+ if(profile?.active||input.sprint||input.brake||shielding||ct)fineAppuis.cancel()
+ const rhythm=fineAppuis.sample(step,neutralFootwork&&!ct,dist,v,finesse,tuning.cadence,p.x,p.z,rootYaw,ball.x,ball.z,ball.vx,ball.vz)
  actor.root.position.set(p.x,0,p.z)
- actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
+ actor.update(step,v,shielding?'shield':v>.1?'run':'idle',0,shieldTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??rhythm,braceFoot:neutralFootwork&&fineAppuis.braced,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
  loadedSide=actor.supportSide?.()??0
  snap=false;actor.root.updateMatrixWorld(true)
  let struck=false
@@ -593,7 +602,7 @@ function render(dt:number,alpha=1){
  const v=Math.hypot(player.vx,player.vz)
  const gapText=lastGap.toFixed(2).replace('.',',')+' m'
  if($('gap').textContent!==gapText)$('gap').textContent=gapText
- const pace=shielding?'Protection':v<.065?'Arrêt':finesse>.35?'Toucher fin':v<.68&&adaptive&&!receiveMode?'Micro-appuis':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
+ const pace=shielding?'Protection':v<.065?(cadenceUpdate&&finesse>.35&&lastGap<.86?'Appuis sur place':'Arrêt'):finesse>.35?'Toucher fin':v<.68&&adaptive&&!receiveMode?'Micro-appuis':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
  if($('pace').textContent!==pace)$('pace').textContent=pace
 }
 let chest:T.Object3D
@@ -629,7 +638,7 @@ async function start(){
   el.oninput=()=>{receiveSettings[key]=Number(el.value)/div;$(id+'-value').textContent=el.value+' '+suffix}
  }
  if(params.has('reception'))setReceive(true)
- else $('lab-subtitle').textContent=adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
+ else $('lab-subtitle').textContent=adaptive?(cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':'CONDUITE ADAPTATIVE · V1'):'LAB DE CONDUITE · V6'
  $('duel').onclick=()=>{
   if(!duel){duel=new Duel(player);scene.add(duel.actor.root);poses.push(poseBuffer(duel.actor.root));rivalLimbs=new LimbColliders(world,duel.actor.root)}
   trainingDuel=!trainingDuel;wide=trainingDuel;detailView=false
@@ -647,12 +656,15 @@ async function start(){
  $('slow').onclick=()=>{slow=!slow;$('slow').textContent=slow?'0,5×':'1×'}
  if(practice){
   Object.assign(window,{__lab:{
-   reset,series:(frames:number,input:Input)=>Array.from({length:frames},()=>{
+   reset,ballProbe:(x:number,z:number,vx:number,vz:number)=>{
+    body.setTranslation({x:player.x+x,y:radius+.001,z:player.z+z},true)
+    body.setLinvel({x:vx,y:0,z:vz},true);syncBall();previous.set(ball.x,ball.y,ball.z)
+   },series:(frames:number,input:Input)=>Array.from({length:frames},()=>{
     tick(input)
     return {t:time,gap:lastGap,z:ball.z-player.z,v:Math.hypot(ball.vx,ball.vz),count:events.length}
    }),advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
    tuning,snapshot,view:()=>render(step),sample:()=>controls.sample(),
-   pose:()=>({feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),camera:cam.position.toArray(),yaw:actor.root.rotation.y,step:closeStep.phase,footPlan:closeStep.count,astra:!!astraSkin,vx:player.vx,vz:player.vz}),
+   pose:()=>({feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),rhythmSide:fineAppuis.side,beats:fineAppuis.count,camera:cam.position.toArray(),yaw:actor.root.rotation.y,step:closeStep.phase,footPlan:closeStep.count,astra:!!astraSkin,vx:player.vx,vz:player.vz}),
    alignAstra:()=>{astraSkin?.update();return astraSkin?.ankleGap()??[]},
    limbContacts:()=>[...limbs.colliders,...(rivalLimbs?.colliders??[])].flatMap(b=>{
     const out:{side:number;part:string;dist:number;impulse:number}[]=[]

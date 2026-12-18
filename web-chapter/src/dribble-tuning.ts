@@ -22,7 +22,7 @@ export function installDribblePanel(enabled:boolean,s:DribbleSettings,receive:{w
  if(!enabled)return
  panel.innerHTML='<header><strong>Conduite adaptative</strong><button type="button" data-close>Fermer</button></header>'+
    '<div class="tune-body"><div class="tune-top"><label><input id="dribble-debug" type="checkbox"> Affichage technique</label>'+
-   '<a href="?dribble=v6">Comparer à la V6</a><button type="button" data-reset>Réinitialiser</button></div>'+
+   '<a href="?appuis=v1">Appuis V1</a><a href="?dribble=v6">Comparer à la V6</a><button type="button" data-reset>Réinitialiser</button></div>'+
    sliders.map(([id,label,min,max,step])=>`<label class="tune-row"><span>${label}</span><input id="tune-${id}" type="range" min="${min}" max="${max}" step="${step}" value="${s[id]}"><output for="tune-${id}"></output></label>`).join('')+
    '<label class="tune-row"><span>Fenêtre de contrôle</span><input id="tune-window" type="range" min="90" max="260" step="10" value="180"><output for="tune-window">180 ms</output></label>'+
    '<p class="tune-note">Technique : cyan = volumes de collision · jaune = pied(s) en appui · rose = dernier contact · orange = trajectoire récente du ballon.</p></div>'

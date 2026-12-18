@@ -195,7 +195,10 @@ export class SupportLeg {
    floor=Math.max(floor,-offset.set(0,-.076,z).applyQuaternion(footQ).y+.003)
   }
   target.y=Math.max(target.y,floor)
-  if(input.training&&input.ball){
+  // A loaded boot braced against a fast ball remains a solid obstacle. The
+  // pose overlap safeguard is useful for swing IK, but pulling an anchored
+  // boot out of the way before Rapier resolves contact can open a tunnel.
+  if(input.training&&input.ball&&!(input.braceFoot&&stationary&&this.locked&&!precise)){
    const b=input.ball
    centre.set(b.x,b.y,b.z).applyMatrix4(input.inverse)
    if(centre.distanceToSquared(target)<.20){
