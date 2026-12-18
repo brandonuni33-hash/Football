@@ -74,7 +74,7 @@ try{
     power:burst?.contacts.at(-1)?.exit,boostSpeed:burst?Math.hypot(burst.p.vx,burst.p.vz):null,startsWithTouch:!!burst&&burst.contacts.length>cue.contacts.length}
   }
   const walk={}
-  for(const a of [.05,.085,.13,.19,.24,.31,.39,.47,.54,.64]){
+  for(const a of [.64,.54,.47,.39,.31,.24,.19,.13,.085,.05]){
    l.reset()
    const t=Array.from({length:240},()=>go(a))
    const end=t.at(-1), w=t.slice(45)

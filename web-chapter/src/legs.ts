@@ -58,13 +58,13 @@ export class SupportLeg {
   const stationary=!running&&gesture<.25
   const grounded=!!input.ball&&(stationary||((running&&t<stance)&&gesture<.56))
   let pin=stationary?1:1-smoothstep(t,stance*.60,stance)
-  const support=input.training&&input.contact&&input.contact.side!==side&&(input.contact.microTurn||input.contact.pivot||input.contact.surface==='inside'||input.contact.surface==='sole'||!!input.contact.cut)
+  const support=input.training&&input.contact&&input.contact.side!==side&&(input.contact.pocket||input.contact.microTurn||input.contact.pivot||input.contact.surface==='inside'||input.contact.surface==='sole'||!!input.contact.cut)
   if(support){
    if(!this.planted){
     const cut=input.contact!.cut
     const width=cut?.19+.068*(1-smoothstep(input.forward,1.3,4)):.15
     this.plant.set(side*width,.081,cut?clamp(.065*input.forward,.06,.24):.10).applyMatrix4(model.matrixWorld)
-    if(input.contact!.microTurn&&this.world.lengthSq()>1e-5){
+    if((input.contact!.microTurn||input.contact!.pocket)&&this.world.lengthSq()>1e-5){
      this.plant.copy(this.world);this.plant.y=.081
      this.plantYaw.copy(this.solvedYaw)
     }else this.plantYaw.setFromRotationMatrix(model.matrixWorld)

@@ -71,3 +71,5 @@
 /* The count belongs to the thumb control, also in short landscape layouts. */
 #lab-pad .stp-buttons button[data-act=fine][data-remaining]{box-shadow:0 0 0 2px #ffd787}
 #lab-pad .stp-buttons button[data-act=fine][data-remaining]::after{content:attr(data-remaining);position:absolute;top:-.48em;right:-.38em;min-width:1.55em;height:1.55em;display:grid;place-items:center;border-radius:50%;background:#ffcf77;color:#1b1712;font:bold 13px/1 system-ui;pointer-events:none}
+#lab-pad[data-lab-mode=adaptive] .stp-stick::after{content:"";position:absolute;inset:42.5%;border:1px solid #ffd787ad;border-radius:50%;pointer-events:none}
+#lab-pad[data-lab-mode=adaptive] .stp-stick i{inset:44%;z-index:1;box-shadow:none}

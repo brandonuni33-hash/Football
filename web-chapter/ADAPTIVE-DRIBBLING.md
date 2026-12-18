@@ -355,3 +355,10 @@ temps, le premier appui et l'activation du bonus après un vrai contact.
 - La première prise d’appui indique toujours le côté de sortie ; le bonus reste déclenché par un contact vérifié, jamais par le seul déplacement du joystick. Aucun contact volontaire pendant la phrase. La cadence borne la durée si l’allure mélange ou désactive les micro-appuis.
 - À la marche, le pied attend que le ballon revienne à portée au lieu de recommencer pendant qu’il s’écarte. La foulée se raccourcit près du ballon et la poussée courte s’applique uniquement au contact. Ni déplacement forcé du ballon, ni modification du sprint. Comparaison de la marche : `?marche=avant`.
 - Tests : `HOME=/tmp node tests/timed-fine.mjs`, `near-possession.mjs`, `fine-stand.mjs`, `oriented-touch.mjs`. Profil tactile Chromium, pas un test sur iPhone physique.
+
+### Premier cercle : porteur, ballon et pied fort
+- Le petit anneau fixe représente la zone normalisée jusqu’à 22 % de la course du point mobile ; l’assistance décroît sur les 2,5 points suivants. La conduite libre hors de la zone et le sprint restent indépendants.
+- La commande dirige la touche et la prochaine foulée. Le corps ajuste sa vitesse au roulement et garde le ballon à portée. Sur un demi-tour complet, le joueur ouvre un passage à côté du ballon plutôt que de le faire passer dans l’appui.
+- Le pied fort est privilégié à la marche, intérieur ou extérieur. L’autre pied reste disponible quand seul lui peut toucher sans croiser. Le pied opposé prend l’appui pendant le contact. Le biais baisse avec la compétence de l’autre pied (interface existante, pas de nouveau ratio forcé).
+- Aucune mise à jour de la position de la balle pendant cette conduite. L’impulsion exige un vrai alignement de la surface de chaussure ; le CCD du ballon et les colliders de jambes restent actifs. Aucun effet de protection contre un adversaire.
+- Comparaison : `?liaison=avant`. `tests/connected-carry.mjs` vérifie 20 trajets, les deux pieds forts, la zone libre et trois tirs dirigés sur une chaussure immobile. Mesures Chromium, pas iPhone physique.

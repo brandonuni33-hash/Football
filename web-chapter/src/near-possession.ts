@@ -75,3 +75,42 @@ export function fineStandVelocity(desired:Vec,ballDelta:Vec,ballVelocity:Vec,gap
  const excess=Math.max(0,forwardSpeed-cap)*weight
  return {x:x-forward.x*excess,z:z-forward.z*excess}
 }
+
+/** In the smallest ring, negotiate the next step around an owned ball.
+ * Match the ball while it rolls and don't let a free stride run past it. */
+export function connectedWalkVelocity(wanted:Vec,thumb:Vec,delta:Vec,roll:Vec,gap:number,speed:number,weight:number,side:number){
+ if(gap<.025||weight<=0)return wanted
+ const rx=delta.x/gap,rz=delta.z/gap
+ const along=thumb.x*rx+thumb.z*rz
+ const moving=roll.x*thumb.x+roll.z*thumb.z
+ const work=clamp(speed,.04,.48)
+ const follow=clamp(moving+.045,.045,work*1.12)
+ const room=clamp((gap-.31)*3,-.17,.43)
+ // A reversal starts by opening the loaded hip beside the ball, rather
+ // than abandoning it or asking the ball to roll through the support leg.
+ const pivot=ease((-along-.11)/.66)*ease((gap-.15)/.17)
+ const tx=rz*side,tz=-rx*side
+ const mix=ease((gap-.27)/.17)*.40
+ const pivotSpeed=pivot*(.19+work*.91)
+ const followShare=1-pivot*.24
+ const x=thumb.x*(follow*(1-mix)*followShare)+rx*(room+follow*mix)+tx*pivotSpeed
+ const z=thumb.z*(follow*(1-mix)*followShare)+rz*(room+follow*mix)+tz*pivotSpeed
+ return {x:wanted.x+(x-wanted.x)*weight,z:wanted.z+(z-wanted.z)*weight}
+}
+
+export function connectedTouchExit(thumb:Vec,delta:Vec,pace:number,side:number){
+ const gap=Math.max(.02,Math.hypot(delta.x,delta.z))
+ const rx=delta.x/gap,rz=delta.z/gap
+ const back=-(thumb.x*rx+thumb.z*rz)
+ // A little negative radial speed is safe when there is space between the
+ // hips and ball. On a tight reversal route the ball around the near leg.
+ const trim=Math.max(0,back-clamp((gap-.145)*3.1,.07,.63))
+ let x=thumb.x+rx*trim,z=thumb.z+rz*trim
+ const turn=thumb.x*rz-thumb.z*rx
+ if(trim>.28){
+  const around=(Math.abs(turn)>.08?Math.sign(turn):side)*trim*.87
+  x+=rz*around;z-=rx*around
+ }
+ const l=Math.max(.015,Math.hypot(x,z))
+ return {x:x/l*pace,z:z/l*pace}
+}
