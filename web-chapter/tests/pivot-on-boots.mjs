@@ -85,7 +85,7 @@ try{
  console.log(JSON.stringify({stats,err},null,2))
  if(process.env.TUNE!=='1'){
   const n=stats.v17,b=stats.v16
-  assert.equal(all.v17.rig,'stp-humanoid-v1')
+  assert.equal(all.v17.rig,'stp-humanoid-v2.1')
   assert(n.minTorsoSweep>5.5&&n.minBootSweep>5.35,'both actual shoes complete the turn')
   assert(n.lowInputRange.every(a=>a[2]<.22),'lowest stick makes a nearly stationary pivot')
   assert(n.maxPeak<1.38&&n.avgPeak<b.avgPeak)

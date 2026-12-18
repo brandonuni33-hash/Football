@@ -345,5 +345,5 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   const detail=index===0||frame?.quality!==0
   for(const leg of legs)leg.solve(phase,support,walking,state==='move'?request:state,age,gesture,info,detail)
  }
- return {update,legs,dispose(){mixer.stopAllAction();mixer.uncacheRoot(model)}}
+ return {update,legs,gaitPhase:()=>phase,dispose(){mixer.stopAllAction();mixer.uncacheRoot(model)}}
 }

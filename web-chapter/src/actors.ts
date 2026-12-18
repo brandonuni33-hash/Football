@@ -24,6 +24,7 @@ export type Actor = {
   update: (dt:number,speed:number,action?:string,turn?:number,actionTime?:number,frame?:Frame) => void
   feet:THREE.Vector3[]
   supportSide?:()=>1|-1|0
+  gaitPhase?:()=>number
   dispose: () => void
 }
 // skin, hair, colour, shirt, shorts, boot, number, width, stature
@@ -114,7 +115,7 @@ export function createActor(index:number,look:Look={}): Actor {
   }
   if(look.left)model.scale.x*=-1
   const motion=makeMotion(model,root,library.animations,index)
-  return {root,update:motion.update,feet:motion.legs.map(l=>l.world),supportSide:()=>motion.legs[0].support?1:motion.legs[1].support?-1:0,dispose:()=>{
+  return {root,update:motion.update,feet:motion.legs.map(l=>l.world),gaitPhase:motion.gaitPhase,supportSide:()=>motion.legs[0].support?1:motion.legs[1].support?-1:0,dispose:()=>{
     motion.dispose()
     print.dispose()
     geometries.forEach(geo=>geo.dispose())

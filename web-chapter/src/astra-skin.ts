@@ -2,12 +2,15 @@ import {Group, Object3D, Quaternion, SkinnedMesh, Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {astraPerformance,type AstraFrame} from './astra-performance'
 import type {Actor} from './actors'
 
 // Uses the rig/bind asset and binding basis from performance/retarget.js,
 // Astra commit 537e39b. Source rig remains authoritative for football contact.
-export async function loadAstraSkin(humanoid=false){
- return (await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'actors/'+(humanoid?'yanis-humanoid-v1.glb':'astra-v1.glb'))).scene
+export async function loadAstraSkin(humanoid=false,latest=false){
+ const loader=new GLTFLoader(),base=import.meta.env.BASE_URL+'actors/'
+ const gltf=await loader.loadAsync(base+(latest?'yanis-astra05.glb':humanoid?'yanis-humanoid-v1.glb':'astra-v1.glb'))
+ return gltf
 }
 
 function mergeCompatible(scene:Group){
@@ -31,9 +34,9 @@ function mergeCompatible(scene:Group){
 }
 
 const zAxis=new Vector3(0,0,1)
-export function bindAstra(actor:Actor,base:Group,humanoid=false){
+export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSkin>>,humanoid=false,latest=false){
  const root=actor.root,source=root.children[0],wrap=new Group()
- const scene=clone(base) as Group;wrap.name=humanoid?'STP-Humanoid-V1-Yanis':'STP-Astra-V1'
+ const scene=clone(base.scene) as Group;wrap.name=humanoid?'STP-Humanoid-V1-Yanis':'STP-Astra-V1'
  // Keep the decorative rig outside the physics root. The collision solver
  // must not traverse/update Astra's meshes on every fixed simulation tick.
  wrap.add(scene);root.parent!.add(wrap);root.updateMatrixWorld(true);wrap.updateMatrixWorld(true)
@@ -52,7 +55,7 @@ export function bindAstra(actor:Actor,base:Group,humanoid=false){
   const foot=scene.getObjectByName('Foot'+side)!
   const inv=foot.matrixWorld.clone().invert(),points:Vector3[]=[]
   scene.traverse(o=>{
-   if(!(o instanceof SkinnedMesh)||!/^2[456]_/.test(o.name)||o.name.endsWith(side==='L'?'_D':'_G'))return
+   if(!(o instanceof SkinnedMesh)||!/^2[456]/.test(o.name))return
    for(let i=0;i<o.geometry.attributes.position.count;i++){
     const p=o.getVertexPosition(i,new Vector3()).applyMatrix4(o.matrixWorld)
     if((p.x>0)===(side==='L'))points.push(p.applyMatrix4(inv))
@@ -88,6 +91,7 @@ export function bindAstra(actor:Actor,base:Group,humanoid=false){
  mergeCompatible(scene)
  source.traverse(o=>{if(o instanceof SkinnedMesh)o.visible=false})
  scene.traverse(o=>{if(o instanceof SkinnedMesh)o.frustumCulled=false})
+ const performance=latest?astraPerformance(scene,base.animations):undefined
  const shoeBind=legs.map(l=>new Vector3(0,0,1).applyQuaternion(l.foot.getWorldQuaternion(new Quaternion()).invert()))
  const hips=new Vector3(),knee=new Vector3(),goal=new Vector3(),axis=new Vector3(),pole=new Vector3(),targetKnee=new Vector3(),restFoot=new Quaternion()
  const baseWorld=new Quaternion(),rotate=new Quaternion(),inv=new Quaternion(),old=new Vector3(),dir=new Vector3(),actual=new Vector3()
@@ -98,7 +102,7 @@ export function bindAstra(actor:Actor,base:Group,humanoid=false){
   o.parent!.getWorldQuaternion(inv).invert()
   o.quaternion.copy(inv).multiply(rotate).normalize()
  }
- return {root:wrap,update(){
+ return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0){
   wrap.position.copy(root.position);wrap.quaternion.copy(root.quaternion);wrap.scale.copy(root.scale)
   wrap.updateMatrixWorld(true)
   dst.position.copy(baseHip).add(v.subVectors(src.position,ref))
@@ -135,6 +139,7 @@ export function bindAstra(actor:Actor,base:Group,humanoid=false){
    adjust.set(0,adjust.y,0,adjust.w).normalize()
    c.twist.quaternion.copy(c.t0).multiply(offsetQ.identity().slerp(adjust,.55))
   }
+  if(dt>0)performance?.apply(frame,dt)
   let floor=.002
   for(const {foot,points} of soles){
    foot.updateWorldMatrix(true,false)

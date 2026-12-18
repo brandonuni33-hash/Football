@@ -10,6 +10,7 @@ import {AdaptiveIntent,adaptiveDefaults,chooseBoot,softRelease,labCapability} fr
 import {installDribblePanel,createDribbleDebug} from './dribble-tuning'
 import {BodySteering} from './body-steering'
 import {CloseStep} from './close-step'
+import type {AstraFrame} from './astra-performance'
 import {bindAstra,loadAstraSkin} from './astra-skin'
 import {LimbColliders,configureLimbCollisionGroups} from './limb-colliders'
 import {createLabBallMaterial} from './lab-ball-surface'
@@ -32,6 +33,7 @@ const canvas=$('lab-world') as HTMLCanvasElement
 const params=new URLSearchParams(location.search)
 const fluidView=params.get('fluidite')!=='v2'
 const newYanis=params.get('yanis')!=='v1.5'&&params.get('skin')!=='astra-v1'
+const latestAstra=newYanis&&!['v1','v1.6','legacy'].includes(params.get('yanis')??'')
 const plantGuard=params.get('yanis')!=='v1.5'&&params.get('guard')!=='off'
 const adaptive=params.get('dribble')!=='v6'
 const cadenceUpdate=adaptive&&params.get('appuis')!=='v1'
@@ -44,7 +46,7 @@ const sharpFeint=verticalMode&&params.get('feinte')!=='v1.3'
 const shoulderFeint=new ShoulderFeint()
 const vertical=new VerticalAppuis()
 const bodyStyle=new BodyBallDissociation()
-const labTitle=skillDrills?(fluidView?'LAB FOOTBALL · V2.1':'LAB FOOTBALL · V2'):pivotFeet?'YANIS · PIVOTS V1.7':newYanis&&turnAppuis?'YANIS · APPUIS V1.6':turnAppuis&&sharpFeint?'APPUIS EN VIRAGE · V1.5':sharpFeint?'FEINTES D’ÉPAULE · V1.4':verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
+const labTitle=skillDrills?(latestAstra?'LAB FOOTBALL · YANIS 05':fluidView?'LAB FOOTBALL · V2.1':'LAB FOOTBALL · V2'):pivotFeet?'YANIS · PIVOTS V1.7':newYanis&&turnAppuis?'YANIS · APPUIS V1.6':turnAppuis&&sharpFeint?'APPUIS EN VIRAGE · V1.5':sharpFeint?'FEINTES D’ÉPAULE · V1.4':verticalMode?'MICRO-APPUIS · V1.3':bodyMode?'CORPS / BALLON · V1.2':cadenceUpdate?'CONDUITE ADAPTATIVE · V1.1':adaptive?'CONDUITE ADAPTATIVE · V1':'LAB DE CONDUITE · V6'
 const fineAppuis=new FineAppuis()
 const adapt=new AdaptiveIntent(),tuning={...adaptiveDefaults}
 const controls=new Controls($('lab-pad'),true,adaptive)
@@ -107,6 +109,7 @@ type Hit={action?:string;intentionalFine?:boolean;exit?:number;pivot:boolean,tim
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
 let poses:ReturnType<typeof poseBuffer>[]=[],shielding=false
+let astraFrame:AstraFrame|undefined,astraBeat=0,astraFeintAt=-2,astraFeintMirror=false,astraPhaseBefore=0
 let astraSkin:ReturnType<typeof bindAstra>|undefined
 let debug:ReturnType<typeof createDribbleDebug>|undefined
 let finesse=0,loadedSide:Side|0=0
@@ -210,6 +213,7 @@ function syncBall(){
  ball.x=b.x;ball.y=b.y;ball.z=b.z;ball.vx=v.x;ball.vy=v.y;ball.vz=v.z
 }
 function reset(){
+ astraFrame=undefined;astraBeat=0;astraFeintAt=-2;astraPhaseBefore=0;astraSkin?.reset()
  shielding=false;shieldTime=messageUntil=0;viewDistance=0;hudGap=0;lead.set(0,0,0)
  defense.reset();flight=null;rollSpin=0;labAction=null;gripNow=0;airMemoSerial=-1
  attempt=undefined;receiveReport=undefined;receiveMiss=false;receiveLaunches=0;
@@ -630,6 +634,7 @@ function tick(input:Input){
  const microPose=verticalMode&&!ct?vertical.sample(step,micro?.mix??0,neutralFootwork&&fineAppuis.braced,
   p.x,p.z,p.vx,p.vz,rootYaw,actor.feet,tuning.cadence,tuning.appuiLift,feint?.unlock??0,turnAppuis,heading.rate,plantGuard&&turnAppuis,pivotFeet,steer>.12?Math.atan2(stickX,stickZ):rootYaw):undefined
  actor.root.position.set(p.x,0,p.z)
+ astraPhaseBefore=actor.gaitPhase?.()??0
  const request=plan?.strike?(plan.strike.startsWith('pass')?'pass':'shoot'):defending&&defending.action!=='none'&&defending.action!=='jockey'?'tackle':shielding?'shield':v>.1?'run':'idle'
  const poseTime=plan?.strike?plan.age:defending?.age??shieldTime
  actor.update(step,v,request,0,poseTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,preserveFoot:plantGuard&&freeBody,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
@@ -643,7 +648,7 @@ function tick(input:Input){
   normal.copy(axis).transformDirection(foot.matrixWorld)
   offset.set(ball.x,ball.y,ball.z).sub(pad)
   const length=offset.length(),error=Math.abs(length-radius),alignment=offset.dot(normal)/Math.max(.0001,length)
-  // Contact verified from the final rendered skeleton, not from a guessed root offset.
+  // Contact verified from the procedural contact skeleton, not a guessed root offset.
   if((!plan.defense||defending?.phase==='active')&&error<=.013&&alignment>.86&&(!plan.receive||(dist<.39&&ball.y<.29))&&(!plan.adaptive||dist<.58)){
    const reception=plan.receive&&attempt?attempt:undefined
    let tvx=0,tvy=0,tvz=0
@@ -757,6 +762,34 @@ function tick(input:Input){
   const grip=strongFootGrip(p,ball,preferred,microMagnitude,step)
   if(grip){const mass=body.mass();body.applyImpulse({x:mass*grip.dvx,y:0,z:mass*grip.dvz},true);gripNow=grip.strength}
  }
+ if(latestAstra){
+  if(feint&&feint.beat!==astraBeat){
+   astraBeat=feint.beat;astraFeintAt=time;astraFeintMirror=feint.lean<0
+  }
+  const gait=actor.gaitPhase?.()??0, fullShot=plan?.strike&&!plan.strike.startsWith('pass')?plan:undefined
+  if(fullShot){
+   const windup=clamp(fullShot.age/.110,0,1)
+   const frame=fullShot.hit?42+clamp(fullShot.hold/.15,0,1)*18:29+windup*12
+   astraFrame={key:'shot',at:frame/70,weight:.84,mirror:fullShot.side===1}
+  }else if(!plan&&astraFrame?.key==='shot'&&labAction&&time-labAction.time<.19){
+   const follow=clamp((time-labAction.time)/.19,0,1)
+   astraFrame={...astraFrame,at:(42+follow*23)/70,weight:.84*(1-smoothstep(follow,.55,1))}
+  }else if(!flight&&!ct&&!shielding&&(!defending||defending.action==='none'||defending.action==='jockey')){
+   if(freeBody&&time-astraFeintAt<.37){
+    astraFrame={key:'feint',at:clamp((time-astraFeintAt)/.37,0,1),weight:.74,mirror:astraFeintMirror}
+   }else if(freeBody&&microPose&&microPose.weight>.45&&v<.65&&Math.abs(heading.rate)>2.6){
+    astraFrame={key:heading.rate>0?'turnRight':'turnLeft',at:microPose.phase,weight:.32}
+   }else if(freeBody&&microPose&&microPose.weight>.55&&v<.9){
+    const cycle=((microPose.swing===1?.5:0)+microPose.phase*.5)%1
+    astraFrame={key:'micro',at:cycle,weight:.55}
+   }else if(input.sprint&&v>1.5&&v<3.25){
+    astraFrame={key:'burst',at:clamp((v-1.5)/1.75,0,1),weight:.52}
+   }else if(v>.28){
+    const key=input.sprint&&v>=3.25?'run':'runFree'
+    astraFrame={key:!freeBody&&dist<.82&&v<2.8?'dribble':key,at:gait,weight:smoothstep(v,.28,.96)*.74}
+   }else astraFrame=undefined
+  }else astraFrame=undefined
+ }
  limbs.publish(true);if(trainingDuel)rivalLimbs?.publish(true)
  if(debug?.visible)debug.sample(ball,limbs,footJoints,loadedSide,struck, pad)
  // No positional assistance or ball tracking forces: the sphere rolls and rebounds independently.
@@ -814,7 +847,11 @@ function render(dt:number,alpha=1){
  focus.y=fluidView?T.MathUtils.damp(focus.y,lookY,9,dt):lookY
  const wantY=baseY+distance*.44
  eye.set(focus.x,fluidView&&dt<1?T.MathUtils.damp(eye.y,wantY,12,dt):wantY,focus.z+distance)
- astraSkin?.update()
+ const frame=astraFrame
+ if(frame&&(frame.key==='run'||frame.key==='runFree'||frame.key==='dribble')&&dt<1){
+  const phase=astraPhaseBefore+(frame.at-astraPhaseBefore+1)%1*alpha
+  astraSkin?.update({...frame,at:phase%1},dt)
+ }else astraSkin?.update(frame,dt)
  cam.position.copy(eye);cam.lookAt(focus.x,focus.y,focus.z);renderer.render(scene,cam)
  hudGap-=dt
  if(fluidView&&hudGap>0)return
@@ -829,11 +866,14 @@ let chest:T.Object3D
 async function start(){
  await R.init()
  const [, , master]=await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true),
-  params.get('skin')==='proxy'?Promise.resolve(undefined):loadAstraSkin(newYanis)])
+  params.get('skin')==='proxy'?Promise.resolve(undefined):loadAstraSkin(newYanis,latestAstra).catch(()=>latestAstra?loadAstraSkin(true):undefined)])
  setQuality('auto')
  actor=createActor(0,{skin:2,hair:2,number:10,training:true})
  scene.add(actor.root);footJoints=['left_foot','right_foot'].map(n=>actor.root.getObjectByName(n)!);poses.push(poseBuffer(actor.root));chest=actor.root.getObjectByName("chest")!
- if(master){astraSkin=bindAstra(actor,master,newYanis);canvas.dataset.actor='astra';canvas.dataset.rig=newYanis?'stp-humanoid-v1':'astra-v1'}
+ if(master){
+  const native=latestAstra&&master.animations.some(c=>c.name==='STP • Course inclinée')
+  astraSkin=bindAstra(actor,master,newYanis,native);canvas.dataset.actor='astra';canvas.dataset.rig=native?'stp-humanoid-v2.1':newYanis?'stp-humanoid-v1':'astra-v1'
+ }
  else canvas.dataset.actor='proxy'
  world=new R.World({x:0,y:-9.81,z:0});world.timestep=step;world.maxCcdSubsteps=4
  const wall=(x:number,y:number,z:number,a:number,b:number,c:number)=>{
@@ -895,6 +935,7 @@ async function start(){
     feintLean:shoulderFeint.pose.lean,feintBeats:shoulderFeint.pose.beat,feintReversals:shoulderFeint.pose.reversals,feintUnlock:shoulderFeint.pose.unlock,
     anchorYaw:vertical.pose.feet.map(f=>f.yaw),microPlant:vertical.pose.feet.map(f=>f.planted),
     microWeight:vertical.pose.weight,microPhase:vertical.pose.phase,ankles:astraSkin?.ankleGap()??[],bodyLoad:bodyStyle.pose.load,bodyShoulders:bodyStyle.pose.shoulders,camera:cam.position.toArray(),yaw:actor.root.rotation.y,step:closeStep.phase,footPlan:closeStep.count,astra:!!astraSkin,vx:player.vx,vz:player.vz}),
+   astraBank:()=>({clips:astraSkin?.clips,frame:astraFrame,rig:canvas.dataset.rig}),
    alignAstra:()=>{astraSkin?.update();return astraSkin?.ankleGap()??[]},
    visibleAnkles:()=>{astraSkin?.update();return astraSkin?.anklePositions()??[]},
    visibleFootHeadings:()=>{astraSkin?.update();return astraSkin?.footHeadings()??[]},
