@@ -1508,6 +1508,10 @@ async function start(){
      out.push({t:time,gap:lastGap,v:Math.hypot(player.vx,player.vz),by:ball.y,bv:Math.hypot(ball.vx,ball.vz),found:guardedLimbPose,guards:limbs.guards,pair,depth:Math.max(0,...currentDepth.map(d=>-d)),carrier:handover})
     }
     return {out,contacts:snapshot().contacts}},
+   impactAudit:(frames:number,input:Input)=>{const out=[];let n=events.length
+    for(let i=0;i<frames;i++){tick(input);if(events.length!==n){n=events.length;render(step);const e=events.at(-1)!;
+     out.push({side:e.side,surface:e.surface,proxy:e.bootGap,visible:astraSkin?.touchGap(ballMesh.position,e.side),time:e.time})}}
+    return out},
    visibleAnkles:()=>{astraSkin?.update();return astraSkin?.anklePositions()??[]},
    visibleFootHeadings:()=>{astraSkin?.update();return astraSkin?.footHeadings()??[]},
    visibleLegs:()=>{astraSkin?.update();return {ankles:astraSkin?.anklePositions()??[],knees:astraSkin?.kneePositions()??[]}},
