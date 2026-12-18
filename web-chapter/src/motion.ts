@@ -183,7 +183,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   info.training=frame?.training
   info.workshopPose=frame?.workshopPose
   info.adaptive=tweak
-  info.microPose=frame?.contact?undefined:frame?.microPose
+  info.microPose=frame?.contact&&!frame.contact.microTurn?undefined:frame?.microPose
   if(info.microPose){
    const mp=info.microPose
    hips.position.x+=mp.load*.034

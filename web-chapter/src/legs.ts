@@ -25,6 +25,7 @@ export class SupportLeg {
  private plant=new Vector3()
  private plantYaw=new Quaternion()
  private planted=false
+ private solvedYaw=new Quaternion()
  private A:number
  private B:number
  world=new Vector3()
@@ -57,13 +58,16 @@ export class SupportLeg {
   const stationary=!running&&gesture<.25
   const grounded=!!input.ball&&(stationary||((running&&t<stance)&&gesture<.56))
   let pin=stationary?1:1-smoothstep(t,stance*.60,stance)
-  const support=input.training&&input.contact&&input.contact.side!==side&&(input.contact.pivot||input.contact.surface==='inside'||input.contact.surface==='sole'||!!input.contact.cut)
+  const support=input.training&&input.contact&&input.contact.side!==side&&(input.contact.microTurn||input.contact.pivot||input.contact.surface==='inside'||input.contact.surface==='sole'||!!input.contact.cut)
   if(support){
    if(!this.planted){
     const cut=input.contact!.cut
     const width=cut?.19+.068*(1-smoothstep(input.forward,1.3,4)):.15
     this.plant.set(side*width,.081,cut?clamp(.065*input.forward,.06,.24):.10).applyMatrix4(model.matrixWorld)
-    this.plantYaw.setFromRotationMatrix(model.matrixWorld)
+    if(input.contact!.microTurn&&this.world.lengthSq()>1e-5){
+     this.plant.copy(this.world);this.plant.y=.081
+     this.plantYaw.copy(this.solvedYaw)
+    }else this.plantYaw.setFromRotationMatrix(model.matrixWorld)
     this.planted=true
    }
    ankle.copy(this.plant).applyMatrix4(input.inverse)
@@ -115,7 +119,17 @@ export class SupportLeg {
   const stepTarget=input.stepTarget
   const micro=input.microPose
   const microFoot=micro?.feet[side===1?0:1]
-  if(micro&&microFoot){
+  if(micro&&microFoot&&precise?.microTurn&&precise.side===side){
+   // Fade the strike in from the actual low-step pose, not from an unseen
+   // full walking swing. Both the approach and the release share this base.
+   ankle.set(microFoot.x,microFoot.y,microFoot.z).applyMatrix4(input.inverse)
+   const range=Math.hypot(ankle.x,ankle.z)
+   const load=micro.weight*(1-smoothstep(range,.37,.53))
+   target.lerp(ankle,load)
+   fixedFoot.setFromRotationMatrix(input.inverse).multiply(aim.setFromAxisAngle(up,microFoot.yaw))
+   footQ.slerp(fixedFoot,load)
+  }
+  if(micro&&microFoot&&!precise?.microTurn){
    // A planted foot is owned by its world anchor, not by hips or authored
    // swing rotations. The swing boot lifts on its own short vertical arc.
    ankle.set(microFoot.x,microFoot.y,microFoot.z).applyMatrix4(input.inverse)
@@ -159,11 +173,19 @@ export class SupportLeg {
    if(precise.surface==='inside'&&!precise.pivot){
     // Open the knee on approach, sweep across after contact. Preserve the impact pose.
     const sweep=precise.sweep??0
-    ankle.x+=side*(sweep>0?.14:.082)*sweep
-    ankle.y+=Math.abs(sweep)*.055
-    ankle.z-=Math.max(0,sweep)*.11
+    const compact=precise.microTurn?.26:1
+    ankle.x+=side*(sweep>0?.14:.082)*sweep*compact
+    ankle.y+=Math.abs(sweep)*.055*compact
+    ankle.z-=Math.max(0,sweep)*.11*compact
    }
    if(outside)ankle.y+=Math.max(0,1-precise.weight)*outside*.020
+   if(precise.landing){
+    const landing=precise.landing
+    centre.set(landing.x,.081,landing.z).applyMatrix4(input.inverse)
+    ankle.lerp(centre,landing.blend)
+    fixedFoot.setFromRotationMatrix(input.inverse).multiply(q.setFromAxisAngle(up,landing.yaw))
+    aim.slerp(fixedFoot,landing.blend)
+   }
    target.lerp(ankle,precise.weight)
    footQ.slerp(aim,aimWeight)
    if(aimWeight>.2){this.locked=false;this.support=false}
@@ -292,6 +314,7 @@ export class SupportLeg {
   shin.quaternion.copy(thighQ).invert().multiply(shinQ)
   foot.quaternion.copy(shinQ).invert().multiply(footQ)
   this.world.copy(target).applyMatrix4(model.matrixWorld)
+  this.solvedYaw.setFromRotationMatrix(model.matrixWorld).multiply(footQ)
  }
  reset(){this.locked=this.planted=this.support=false}
 }

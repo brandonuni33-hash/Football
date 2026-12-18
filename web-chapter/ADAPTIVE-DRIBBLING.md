@@ -279,3 +279,23 @@ touches en protection. La largeur de conduite lente et les vitesses de
 locomotion ne sont pas recalibrées. Comparaison `?cheville=avant`.
 `HOME=/tmp node tests/outside-boot.mjs` mesure la rotation du pied visible avant
 et à l'impact, les deux pieds, une course et des crochets intérieurs.
+
+### Petits arcs et sprint
+Sous 25 % d'inclinaison, le changement de direction analogique active une
+courte fenêtre d'appuis bas. Un pied porteur conserve son appui pendant la
+touche. Le ballon doit être à portée, les tentatives sont espacées, et la
+surface est choisie par le sens de rotation relatif au pied disponible (on
+choisit le pied côté ballon). Sans contact, le ballon ne change pas de
+trajectoire sur commande. Pas d'interaction intentionnelle pendant Toucher
+fin. Le sprint utilise également l'extérieur une fois le ballon sur son côté,
+sans modifier la vitesse de course ni la puissance des poussées de sprint.
+
+`?virage=avant` rétablit l'ancienne conduite pour comparaison.
+`HOME=/tmp node tests/micro-turn-carry.mjs` couvre les arcs et cercles à très
+faible inclinaison, les deux sens, les contacts, Toucher fin et le sprint.
+
+Après une touche dans un petit arc, le pied frappeur vise une pose distincte
+de l'appui porteur : côté extérieur du ballon pour un intérieur, côté appui
+pour un extérieur. La pose est limitée par la largeur de la stance et fixée
+dans le référentiel du terrain au contact. Si le placement ne paraît pas
+accessible, on attend la prochaine fenêtre plutôt que de croiser les jambes.

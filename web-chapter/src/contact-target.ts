@@ -3,7 +3,8 @@ import {Vector3} from 'three'
 export type Surface = 'laces'|'inside'|'outside'|'sole'
 export type Side=1|-1
 export const BALL_RADIUS=.115
-export type ContactTarget={receive?:ReceiveGesture,sweep?:number,outsideTouch?:number,cut:number,pivot:boolean,side:Side,surface:Surface,weight:number,x:number,y:number,z:number,yaw:number}
+export type StepLanding={x:number;z:number;yaw:number;blend:number}
+export type ContactTarget={landing?:StepLanding,receive?:ReceiveGesture,sweep?:number,outsideTouch?:number,microTurn?:boolean,cut:number,pivot:boolean,side:Side,surface:Surface,weight:number,x:number,y:number,z:number,yaw:number}
 // Contact points in the unmirrored boot's local coordinates (metres).
 export function bootSurface(side:Side,surface:Surface){
  switch(surface){
