@@ -1,3 +1,4 @@
+import type {Mark,Isolation} from './lab-profiler'
 import {Group, Object3D, Quaternion, SkinnedMesh, Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -121,7 +122,8 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    l.foot.parent!.getWorldQuaternion(inv).invert()
    l.foot.quaternion.copy(inv).multiply(restFoot).normalize()
  }
- return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3){
+ return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3,measure?:Mark,mode:Isolation='normal'){
+  const retargetAt=measure?.start()??-1
   wrap.position.copy(root.position);wrap.quaternion.copy(root.quaternion);wrap.scale.copy(root.scale)
   // World-space IK below updates only the chains it reads. Do not
   // traverse every bone with the stale pose before retargeting.
@@ -132,9 +134,11 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    if(key.endsWith('upper_arm'))q.multiply(armAdjust[key.startsWith('left')?0:1])
    b.quaternion.copy(left).multiply(q).multiply(right).normalize()
   }
+  measure?.end('retarget',retargetAt)
+  const ikAt=measure?.start()??-1
   // Bring the visible ankle to the physical Lab ankle. Preserve the target's
   // native thigh/shin lengths and boot rotation, even in a short held pivot.
-  for(const l of legs){
+  if(mode!=='no-ik')for(const l of legs){
    l.srcFoot.getWorldPosition(goal)
    fitLeg(l,goal)
   }
@@ -145,7 +149,12 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    adjust.set(0,adjust.y,0,adjust.w).normalize()
    c.twist.quaternion.copy(c.t0).multiply(offsetQ.identity().slerp(adjust,.55))
   }
-  if(dt>0)performance?.apply(frame,dt)
+  measure?.end('ik',ikAt)
+  const animAt=measure?.start()??-1
+  if(dt>0&&mode!=='no-anim')performance?.apply(frame,dt)
+  measure?.end('astraAnimation',animAt)
+  const solesAt=measure?.start()??-1
+  if(mode==='no-soles')return
   let floor=.002
   for(const {foot,points} of soles){
    foot.updateWorldMatrix(true,false)
@@ -155,7 +164,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
   dst.position.y+=Math.min(.034,.002-floor)
   // The retargeted leather has a slightly different envelope from the
   // simulation boot. Correct visibly buried studs, not the ball or physics.
-  if(ball&&ball.y<.31&&wrap.position.distanceToSquared(ball)<.68){
+  if(mode!=='no-ik'&&ball&&ball.y<.31&&wrap.position.distanceToSquared(ball)<.68){
    for(let i=0;i<legs.length;i++){
     const l=legs[i],shoe=soles[i]
     for(let iter=0;iter<2;iter++){
@@ -177,6 +186,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
     }
    }
   }
+  measure?.end('astraShoe',solesAt)
  },shoeSeparation(ball:Vector3){
   let bound=Infinity
   for(const {foot,points} of soles){

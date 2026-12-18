@@ -19,6 +19,7 @@ import {bindAstra,loadAstraSkin} from './astra-skin'
 import {LimbColliders,configureLimbCollisionGroups} from './limb-colliders'
 import {createLabBallMaterial} from './lab-ball-surface'
 import {LabPacing,driveLabSteps} from './lab-pacing'
+import {LabProfiler,attachProfiler,type Isolation} from './lab-profiler'
 import {poseBuffer} from './pose-buffer'
 import {Shoulder} from './shoulder'
 import {Duel} from './duel'
@@ -82,6 +83,9 @@ const scene=new T.Scene()
 const cam=new T.PerspectiveCamera(42,1,.05,180)
 const renderer=new T.WebGLRenderer({canvas,antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'})
 renderer.outputColorSpace=T.SRGBColorSpace
+const profiler=params.get('profil')==='1'?new LabProfiler(renderer.getContext() as WebGL2RenderingContext):undefined
+const emptyScene=profiler?new T.Scene():undefined
+let profileMode:Isolation='normal',profileHud:((fps:number)=>void)|undefined
 const mobile=matchMedia('(pointer:coarse)').matches
 const legacyBody=params.get('locomotion')==='v3'
 const heading=new BodySteering(),closeStep=new CloseStep()
@@ -286,11 +290,17 @@ function reset(){
  render(1)
 }
 function tick(input:Input){
+ if(profileMode==='no-tick')return
+ if(profileMode==='no-dribble')input=profileNeutral
 
  time+=step;cooldown=Math.max(0,cooldown-step)
  actionBallPrevious.set(ball.x,ball.y,ball.z)
  const beforeBallX=ball.vx,beforeBallY=ball.vy,beforeBallZ=ball.vz
- world.step();syncBall()
+ const rapierAt=profiler?.start()??-1
+ if(profileMode!=='no-rapier')world.step()
+ profiler?.end('rapier',rapierAt)
+ syncBall()
+ const driveAt=profiler?.start()??-1
  if((sweepFineBoot||sweepCloseBoot)&&limbs.bootContact(ballCollider)){
   // Do not turn the IK foot's swept speed into a kick. Limit only the
   // extra velocity from a real boot manifold; no impulse without contact.
@@ -945,9 +955,15 @@ function tick(input:Input){
  astraPhaseBefore=actor.gaitPhase?.()??0
  const request=plan?.strike?(plan.strike.startsWith('pass')?'pass':'shoot'):defending&&defending.action!=='none'&&defending.action!=='jockey'?'tackle':shielding?'shield':v>.1?'run':'idle'
  const poseTime=plan?.strike?plan.age:defending?.age??shieldTime
+ const driveMs=driveAt<0?0:performance.now()-driveAt
+ const locomotionAt=profiler?.start()??-1
  actor.update(step,v,request,0,poseTime,{player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,fineAccent:phrasing,fineGuard:fineStanding,preserveFoot:plantGuard&&freeBody,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
+ profiler?.end('locomotion',locomotionAt)
  loadedSide=actor.supportSide?.()??0
+ const matrixAt=profiler?.start()??-1
  snap=false;actor.root.updateMatrixWorld(true)
+ profiler?.end('contactMatrices',matrixAt)
+ const contactAt=profiler?.start()??-1
  let struck=false
  if(!freeBody&&plan&&!plan.hit&&ct&&ct.weight>.90){
   const {pad:local,normal:axis}=bootSurface(plan.side,plan.surface)
@@ -1157,7 +1173,10 @@ function tick(input:Input){
  }
  sweepFineBoot=fineZone>.07&&handover==='player'&&dist<.43&&speedBall<.66
  sweepCloseBoot=ballFirst&&!freeBody&&!plan&&!ct&&coupled>.55&&ball.y<.17&&dist<.36&&v>.075&&speedBall<.88
- limbs.publish(true,sweepFineBoot||sweepCloseBoot,leanFrame);if(trainingDuel)rivalLimbs?.publish(true)
+ if(contactAt>=0)profiler?.add('dribbleEtContact',driveMs+performance.now()-contactAt)
+ const collidersAt=profiler?.start()??-1
+ if(profileMode!=='no-colliders'){limbs.publish(true,sweepFineBoot||sweepCloseBoot,leanFrame);if(trainingDuel)rivalLimbs?.publish(true)}
+ profiler?.end('rapierColliders',collidersAt)
  if(debug?.visible)debug.sample(ball,limbs,footJoints,loadedSide,struck, pad)
  // No positional assistance or ball tracking forces: the sphere rolls and rebounds independently.
  const bvel=body.linvel()
@@ -1180,6 +1199,7 @@ const traceForward=new T.Vector3()
 const realtimeTrace=params.has('trace')&&practice?[] as Array<{at:number;yaw:number;depth:number;vx:number;vz:number;neutral:boolean;x:number;z:number}>:null
 const previousBall=new T.Vector3(),lead=new T.Vector3()
 let ballReady=false,hudGap=0
+const profileNeutral:Input={x:0,z:0}
 function render(dt:number,alpha=1){
  const p=actor.root.position
  ballMesh.position.set(ball.x,ball.y,ball.z).lerp(previous,1-alpha)
@@ -1231,13 +1251,22 @@ function render(dt:number,alpha=1){
  const wantY=baseY+distance*.44
  eye.set(focus.x,fluidView&&dt<1?T.MathUtils.damp(eye.y,wantY,12,dt):wantY,focus.z+distance)
  const frame=astraFrame
- if(frame&&(frame.key==='run'||frame.key==='runFree'||frame.key==='dribble')&&dt<1){
-  const phase=astraPhaseBefore+(frame.at-astraPhaseBefore+1)%1*alpha
-  astraSkin?.update({...frame,at:phase%1},dt,ballFirst?center:undefined)
- }else astraSkin?.update(frame,dt,ballFirst?center:undefined)
- cam.position.copy(eye);cam.lookAt(focus.x,focus.y,focus.z);renderer.render(scene,cam)
+ if(profileMode!=='proxy'){
+  if(frame&&(frame.key==='run'||frame.key==='runFree'||frame.key==='dribble')&&dt<1){
+   const phase=astraPhaseBefore+(frame.at-astraPhaseBefore+1)%1*alpha
+   astraSkin?.update({...frame,at:phase%1},dt,ballFirst?center:undefined,profiler,profileMode)
+  }else astraSkin?.update(frame,dt,ballFirst?center:undefined,profiler,profileMode)
+ }
+ cam.position.copy(eye);cam.lookAt(focus.x,focus.y,focus.z)
+ if(profileMode!=='no-webgl'){
+  const webglAt=profiler?.start()??-1
+  profiler?.gpuStart()
+  renderer.render(profileMode==='no-scene'&&emptyScene?emptyScene:scene,cam)
+  profiler?.gpuEnd();profiler?.end('webglSubmit',webglAt)
+ }
  hudGap-=dt
- if(fluidView&&hudGap>0)return
+ if(profileMode==='no-hud'||fluidView&&hudGap>0)return
+ const hudAt=profiler?.start()??-1
  hudGap=.095
  const v=Math.hypot(player.vx,player.vz)
  const gapText=lastGap.toFixed(2).replace('.',',')+' m'
@@ -1246,6 +1275,7 @@ function render(dt:number,alpha=1){
  controls.showFineCount(timing?fineSession.remaining:0)
  const pace=timing?'Toucher fin · '+fineSession.remaining+' appui'+(fineSession.remaining===1?'':'s')+(detailView&&firstFineSupport?(firstFineSupport===1?' →':' ←'):''):zoneControl>.14&&handover==='player'?'Porteur · contrôle serré':gripNow>.67||plan?.tight&&plan.tight>.67?'Pied fort':bodyStyle.held&&v>.34?'Corps libre':shielding?'Protection':v<.065?(cadenceUpdate&&finesse>.35&&lastGap<.86?'Appuis sur place':'Arrêt'):finesse>.35?'Toucher fin':v<.68&&adaptive&&!receiveMode?'Micro-appuis':v<1.6?'Marche':v<2.8?'Trot':v<4.2?'Course':'Sprint'
  if($('pace').textContent!==pace)$('pace').textContent=pace
+ profiler?.end('hud',hudAt)
 }
 let chest:T.Object3D
 async function start(){
@@ -1339,28 +1369,59 @@ async function start(){
   if(!realtimeTrace)return
   Object.assign(window,{__renderTrace:realtimeTrace})
  }
+ if(profiler){
+  const proxyMeshes:T.SkinnedMesh[]=[]
+  if(astraSkin)actor.root.traverse(o=>{if(o instanceof T.SkinnedMesh)proxyMeshes.push(o)})
+  const selection=select('lab-workshop')
+  const change=(mode:Isolation)=>{
+   profileMode=mode
+   if(astraSkin)astraSkin.root.visible=mode!=='proxy'
+   for(const mesh of proxyMeshes)mesh.visible=mode==='proxy'
+   // Reload before treating a diagnostic scene as a normal match.
+   reset()
+  }
+  profileHud=attachProfiler(profiler,()=>profiler.report({quality,scale,workshop:selection.value,
+   width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),change)
+  window.addEventListener('pointermove',ev=>{
+   if(!profiler.active||!(ev.target instanceof Element)||!ev.target.closest('#lab-pad')||ev.timeStamp<=0)return
+   const age=performance.now()-ev.timeStamp
+   if(age>=0&&age<250)profiler.add('pointer',age)
+  })
+  Object.assign(window,{__profile:{begin:(seconds=600,mode:Isolation='normal')=>{change(mode);profiler.restart(mode,seconds)},
+   read:()=>profiler.report({quality,width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles})}})
+ }
  let prev=performance.now(),accum=0,elapsed=0,frames=0,shown=0,renderAt=-Infinity,lowWindows=0,misses=0
  let frameInput:Input={x:0,z:0}
  let halfCadenceFrames=0,quietHalfFrames=0
  const tickSamples:number[]=[],drawSamples:number[]=[]
  const p95=(v:number[])=>v.sort((a,b)=>a-b)[Math.max(0,Math.ceil(v.length*.95)-1)]??0
+  const sampleLive=()=>{
+   const at=profiler?.start()??-1
+   const result=profileMode==='no-input'?profileNeutral:controls.sample(!receiveMode)
+   profiler?.end('input',at)
+   return result
+  }
  function animate(now:number){
   const wall=clamp((now-prev)/1000,0,.33);prev=now
-  if(document.hidden){accum=elapsed=frames=shown=misses=halfCadenceFrames=quietHalfFrames=0;renderAt=now;requestAnimationFrame(animate);return}
+  if(document.hidden){profiler?.interrupt();accum=elapsed=frames=shown=misses=halfCadenceFrames=quietHalfFrames=0;renderAt=now;requestAnimationFrame(animate);return}
+  profiler?.onRaf(now)
+  const cpuAt=profiler?.start()??-1
+  const simAt=profiler?.start()??-1
   // At normal refresh the simulation still steps at 60 Hz. Do not spend a
   // second processing a tab/background stall or start a self-amplifying backlog.
   accum=Math.min(accum+wall*slow,step*4)
   const activePoses=fluidView&&!trainingDuel?1:poses.length
-  if(!fluidView)frameInput=controls.sample(!receiveMode)
+  if(!fluidView)frameInput=sampleLive()
   const candidateHalf=mobileFlow&&!autoBefore&&wall>=.0305&&wall<=.0367
   const tickAt=perfDiag||candidateHalf?performance.now():0
-  accum=driveLabSteps(accum,step,()=>fluidView?controls.sample(!receiveMode):frameInput,input=>{
+  accum=driveLabSteps(accum,step,()=>fluidView?sampleLive():frameInput,input=>{
    frameInput=input
    previous.set(ball.x,ball.y,ball.z)
    for(let i=0;i<activePoses;i++)poses[i].save()
    tick(input)
   })
   if(perfDiag)tickSamples.push(performance.now()-tickAt)
+  profiler?.end('simulation',simAt)
   // Restore delivery on each display callback, as in the early fluid build.
   // The old interval divided fast callback streams by two (110 Hz -> 55).
   // Keep the old gate only for a controlled comparison on the same handset.
@@ -1369,15 +1430,20 @@ async function start(){
   if((now-renderAt)/1000>=minInterval){
    const drawAt=perfDiag?performance.now():0
    const visualDt=clamp((now-renderAt)/1000,0,.10),alpha=accum/step
+   const prepAt=profiler?.start()??-1
    for(let i=0;i<activePoses;i++)poses[i].display(alpha)
+   const prepMs=prepAt<0?0:performance.now()-prepAt
+   if(profileMode!=='no-webgl')profiler?.onFrame(now)
    render(visualDt,alpha)
-   if(realtimeTrace){
+   if(realtimeTrace&&profileMode!=='no-webgl'){
     traceForward.set(0,0,1).applyQuaternion(actor.root.quaternion)
     if(realtimeTrace.length>=420)realtimeTrace.shift()
     realtimeTrace.push({at:now,yaw:Math.atan2(traceForward.x,traceForward.z),depth:traceForward.z,
      vx:player.vx,vz:player.vz,neutral:Math.hypot(frameInput.x,frameInput.z)<.06,x:player.x,z:player.z})
    }
+   const restoreAt=profiler?.start()??-1
    for(let i=0;i<activePoses;i++)poses[i].restore()
+   if(restoreAt>=0)profiler?.add('poseInterpolation',prepMs+performance.now()-restoreAt)
    if(perfDiag)drawSamples.push(performance.now()-drawAt)
    renderAt=now;shown++
   }
@@ -1393,7 +1459,8 @@ async function start(){
    $('fps').textContent=shownFps+' i/s'+(perfDiag?
     ` · écran ${Math.round(fps)} · étape ${p95(tickSamples).toFixed(1)} ms · rendu CPU ${p95(drawSamples).toFixed(1)} ms`:'')
    tickSamples.length=drawSamples.length=0
-   if(fluidView&&quality!=='sharp'){
+   profileHud?.(shownFps)
+   if(fluidView&&quality!=='sharp'&&!profiler){
     const next=pacing.observe(fps,misses/frames,mobileFlow,quietHalfRate)
     if(next!==scale){
      scale=next
@@ -1408,13 +1475,14 @@ async function start(){
      }
      resize()
     }
-   }else if(quality!=='sharp'){
+   }else if(!profiler&&quality!=='sharp'){
     lowWindows=fps<38?lowWindows+1:Math.max(0,lowWindows-1)
     if(quality==='auto'&&!autoEconomy&&fps<46){autoEconomy=true;setQuality('auto')}
     else if(fps<44&&scale>.67){scale=Math.max(.65,scale-.14);resize()}
    }
    elapsed=frames=shown=misses=0
   }
+  profiler?.end('cpu',cpuAt)
   requestAnimationFrame(animate)
  }
  requestAnimationFrame(animate)

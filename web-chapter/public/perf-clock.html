@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>STP · Horloge du navigateur</title>
+<style>body{background:#121b28;color:#fff;font:17px system-ui;margin:32px;max-width:45ch}button{padding:10px 14px;font:inherit}output{display:block;font-variant-numeric:tabular-nums;margin:18px 0}</style></head>
+<body><h1>Horloge du navigateur</h1><p>Ce test ne charge ni Three.js, ni jeu, ni GPU WebGL. Lance-le ici, puis ouvre cette même page dans Safari et recommence.</p><button id="run">Mesurer 10 secondes</button><output id="data">Prêt.</output>
+<script>
+const button=document.querySelector('#run'),ui=document.querySelector('#data')
+button.onclick=()=>{
+ button.disabled=true
+ let start=0,prev=0;const frames=[]
+ ui.textContent='Mesure… Garde cette page au premier plan.'
+ const next=(now)=>{
+  if(document.hidden){ui.textContent='Mesure interrompue : page passée en arrière-plan.';button.disabled=false;return}
+  if(!start)start=now
+  if(prev&&now>prev)frames.push(now-prev)
+  prev=now
+  if(now-start<1e4){requestAnimationFrame(next);return}
+  const a=frames.sort((x,y)=>x-y),p=q=>a[Math.ceil(a.length*q)-1]
+  ui.textContent=`${(1000*a.length/(now-start)).toFixed(1)} rappels/s · médiane ${p(.5).toFixed(1)} ms · p95 ${p(.95).toFixed(1)} ms.`
+  button.disabled=false
+ }
+ requestAnimationFrame(next)
+}
+</script></body></html>
