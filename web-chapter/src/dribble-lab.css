@@ -136,3 +136,12 @@
 @media(max-height:500px){#lab-pad.dual-active~#tip{max-width:37%;left:44%;font-size:10px}}
 .stp-technical[data-remaining]::after{content:attr(data-remaining);position:absolute;top:-3px;right:-2px;border-radius:50%;background:#ffcf77;color:#1b1712;width:20px;height:20px;display:grid;place-items:center;font:bold 12px system-ui;pointer-events:none}
 #stp-dual-panel select{background:#242d3b;color:white;border:1px solid #778297;border-radius:6px;min-height:34px;padding:4px 8px}
+
+#contact-lab-panel{position:fixed;z-index:5;right:max(.65rem,env(safe-area-inset-right));top:3.85rem;max-width:min(23rem,53vw);padding:.5rem .65rem;background:#111b24e8;color:#fafafa;border:1px solid #446273;border-radius:.6rem;font-size:.81rem;box-shadow:0 6px 15px #0005}
+#contact-lab-panel header{position:static;padding:0;background:none;display:flex;gap:.45rem;align-items:center;font-size:.75rem;line-height:1.2}
+#contact-run{color:#abccd7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#contact-lab-panel .contact-tools{margin-top:.3rem;display:flex;gap:.25rem;flex-wrap:wrap}
+#contact-lab-panel button,#contact-lab-panel select{min-height:26px;font-size:.74rem;max-width:100%;padding:.17rem .4rem}
+#contact-lab-panel button[aria-pressed=true]{background:#12645b;color:white}
+#contact-legend{display:block;color:#b9d1da;font-size:.66rem;margin-top:.32rem;line-height:1.2}
+#contact-legend[hidden]{display:none}

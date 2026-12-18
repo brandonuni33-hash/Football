@@ -1,3 +1,4 @@
+import {BOOT_CORE,bootFrame} from './contact-foundation'
 import R from '@dimforge/rapier3d-compat'
 import { Object3D, Quaternion, Vector3 } from 'three'
 import type { Side } from './contact-target'
@@ -33,8 +34,6 @@ const up=new Vector3(0,1,0)
 const still=new Vector3()
 // Convex radius included gives half width .048, sole -.076 and toe .175.
 // Each is just inside the corresponding authored bootSurface control point.
-const BOOT_CENTER=new Vector3(0,-.033,.063)
-const BOOT_CORE = [.032,.027,.096,.016] as const
 const CAPSULE_RADIUS = {shin:.043,thigh:.058} as const
 
 /** Six solid kinematic shapes fixed to the posed joints of one actor.
@@ -102,8 +101,7 @@ export class LimbColliders {
       if(part==='boot'){
         // Decompose removes the reflective axis from model rotations. A boot
         // is symmetric about local X and so mirrors without reversing its toe.
-        proximal.matrixWorld.decompose(this.a,this.q,this.scale)
-        this.a.copy(BOOT_CENTER).applyMatrix4(proximal.matrixWorld)
+        bootFrame(proximal.matrixWorld,this.a,this.q,this.scale)
       }else{
         this.a.setFromMatrixPosition(proximal.matrixWorld)
         this.b.setFromMatrixPosition(distal!.matrixWorld).sub(this.a)
@@ -158,6 +156,23 @@ export class LimbColliders {
     // In passive mode we still register a solid obstacle at every physics tick
     // without treating the IK pose placement as an uncontrolled kicking speed.
     this.sync(passive,sweepBoots,matricesReady,ball)
+  }
+  /** Geometry of the posed canonical shoe, with a precise comparison to the
+   * same shape registered in Rapier. A continuous translational cast covers
+   * the interval; endpoint pose supplies the current rotation. */
+  contactProof(side:Side,ball:R.Collider,previousBall:Vector3){
+    const boot=this.colliders.find(x=>x.side===side&&x.part==='boot')
+    if(!boot)return
+    bootFrame(boot.proximal.matrixWorld,this.a,this.q,this.scale)
+    const now=ball.translation(), rotation=ball.rotation()
+    const near=boot.shape.shape.contactShape(this.a,this.q,ball.shape,now,rotation,.013)
+    if(near&&near.distance<=.010)return {range:near.distance,toi:1,proof:'overlap' as const}
+    const from=boot.body.translation()
+    this.delta.copy(this.a).sub(from)
+    this.ballTravel.set(now.x-previousBall.x,now.y-previousBall.y,now.z-previousBall.z)
+    if(this.delta.lengthSq()>.0064)return // a large corrected pose is not a credible sweeping kick
+    const hit=boot.shape.shape.castShape(from,boot.body.rotation(),this.delta,ball.shape,previousBall,rotation,this.ballTravel,.004,1,false)
+    if(hit&&hit.time_of_impact>0&&hit.time_of_impact<=1)return {range:near?.distance??.013,toi:hit.time_of_impact,proof:'sweep' as const}
   }
   /** True only when the physical solver registered a boot impulse this tick. */
   bootContact(ball:R.Collider,allLimbs=false){

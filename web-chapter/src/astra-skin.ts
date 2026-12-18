@@ -243,7 +243,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    for(const p of points)bound=Math.min(bound,v.copy(p).applyMatrix4(foot.matrixWorld).distanceTo(ball)-.115)
   }
   return bound
- },touchGap(ball:Vector3,side:1|-1){return nearestShoe(side===1?0:1,ball)-.115},ankleGap(){
+ },touchPoint(ball:Vector3,side:1|-1,out:Vector3){nearestShoe(side===1?0:1,ball);return out.copy(closePoint)},touchGap(ball:Vector3,side:1|-1){return nearestShoe(side===1?0:1,ball)-.115},ankleGap(){
   return legs.map(l=>l.foot.getWorldPosition(v).distanceTo(l.srcFoot.getWorldPosition(goal)))
  },anklePositions(){
   return legs.map(l=>l.foot.getWorldPosition(v).toArray())
