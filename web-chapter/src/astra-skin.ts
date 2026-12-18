@@ -74,6 +74,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
   return {thigh,shin,foot,srcFoot:source.getObjectByName(side+'_foot')!,srcShin:source.getObjectByName(side+'_lower_leg')!,
    a:shin.position.length(),b:foot.position.length()}
  })
+ const closePoint=new Vector3(),escape=new Vector3(),samplePoint=new Vector3()
  const shownArms=['left_upper_arm','right_upper_arm'].map(key=>links.find(l=>l.key===key)!.b)
  // Astra's Humanoid bridge (31864d2): the corrective bones are applied
  // after transferring and solving the physical rig. No Studio clips run
@@ -102,23 +103,11 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
   o.parent!.getWorldQuaternion(inv).invert()
   o.quaternion.copy(inv).multiply(rotate).normalize()
  }
- return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0){
-  wrap.position.copy(root.position);wrap.quaternion.copy(root.quaternion);wrap.scale.copy(root.scale)
-  wrap.updateMatrixWorld(true)
-  dst.position.copy(baseHip).add(v.subVectors(src.position,ref))
-  for(const {a,b,left,right,key} of links){
-   q.copy(a.quaternion)
-   if(key.endsWith('upper_arm'))q.multiply(armAdjust[key.startsWith('left')?0:1])
-   b.quaternion.copy(left).multiply(q).multiply(right).normalize()
-  }
-  // Bring the visible ankle to the physical Lab ankle. Preserve the target's
-  // native thigh/shin lengths and boot rotation, even in a short held pivot.
-  for(const l of legs){
+ function fitLeg(l:(typeof legs)[number],goal:Vector3){
    l.thigh.getWorldPosition(hips);l.shin.getWorldPosition(knee)
-   l.srcFoot.getWorldPosition(goal)
    axis.subVectors(goal,hips)
    const n=axis.length()
-   if(n<.09)continue
+   if(n<.09)return
    axis.multiplyScalar(1/n)
    const d=Math.min(n,l.a+l.b-.003),a=(l.a*l.a-l.b*l.b+d*d)/(2*d)
    const h=Math.sqrt(Math.max(0,l.a*l.a-a*a))
@@ -131,6 +120,21 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    orient(l.shin,old.subVectors(actual,targetKnee),dir.subVectors(goal,targetKnee))
    l.foot.parent!.getWorldQuaternion(inv).invert()
    l.foot.quaternion.copy(inv).multiply(restFoot).normalize()
+ }
+ return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3){
+  wrap.position.copy(root.position);wrap.quaternion.copy(root.quaternion);wrap.scale.copy(root.scale)
+  wrap.updateMatrixWorld(true)
+  dst.position.copy(baseHip).add(v.subVectors(src.position,ref))
+  for(const {a,b,left,right,key} of links){
+   q.copy(a.quaternion)
+   if(key.endsWith('upper_arm'))q.multiply(armAdjust[key.startsWith('left')?0:1])
+   b.quaternion.copy(left).multiply(q).multiply(right).normalize()
+  }
+  // Bring the visible ankle to the physical Lab ankle. Preserve the target's
+  // native thigh/shin lengths and boot rotation, even in a short held pivot.
+  for(const l of legs){
+   l.srcFoot.getWorldPosition(goal)
+   fitLeg(l,goal)
   }
   for(const c of compensation){
    adjust.multiplyQuaternions(c.shinInv,c.shin.quaternion)
@@ -147,6 +151,36 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    for(const p of points)floor=Math.min(floor,p.x*m[1]+p.y*m[5]+p.z*m[9]+m[13])
   }
   dst.position.y+=Math.min(.034,.002-floor)
+  // The retargeted leather has a slightly different envelope from the
+  // simulation boot. Correct visibly buried studs, not the ball or physics.
+  if(ball&&ball.y<.31&&wrap.position.distanceToSquared(ball)<.68){
+   for(let i=0;i<legs.length;i++){
+    const l=legs[i],shoe=soles[i]
+    for(let iter=0;iter<2;iter++){
+     l.foot.getWorldPosition(goal)
+     if(goal.distanceToSquared(ball)>.127)break
+     let min=.112
+     for(const p of shoe.points){
+      const d=samplePoint.copy(p).applyMatrix4(l.foot.matrixWorld).distanceTo(ball)
+      if(d<min){min=d;closePoint.copy(samplePoint)}
+     }
+     if(min>=.112)break
+     escape.copy(closePoint).sub(ball)
+     if(escape.y<0)escape.y=0
+     if(escape.lengthSq()<.000039)escape.copy(goal).sub(ball).setY(0)
+     escape.normalize()
+     goal.addScaledVector(escape,Math.min(.020,(.114-min)*1.12))
+     fitLeg(l,goal)
+    }
+   }
+  }
+ },shoeSeparation(ball:Vector3){
+  let bound=Infinity
+  for(const {foot,points} of soles){
+   foot.updateWorldMatrix(true,false)
+   for(const p of points)bound=Math.min(bound,v.copy(p).applyMatrix4(foot.matrixWorld).distanceTo(ball)-.115)
+  }
+  return bound
  },ankleGap(){
   return legs.map(l=>l.foot.getWorldPosition(v).distanceTo(l.srcFoot.getWorldPosition(goal)))
  },anklePositions(){

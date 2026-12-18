@@ -71,5 +71,8 @@
 /* The count belongs to the thumb control, also in short landscape layouts. */
 #lab-pad .stp-buttons button[data-act=fine][data-remaining]{box-shadow:0 0 0 2px #ffd787}
 #lab-pad .stp-buttons button[data-act=fine][data-remaining]::after{content:attr(data-remaining);position:absolute;top:-.48em;right:-.38em;min-width:1.55em;height:1.55em;display:grid;place-items:center;border-radius:50%;background:#ffcf77;color:#1b1712;font:bold 13px/1 system-ui;pointer-events:none}
-#lab-pad[data-lab-mode=adaptive] .stp-stick::after{content:"";position:absolute;inset:42.5%;border:1px solid #ffd787ad;border-radius:50%;pointer-events:none}
-#lab-pad[data-lab-mode=adaptive] .stp-stick i{inset:44%;z-index:1;box-shadow:none}
+#lab-pad:is(:not([data-lab-mode]),[data-lab-mode=adaptive]) .stp-stick::after{content:"";position:absolute;inset:42.5%;border:1px solid #ffd787ad;border-radius:50%;pointer-events:none}
+#lab-pad:is(:not([data-lab-mode]),[data-lab-mode=adaptive]) .stp-stick i{inset:44%;z-index:1;box-shadow:none}
+/* A peripheral ground-speed cue, no blur over the rendered ball or shoes. */
+#ground-flow{position:fixed;inset:0;pointer-events:none;opacity:0;background:linear-gradient(103deg,transparent 4%,#e0e8e546 4.4%,transparent 5%,transparent 12%,#d1e6dc36 12.5%,transparent 13.2%),linear-gradient(77deg,transparent 86%,#d1e6dc36 87%,transparent 88%,transparent 94%,#f0f8e44e 95%,transparent 96%),radial-gradient(ellipse at 50% 41%,transparent 62%,#12283114 76%,#10263190 100%);mask-image:radial-gradient(ellipse at 50% 46%,transparent 62%,#000 100%);z-index:0}
+@media(prefers-reduced-motion:reduce){#ground-flow{display:none}}

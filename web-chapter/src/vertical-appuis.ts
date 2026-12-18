@@ -41,9 +41,10 @@ export class VerticalAppuis {
  // Restart only at the entrance to a distinct timed phrase, never when
  // changing direction inside it. Recapture the current soles, not idle feet.
  beginPhrase(){this.pose.phase=0;this.newBeat=true;this.wasVisible=false}
- sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0,turnAware=false,headingRate=0,stanceGuard=false,pivotFeet=false,wantedYaw=yaw,stepRate?:number,spread=0,firstSupport?:Side){
+ sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0,turnAware=false,headingRate=0,stanceGuard=false,pivotFeet=false,wantedYaw=yaw,stepRate?:number,spread=0,firstSupport?:Side,entryStride=false){
   const o=this.pose
-  const engage=clamp(amount)*(1-ease((Math.hypot(vx,vz)-.69)/.76))
+  const speedNow=Math.hypot(vx,vz)
+  const engage=clamp(amount)*(entryStride?1-.53*ease((speedNow-.78)/1.44):1-ease((speedNow-.69)/.76))
   const previous=o.weight
   o.weight=lerp(o.weight,engage,1-Math.exp(-dt*(engage>o.weight?21:15)))
   if(engage===0&&o.weight<.012)o.weight=0
@@ -106,7 +107,7 @@ export class VerticalAppuis {
      const separation=clamp((stanceGuard?.165:.142)-split,0,.108)
      tx+=c*side*separation;tz-=s*side*separation
      dx=tx-a.x;dz=tz-a.z
-     const max=stanceTooNarrow?.27:.038+Math.min(.185,speed*seconds*2.15)+.04*Math.abs(lead)
+     const max=stanceTooNarrow?(entryStride?.41:.27):.038+Math.min(entryStride?.34:.185,speed*seconds*2.15)+.04*Math.abs(lead)
      const limit=Math.min(1,max/Math.max(.001,Math.hypot(dx,dz)))
      dx*=limit;dz*=limit
      this.strideBend=stanceTooNarrow?.019:Math.min(.015,.033*Math.abs(lead))
@@ -159,7 +160,7 @@ export class VerticalAppuis {
    o.phase+=dt*rate*unstick
    if(o.phase>=1){
     if(this.wasVisible){a.x=stanceGuard?sw.x:this.endX;a.z=stanceGuard?sw.z:this.endZ;if(pivotFeet)a.yaw=this.endYaw}
-    if(o.weight>.5)o.beats++
+    if(o.weight>.5||entryStride&&o.weight>.29)o.beats++
     o.phase-=1
     o.swing=o.swing===1?-1:1
     this.newBeat=true
