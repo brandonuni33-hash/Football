@@ -34,7 +34,7 @@ export class VerticalAppuis {
  private newBeat=true
  private wasVisible=false
  reset(){this.pose.weight=this.pose.phase=this.pose.beats=this.pose.load=0;this.pose.swing=1;this.newBeat=true;this.wasVisible=false}
- sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number){
+ sample(dt:number,amount:number,brace:boolean,x:number,z:number,vx:number,vz:number,yaw:number,feet:readonly Position[],cadence:number,lift:number,release=0){
   const o=this.pose
   const engage=clamp(amount)*(1-ease((Math.hypot(vx,vz)-.69)/.76))
   const previous=o.weight
@@ -60,6 +60,9 @@ export class VerticalAppuis {
    this.newBeat=true
   }
   const rate=clamp(4.85*cadence,3.8,5.75)
+  // Reversal shortens the last part of the current landing, not its lift.
+  // Never teleport the phase, drag the support boot or skip the landing.
+  const unstick=1+.64*clamp(release)*ease((o.phase-.37)/.34)
   const i=o.swing===1?0:1, j=1-i
   const a=this.anchors[i],b=this.anchors[j],sw=o.feet[i],st=o.feet[j]
   if(this.newBeat&&o.weight>=.025){
@@ -94,7 +97,7 @@ export class VerticalAppuis {
   st.x=b.x;st.z=b.z;st.y=floor;st.yaw=b.yaw;st.planted=true
   o.load=lerp(o.load,-o.swing*(.42+.58*height)*o.weight,1-Math.exp(-dt*22))
   if(engage>.004||o.weight>.025||previous>.025){
-   o.phase+=dt*rate
+   o.phase+=dt*rate*unstick
    if(o.phase>=1){
     if(this.wasVisible){a.x=this.endX;a.z=this.endZ}
     if(o.weight>.5)o.beats++

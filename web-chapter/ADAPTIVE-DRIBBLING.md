@@ -115,3 +115,23 @@ suite adaptative ont un écart maximal de **12 mm** au point d’impact attendu.
   puis avec le ballon, sur le personnage Astra : déplacements dans les cinq
   directions, guidage du pied chargé, fondu analogique et contacts physiques.
   `HOME=/tmp node tests/vertical-appuis.mjs`.
+
+## V1.4 · Feinte d’épaule et sortie d’appui
+- Maintenir **Toucher fin** et donner un bref coup de stick de côté ou en
+  diagonale. L’épaule du côté annoncé descend et passe légèrement en avant ;
+  l’autre bras équilibre. Un retour du stick vers l’autre côté interrompt
+  le premier geste. Maintenir le même angle ne lance pas des feintes en boucle.
+- Le retour inverse accélère brièvement la **fin de la pose** du pied, puis
+  l'autre jambe se libère. L'appui chargé reste ancré, la phase n’est ni
+  sautée ni remise à zéro. Le joueur reste maître de la direction et du
+  relâchement. Aucun changement de la conduite ou de la physique du ballon.
+- Réglages : **Amplitude de la feinte d’épaule**, **Vivacité de l’épaule**,
+  et **Comparer la feinte V1.3** (`?feinte=v1.3`). Ralenti déjà disponible.
+- `ShoulderFeint` lit le stick, le cap et la vitesse : elle renvoie une pose
+  et une demande de libération courte. Ni le modeleur, ni ce module ne
+  déplacent le joueur ou la balle. Dans le test A/B, la ligne d’épaules
+  du modèle visible atteint environ **16° contre 2°** ; l’appui suivant se
+  libère un pas de simulation plus tôt. Ce sont des mesures d'un scénario
+  navigateur, pas une mesure de latence ou un test sur iPhone.
+- Rejouer : `HOME=/tmp node tests/shoulder-feint.mjs`,
+  `HOME=/tmp node tests/vertical-appuis.mjs`.

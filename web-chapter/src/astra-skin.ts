@@ -71,6 +71,7 @@ export function bindAstra(actor:Actor,base:Group){
   return {thigh,shin,foot,srcFoot:source.getObjectByName(side+'_foot')!,srcShin:source.getObjectByName(side+'_lower_leg')!,
    a:shin.position.length(),b:foot.position.length()}
  })
+ const shownArms=['left_upper_arm','right_upper_arm'].map(key=>links.find(l=>l.key===key)!.b)
  const armAdjust=[-.16,.16].map(x=>new Quaternion().setFromAxisAngle(zAxis,x))
  scene.updateMatrixWorld(true)
  mergeCompatible(scene)
@@ -126,5 +127,7 @@ export function bindAstra(actor:Actor,base:Group){
   return legs.map(l=>l.foot.getWorldPosition(v).distanceTo(l.srcFoot.getWorldPosition(goal)))
  },anklePositions(){
   return legs.map(l=>l.foot.getWorldPosition(v).toArray())
+ },shoulderPositions(){
+  return shownArms.map(a=>a.getWorldPosition(v).toArray())
  }}
 }
