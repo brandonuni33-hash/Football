@@ -51,15 +51,15 @@ export class CityHud {
   this.modal.querySelector('p')!.textContent='Bleus   '+score.join(' – ')+'   Rouges'
   this.modal.querySelector('button')!.textContent=cta
  }
- update(score:number[],remaining:number,attack:boolean,owner:boolean){
-  const sec=Math.max(0,Math.ceil(remaining-1e-8)),label=attack?owner?'Yanis  ·  Attaque →':'Bleus  ·  Attaque →':'← Défense'
+ update(score:number[],remaining:number,attack:boolean,owner:boolean,receiver?:string){
+  const sec=Math.max(0,Math.ceil(remaining-1e-8)),label=receiver?'Passe → '+receiver:attack?owner?'Yanis  ·  Attaque →':'Bleus  ·  Attaque →':'← Défense'
   if(sec===this.second&&score[0]===this.home&&score[1]===this.away&&label===this.possession)return
   this.second=sec;this.home=score[0];this.away=score[1];this.possession=label
   this.board.textContent=score.join(' – ')
   this.clock.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')
   this.label.textContent=label
  }
- map(players:Player[],b:GripBall,keepers:readonly {player:Player}[]=[],pressing=-1){
+ map(players:Player[],b:GripBall,keepers:readonly {player:Player}[]=[],pressing=-1,receiver=-1){
   const now=performance.now()
   if(now-this.lastDraw<80)return
   this.lastDraw=now
@@ -70,7 +70,7 @@ export class CityHud {
    c.fillStyle=color;c.beginPath();c.arc(112+x*6.66,57+z*6.5,r,0,2*Math.PI);c.fill()
   }
   for(const p of players){
-   if(p.id===pressing)dot(p.x,p.z,8,'#fff')
+   if(p.id===pressing||p.id===receiver)dot(p.x,p.z,8,'#fff')
    dot(p.x,p.z,p.id?5:7,!p.id?'#c9ff56':p.team?'#ff785f':'#65c5ff')
   }
   for(const {player:p} of keepers){

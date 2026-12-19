@@ -1,3 +1,5 @@
+import {citySteering} from './city-steering'
+import {cityPassPace} from './city-receiver'
 import type {CityMatch} from './city-match'
 import {masteryTouch,masteryBlend,masteryApproach,type MasteryMode,type GroundPoint} from './ball-mastery'
 import {ContinuityBlend} from './movement-continuity'
@@ -320,7 +322,7 @@ let workshop:LabControlsMode='adaptive',rollSpin=0,flight=null as {kind:AerialKi
 let airSerial=0,airMemo=new T.Vector3(),airMemoSerial=-1
 let gripNow=0,labAction:null|{kind:string;time:number;vx:number;vy:number;vz:number;spin?:number;error?:number}=null
 const actionBallPrevious=new T.Vector3(),aerialSurface=new T.Vector3()
-type Plan={ticket?:TouchTicket;walk?:boolean;secureWalk?:boolean;possession?:boolean;microTurn?:boolean;landing?:{x:number;z:number;yaw:number};carryLane?:Side;tight?:number;strike?:StrikeStyle;defense?:DefenseContact;resume?:boolean;adaptive?:boolean;receive?:ReceiveGesture,cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
+type Plan={receiver?:number;ticket?:TouchTicket;walk?:boolean;secureWalk?:boolean;possession?:boolean;microTurn?:boolean;landing?:{x:number;z:number;yaw:number};carryLane?:Side;tight?:number;strike?:StrikeStyle;defense?:DefenseContact;resume?:boolean;adaptive?:boolean;receive?:ReceiveGesture,cut:number,pivot:boolean,side:Side,surface:Surface,age:number,hold:number,hit:boolean,yaw:number,point:T.Vector3,dirX:number,dirZ:number}
 type Hit={bodyLateral?:number;requestX?:number;requestZ?:number;exitDir?:{x:number;z:number};action?:string;intentionalFine?:boolean;exit?:number;pivot:boolean,time:number,side:Side,surface:Surface,error:number,alignment:number,bootGap?:number,gap:number,speed:number,deltaV:number}
 const events:Hit[]=[]
 let actor:ReturnType<typeof createActor>, world:R.World, body:R.RigidBody
@@ -911,7 +913,11 @@ function tick(input:Input){
   targetSpeed=Math.hypot(placed.x,placed.z)
   if(targetSpeed>.0001){moveX=placed.x/targetSpeed;moveZ=placed.z/targetSpeed}
  }
- let ax=moveX*targetSpeed-vx,az=moveZ*targetSpeed-vz
+ // City steering gives the thumb priority without moving the ball or bypassing the stance solver.
+ const prevDirection=speed>.20?(vx*ux+vz*uz)/speed:ux*p.fx+uz*p.fz
+ const steerCity=match&&desiredSpeed>.024&&!freeBody&&!playingManual&&!defensive&&!input.jockey&&!input.brake&&!plan?.strike
+ const adjusted=steerCity?citySteering({x:moveX*targetSpeed,z:moveZ*targetSpeed},{x:ux,z:uz},desiredSpeed,handover==='player'||gap<.65,prevDirection):null
+ let ax=(adjusted?.x??moveX*targetSpeed)-vx,az=(adjusted?.z??moveZ*targetSpeed)-vz
  const cutting=profile?.active&&speed>.65?clamp((1-(vx*ux+vz*uz)/speed)*.65,0,1):0
  if(profile&&input.sprint&&!collect&&!replant&&cutting>.4){
   // Brake into the cut. In sprint, conserve more momentum (risk) rather
@@ -923,7 +929,7 @@ function tick(input:Input){
   ax=defending.vx-vx;az=defending.vz-vz
  }
  const accelScale=defending&&defending.action!=='none'?1.65:profile?(desiredSpeed<speed||cutting>.48?profile.braking:profile.acceleration)/profile.inertia:1
- const acc=Math.hypot(ax,az),cap=(recovery>.27?24:replant?18:collect?15:desiredSpeed===0?16:shoulder.exit?12:9.8+sharp*1.6)*step*accelScale
+ const acc=Math.hypot(ax,az),cap=(recovery>.27?24:replant?18:collect?15:desiredSpeed===0?16:shoulder.exit?12:9.8+sharp*1.6+(steerCity?3.2*smoothstep(1-prevDirection,.12,.95):0))*step*accelScale
  if(acc>cap){ax*=cap/acc;az*=cap/acc}
  p.vx+=ax;p.vz+=az
  if(anchor){
@@ -1091,9 +1097,10 @@ function tick(input:Input){
   const style=(input.cross?'cross':input.shoot?select('shot-style').value:select('pass-style').value) as StrikeStyle
   if((!match||match.owner===0||match.available)&&!rival?.carrying&&dist<.64&&forward>-.19&&ball.y<.245){
    const mx=input.aimX??0,mz=input.aimZ??0,len=Math.hypot(mx,mz)
-   const take=len>.12?{x:mx/len,z:mz/len}:match?match.aim(!!input.shoot,ux,uz):magnitude>.19?{x:ux,z:uz}:{x:p.fx,z:p.fz}
+   const target=match&&style.startsWith('pass')?match.passTarget(len>.12?mx:ux,len>.12?mz:uz,len>.12):undefined
+   const take=target??(len>.12?{x:mx/len,z:mz/len}:match?match.aim(!!input.shoot,ux,uz):magnitude>.19?{x:ux,z:uz}:{x:p.fx,z:p.fz})
    const surf=shotProfile(style).surface,side=preferred
-   plan={strike:style,side,surface:surf,cut:0,pivot:false,age:0,hold:0,hit:false,yaw:bootSurface(side,surf).yaw,
+   plan={strike:style,receiver:target?.id,side,surface:surf,cut:0,pivot:false,age:0,hold:0,hit:false,yaw:bootSurface(side,surf).yaw,
     point:new T.Vector3(),dirX:take.x,dirZ:take.z};cooldown=0;collect=recovery=0
   }else {$('touch').textContent='Ballon hors de portée'}
  }
@@ -1370,7 +1377,14 @@ function tick(input:Input){
    let tvx=0,tvy=0,tvz=0
    if(plan.strike){
     const kick=strikeVelocity(plan.strike,plan.dirX,plan.dirZ,plan.side,v)
-    tvx=kick.x;tvy=kick.y;tvz=kick.z;rollSpin=kick.spin
+    const receiver=plan.receiver!==undefined?match?.passLead(plan.receiver):undefined
+    if(receiver){
+     // The receiver is locked on request; only a small lead correction is allowed at impact.
+     const nx=plan.dirX*.73+receiver.x*.27,nz=plan.dirZ*.73+receiver.z*.27
+     const power=cityPassPace(receiver.distance)/Math.max(.001,Math.hypot(nx,nz))
+     tvx=nx*power;tvz=nz*power
+    }else{tvx=kick.x;tvz=kick.z}
+    tvy=kick.y;rollSpin=kick.spin
     labAction={kind:plan.strike,time,vx:tvx,vy:tvy,vz:tvz,spin:rollSpin,error}
    }else if(plan.defense){
     ({vx:tvx,vy:tvy,vz:tvz}=plan.defense)
@@ -1527,7 +1541,7 @@ function tick(input:Input){
    plan.hit=true;plan.hold=0;plan.point.set(ball.x,ball.y,ball.z)
    struck=true
    if(match){
-    match.humanTouch(plan.strike,!!plan.defense);labAttacking=match.attacking;handover=match.owner===0?'player':null
+    match.humanTouch(plan.strike,!!plan.defense,plan.receiver);labAttacking=match.attacking;handover=match.owner===0?'player':null
    }
    if(exitUntil>time&&!plan.strike&&!plan.defense&&!reception){
     exitUntil=0;boostUntil=time+.16;fineExits++

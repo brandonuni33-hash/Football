@@ -1,3 +1,4 @@
+import {chooseCityReceiver,leadCityReceiver} from './city-receiver'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {MATCH_DURATION,type Player} from './sim'
@@ -57,6 +58,7 @@ export class CityMatch {
  private served=0
  private receivers=-1
  private until=0
+ private targetedByHuman=false
  private spot={x:0,z:0}
  private stats=names.map(newStats)
  private restarts=0
@@ -69,6 +71,7 @@ export class CityMatch {
  private norm=new T.Vector3()
  private off=new T.Vector3()
  private ring:T.Mesh
+ private receiveRing:T.Mesh
  owner=0
  attacking=true
  get stationary(){return this.status==='ready'||this.status==='pause'||this.status==='end'}
@@ -88,6 +91,8 @@ export class CityMatch {
   if(sky)sky.renderOrder=100
   this.ring=new T.Mesh(new T.RingGeometry(.48,.52,48),new T.MeshBasicMaterial({color:0xc9ff56,depthWrite:false}))
   this.ring.rotation.x=-Math.PI*.5;scene.add(this.ring)
+  this.receiveRing=new T.Mesh(this.ring.geometry,new T.MeshBasicMaterial({color:0x65c5ff,depthWrite:false}))
+  this.receiveRing.rotation.x=-Math.PI*.5;this.receiveRing.visible=false;scene.add(this.receiveRing)
   this.hud=new CityHud(()=>{
    clearInput()
    if(this.status==='end'){
@@ -107,7 +112,7 @@ export class CityMatch {
   const {x,z}=this.spot,dir=this.served?-1:1,flip=z>0?-1:1
   this.last=this.owner=this.served;this.lastTeam=team(this.served);this.attacking=this.lastTeam===0;this.changeAt=this.lastTouchAt=this.elapsed
   this.saveNoticeUntil=0;this.pressAssist.reset()
-  this.receivers=-1;this.noTouch=this.decision=0;this.tactical.players[0].callRemaining=0
+  this.receivers=-1;this.targetedByHuman=false;this.noTouch=this.decision=0;this.tactical.players[0].callRemaining=0
   for(const p of this.players){
    const same=p.team===team(this.owner),i=p.id%3,s=same?dir:-dir
    const fx=same&&!i&&x*dir>14?-dir:s
@@ -175,7 +180,7 @@ export class CityMatch {
    b.vx=v.x;b.vy=v.y;b.vz=v.z
    this.last=-1;this.lastTeam=k.team;this.lastTouchAt=this.changeAt=this.elapsed
    this.keeperContactThisStep=true
-   this.owner=-1;this.receivers=-1;this.noTouch=2;this.decision=0;this.contacts++
+   this.owner=-1;this.receivers=-1;this.targetedByHuman=false;this.noTouch=2;this.decision=0;this.contacts++
    this.attacking=k.team===0
    this.hud.notice('Arrêt',k.team);this.saveNoticeUntil=this.elapsed+1.05
   }
@@ -198,17 +203,20 @@ export class CityMatch {
   if(!this.allyHasBall||this.status!=='playing'||this.tactical.players[0].callRemaining>.9)return false
   this.tactical.players[0].callRemaining=1.2;this.calls++;this.decision=0;return true
  }
+ private get aimedReceiver(){
+  return this.targetedByHuman&&this.owner===-1&&this.status==='playing'&&this.elapsed<this.until?this.receivers:-1
+ }
+ passTarget(x:number,z:number,explicit=false){
+  const id=chooseCityReceiver(this.ball,[this.players[1],this.players[2]],{x,z},explicit)
+  return this.passLead(id)
+ }
+ passLead(id:number){
+  return id===1||id===2?leadCityReceiver(this.ball,this.players[id]):undefined
+ }
  aim(shot:boolean,x:number,z:number){
   const b=this.ball
   if(shot)return unit(16-b.x,clamp(-b.z*.18,-1.55,1.55)-b.z)
-  let best=-Infinity,target=this.players[1]
-  for(let i=1;i<=2;i++){
-   const p=this.players[i],d=Math.hypot(p.x-b.x,p.z-b.z)||1
-   const score=((p.x-b.x)*x+(p.z-b.z)*z)/d-.042*d
-   if(score>best){best=score;target=p}
-  }
-  this.receivers=target.id
-  return unit(target.x-b.x+target.vx*.23,target.z-b.z+target.vz*.23)
+  return this.passTarget(x,z)??unit(x,z)
  }
  private touch(i:number,action:Strike,target=-1){
   const s=this.stats[i],kick=action==='pass'||action==='laces'
@@ -223,14 +231,16 @@ export class CityMatch {
   }
   if(i!==this.owner){this.changeAt=this.elapsed;this.decision=0}
   this.owner=kick?-1:i;this.last=i;this.lastTeam=team(i);this.attacking=this.lastTeam===0
-  this.receivers=action==='pass'?target:-1;this.until=this.elapsed+1.4
+  this.receivers=action==='pass'?target:-1
+  this.targetedByHuman=!i&&action==='pass'&&target>0
+  this.until=this.elapsed+(this.targetedByHuman?1.8:1.4)
   this.noTouch=kick?5:2
   if(!i||team(i)===1)this.tactical.players[0].callRemaining=0
  }
  /** Replay fixtures use the same release and possession path as a shot. */
  replayShot(side:0|1){this.touch(side?3:0,'laces')}
- humanTouch(strike?:string,tackle=false){
-  this.touch(0,strike?strike.startsWith('pass')||strike==='cross'?'pass':'laces':tackle?'tackle':'carry',this.receivers)
+ humanTouch(strike?:string,tackle=false,target=-1){
+  this.touch(0,strike?strike.startsWith('pass')||strike==='cross'?'pass':'laces':tackle?'tackle':'carry',target)
  }
  private mirror(){
   const state=this.tactical,b=this.ball
@@ -257,6 +267,7 @@ export class CityMatch {
    const h=this.players[0]
    if(Math.hypot(h.x-b.x,h.z-b.z)<Math.min(1.05,cost[0]))chase[0]=0
   }
+  if(this.aimedReceiver>0)chase[0]=this.aimedReceiver
   // Cover the central lane if the human is assigned to press but too far
   // from the ball. Never move or turn Yanis to satisfy the tactical plan.
   const h=this.players[0]
@@ -436,10 +447,13 @@ export class CityMatch {
  draw(x:number,z:number){
   this.ring.position.set(x,.023,z)
   for(const a of this.bots)a.shade.position.set(a.actor.root.position.x,.006,a.actor.root.position.z)
-  this.hud.update(this.score,MATCH_DURATION-this.elapsed,this.attacking,this.owner===0)
-  this.hud.map(this.players,this.ball,this.keepers,this.pressAssist.player)
+  const receiver=this.players[this.aimedReceiver]
+  this.receiveRing.visible=!!receiver
+  if(receiver)this.receiveRing.position.set(receiver.x,.027,receiver.z)
+  this.hud.update(this.score,MATCH_DURATION-this.elapsed,this.attacking,this.owner===0,receiver?.name)
+  this.hud.map(this.players,this.ball,this.keepers,this.pressAssist.player,this.aimedReceiver)
  }
- snapshot(){return {phase:this.status,elapsed:this.elapsed,score:this.score.slice(),owner:this.owner,attacking:this.attacking,
+ snapshot(){return {phase:this.status,elapsed:this.elapsed,score:this.score.slice(),owner:this.owner,attacking:this.attacking,receiver:this.aimedReceiver,
   keepers:this.keepers.map(k=>k.snapshot()),restarts:this.restarts,pressing:this.pressAssist.player,calls:this.calls,orders:this.passOrders,contacts:this.contacts,error:this.highError,players:this.players.map((p,i)=>({
     name:p.name,x:p.x,z:p.z,...this.stats[i]}))}}
 }

@@ -37,3 +37,11 @@ Le joystick gauche conserve la conduite de précision et accélère progressivem
 
 - Courbe : `node --import tsx --test tests/city-movement-pace.ts`.
 - Parcours tactile City : après compilation, `node tests/city-movement-browser.mjs`, ou définir `STP_VERIFY_URL` vers un aperçu autorisé. Ce test n'est pas une validation physique sur iPhone.
+
+## Passe assistée et priorité directionnelle
+
+Passe désigne Kemi ou Rudhi d'après la direction du joystick gauche ou du glissement sur le bouton. Le receveur est verrouillé dès la préparation et indiqué au départ du ballon. Il attaque sa trajectoire sans sélection automatique du joueur humain. Le ballon conserve sa physique libre et la passe reste interceptable. Sans visée, la sélection tient compte de l'orientation de Yanis et de la proximité du coéquipier.
+
+La locomotion libre suit directement le joystick. Avec ballon, l'assistance d'approche ne peut plus imposer un déplacement opposé à l'intention. La correction conserve l'inertie, les appuis, la physique et la vitesse maximale du 3v3 précédent.
+
+Tests : `node --import tsx --test tests/city-receiver-steering.ts`, puis `node tests/city-receiver-browser.mjs` après compilation.
