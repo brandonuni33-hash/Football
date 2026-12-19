@@ -2,10 +2,11 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js'
 import {kneeTarget,glbName} from './math.js'
+import {studyPose,supportStatus,studyClips} from './step-study.js'
 const $=s=>document.getElementById(s)
-const ui={};for(const k of ['clip','left','right','view','speed','play','prev','next','seek','bones','joints','overlay','trace','wire','support','retarget'])ui[k]=$(k)
-const colors={A:0xffe6cb,B:0x9fe5ff,C:0x73dfa2,D:0xffa87d}
-const config={A:'A · Yanis',B:'B · Rig actuel',C:'C · Mannequin / rig actuel',D:'D · Mannequin / genoux test'}
+const ui={};for(const k of ['clip','left','right','view','speed','play','prev','next','seek','bones','joints','overlay','trace','wire','support','retarget','dir'])ui[k]=$(k)
+const colors={A:0xffe6cb,B:0x9fe5ff,C:0x73dfa2,D:0xffa87d,E:0x79d9ff,F:0xb1f37f}
+const config={A:'A · Yanis',B:'B · Rig actuel',C:'C · Mannequin / rig actuel',D:'D · Mannequin / genoux test',E:'E · Pose resserrée',F:'F · Appuis et poussée'}
 const key=(n,s)=>glbName(n+'.'+s)
 const sampleHz=60
 const asset=f=>{const u=new URL('../anatomy/'+f,location.href),share=new URLSearchParams(location.search).get('_vercel_share');if(share)u.searchParams.set('_vercel_share',share);return u}
@@ -37,7 +38,7 @@ async function init(){
   model.traverse(o=>{
    if(o.isBone){bones[o.name]=o;rest[o.name]={q:o.quaternion.clone(),p:o.position.clone(),inverse:o.quaternion.clone().invert()}}
    if(o.isMesh){
-    const index=parseInt(o.name),palette=id==='A'?([1,15,21].includes(index)?0xc38660:index<=9?0x35252a:index>=24?0x344452:0x548278):0x99a6ae
+    const index=parseInt(o.name),palette=['A','E','F'].includes(id)?([1,15,21].includes(index)?0xc38660:index<=9?0x35252a:index>=24?0x344452:0x548278):0x99a6ae
     o.material=new T.MeshStandardMaterial({color:palette,roughness:.88});mesh.push(o)
    }
   })
@@ -51,7 +52,7 @@ async function init(){
   const trail=new T.Group();scene.add(trail)
   return {scene,wrap,model,bones,rest,mesh,helper,grid,pivots,marks,trail,id}
  }
- const figures={A:figure(A,'A'),B:figure(A,'B'),C:figure(C,'C'),D:figure(D,'D')}
+ const figures={A:figure(A,'A'),B:figure(A,'B'),C:figure(C,'C'),D:figure(D,'D'),E:figure(A,'E'),F:figure(A,'F')}
  const source=figures.A
  const raw=new T.AnimationMixer(source.model)
  const mixerClip=label=>{
@@ -62,11 +63,12 @@ async function init(){
  if(clips.some(c=>!c.animation))throw Error('Clips incompatibles : '+A.animations.map(a=>a.name).join(', '))
  const options=(select,items)=>Object.entries(items).forEach(([k,label])=>select.add(new Option(label,k)))
  options(ui.clip,clips.map(c=>c.label));options(ui.left,config);options(ui.right,config)
- ui.left.value='C';ui.right.value='D';ui.clip.value='2'
+ ui.left.value='A';ui.right.value='F';ui.clip.value=String(clips.findIndex(c=>c.label==='Transfert de poids'));ui.view.value='0'
  const flags={bones:false,joints:false,overlay:false,trace:false,wire:false,support:false,retarget:false}
- let playing=true,index=2,phase=0,active, last=0,dirty=true,trajectoryState
+ let playing=true,index=0,phase=0,active, last=0,dirty=true,trajectoryState,startStudy
  const color=new T.Color(),mat4=new T.Matrix4(),targetP=vec(),fixedPos=vec(),boneDir=vec(),desired=vec()
  const srcFoot=[vec(),vec()],srcKnee=[vec(),vec()]
+ const axesF={x:new T.Vector3(1,0,0),y:new T.Vector3(0,1,0),z:new T.Vector3(0,0,1)}
  const footOffsets=[new T.Vector3(0,-.074,-.036),new T.Vector3(0,-.077,.128)]
  const localSole={}
  for (const f of Object.values(figures)){
@@ -82,6 +84,10 @@ async function init(){
   const clip=clips[index].animation
   active=raw.clipAction(clip).reset().setLoop(T.LoopOnce,1).play();active.clampWhenFinished=true;active.paused=true
   ui.seek.max=Math.round(clip.duration*sampleHz);phase=0;trajectoryState=null;dirty=true
+  source.wrap.position.set(0,0,0);active.time=0;raw.update(0);source.scene.updateMatrixWorld(true)
+  startStudy={hip:source.bones.Hips.getWorldPosition(vec()).toArray(),foot:['L','R'].map(s=>source.bones[key('Foot',s)].getWorldPosition(vec()).toArray()),footQ:['L','R'].map(s=>source.bones[key('Foot',s)].getWorldQuaternion(new T.Quaternion()))}
+  ui.dir.disabled=clips[index].label!=='Transfert de poids'
+  if(!playing){playing=true;ui.play.textContent='Pause'}
  }
  function rotateWorld(f,b,from,to){
   q1.setFromUnitVectors(boneDir.copy(from).normalize(),desired.copy(to).normalize())
@@ -101,9 +107,41 @@ async function init(){
    a.quaternion.copy(q2.multiply(q1));f.model.updateMatrixWorld(true)
   }
  }
+ function applyStudy(f,t,label,root){
+  if(!studyClips.includes(label))return
+  const p=studyPose(label,t,f.id,+ui.dir.value,{hip:root,foot:srcFoot.map(v=>v.toArray())},startStudy)
+  const anchored=f.id==='F'&&label==='Transfert de poids'
+  const pelvis=f.bones.Hips
+  pelvis.position.copy(pelvis.parent.worldToLocal(targetP.fromArray(p.hip)))
+  // Small opposition of torso and pelvis, not shared rig mutations.
+  const chest=f.bones.Chest
+  chest.quaternion.multiply(q1.setFromAxisAngle(axesF.z,p.roll)).multiply(q1.setFromAxisAngle(axesF.y,p.turn)).multiply(q1.setFromAxisAngle(axesF.x,p.lean))
+  f.model.updateMatrixWorld(true)
+  if(anchored){
+   // Counter-swing follows the push. Use the actual shoulder rotation basis.
+   for(const s of ['L','R']){
+    const b=f.bones[key('UpperArm',s)]
+    b.getWorldQuaternion(q2);b.parent.getWorldQuaternion(q3).invert()
+    b.quaternion.copy(q3.multiply(q1.setFromAxisAngle(axesF.x,p.arm*(s==='L'?1:-1))).multiply(q2))
+   }
+   f.model.updateMatrixWorld(true)
+  }
+  for(const [i,s] of ['L','R'].entries()){
+   const h=f.bones[key('Thigh',s)], k=f.bones[key('Shin',s)], a=f.bones[key('Foot',s)]
+   h.getWorldPosition(vh);k.getWorldPosition(vk);a.getWorldPosition(va)
+   const has=kneeTarget(vh,vz.fromArray(p.foot[i]),srcKnee[i],vh.distanceTo(vk),vk.distanceTo(va),targetP,fixedPos)
+   if(!has)continue
+   rotateWorld(f,h,vx.subVectors(vk,vh),vy.subVectors(targetP,vh))
+   k.getWorldPosition(vk); a.getWorldPosition(va)
+   rotateWorld(f,k,vx.subVectors(va,vk),vy.subVectors(fixedPos,vk))
+   if(anchored)q1.copy(startStudy.footQ[i]);else source.bones[key('Foot',s)].getWorldQuaternion(q1)
+   a.parent.getWorldQuaternion(q2).invert()
+   a.quaternion.copy(q2.multiply(q1));f.model.updateMatrixWorld(true)
+  }
+ }
  function pose(t,list,track=true,overlay=false){
   source.wrap.position.set(0,0,0);active.time=t;raw.update(0);source.scene.updateMatrixWorld(true)
-  const root=source.bones.Hips.getWorldPosition(vec1),rx=root.x,rz=root.z
+  const root=source.bones.Hips.getWorldPosition(vec1), label=clips[index].label, rx=label==='Transfert de poids'?0:root.x,rz=label==='Transfert de poids'?0:root.z,rootArray=root.toArray()
   for(const [i,s] of ['L','R'].entries()){
    source.bones[key('Foot',s)].getWorldPosition(srcFoot[i]);source.bones[key('Shin',s)].getWorldPosition(srcKnee[i])
   }
@@ -118,6 +156,7 @@ async function init(){
     }
     f.scene.updateMatrixWorld(true)
     if(f.id==='D'&&flags.retarget)adjust(f)
+    if(f.id==='E'||f.id==='F')applyStudy(f,t,label,rootArray)
    }
    if(track)f.wrap.position.set(-rx,0,-rz)
    f.wrap.updateMatrixWorld(true)
@@ -161,7 +200,7 @@ async function init(){
   const f1=figures[ui.left.value],f2=figures[ui.right.value],pair=[...new Set([f1,f2])]
   const c=r.domElement,ratio=Math.min(devicePixelRatio,1.35),w=Math.ceil(c.clientWidth*ratio),h=Math.ceil(c.clientHeight*ratio)
   r.getSize(renderSize);if(renderSize.x!==w||renderSize.y!==h)r.setSize(w,h,false)
-  const state=[index,ui.left.value,ui.right.value,flags.retarget].join(':')
+  const state=[index,ui.left.value,ui.right.value,flags.retarget,ui.dir.value].join(':')
   if(flags.trace&&trajectoryState!==state){trails(pair);trajectoryState=state}
   const [rx,rz]=pose(phase,pair)
   const vw=flags.overlay?w:Math.floor(w/2), a=+ui.view.value*Math.PI/180, half=Math.max(.91,.42*h/vw)
@@ -181,12 +220,14 @@ async function init(){
   }else for(const [i,f] of [f1,f2].entries()){r.setViewport(i*vw,0,i===0?vw:w-vw,h);r.setScissor(i*vw,0,i===0?vw:w-vw,h);r.render(f.scene,cam)}
   $('tag1').textContent=flags.overlay?config[f1.id]+' / '+config[f2.id]:config[f1.id];$('tag2').textContent=config[f2.id]
   ui.seek.value=Math.round(phase*sampleHz);$('readout').value=phase.toFixed(2)+' s · '+ui.seek.value+'/'+ui.seek.max
+  const sample=supportStatus(clips[index].label,phase,pair.some(f=>f.id==='F')?'F':f2.id,+ui.dir.value)
+  if($('phase').textContent!==sample.label)$('phase').textContent=sample.label
  }
- function toggle(){playing=!playing;ui.play.textContent=playing?'Pause':'Lecture';dirty=true}
+ function toggle(){playing=!playing;if(playing&&phase>=clips[index].animation.duration-.001)phase=0;ui.play.textContent=playing?'Pause':'Lecture';dirty=true}
  function seek(n){if(playing)toggle();phase=Math.min(clips[index].animation.duration,Math.max(0,+n/sampleHz));dirty=true}
  ui.play.onclick=toggle;ui.seek.oninput=()=>seek(ui.seek.value);ui.prev.onclick=()=>seek(+ui.seek.value-1);ui.next.onclick=()=>seek(+ui.seek.value+1);ui.clip.onchange=select
  for(const n of Object.keys(flags))ui[n].onclick=()=>{flags[n]=!flags[n];ui[n].setAttribute('aria-pressed',String(flags[n]));dirty=true}
- for(const n of ['left','right','view','speed'])ui[n].onchange=()=>{dirty=true}
+ for(const n of ['left','right','view','speed','dir'])ui[n].onchange=()=>{dirty=true}
  new ResizeObserver(()=>{dirty=true}).observe(r.domElement)
  const xyz=(p,a,b)=>100*Math.hypot(...p[a].map((x,i)=>x-p[b][i]))
  const m=(n,p)=>{const a=xyz(p,n[0],n[1]);return a.toFixed(1)+' cm'}
@@ -195,9 +236,26 @@ async function init(){
   ['Écart entre hanches','Thigh.L','Thigh.R'],['Bassin–thorax','Hips','Chest'],['Cou–tête (pivots)','Neck','Head'],['Épaule–coude G','UpperArm.L','Forearm.L'],['Coude–poignet G','Forearm.L','Hand.L'],['Cheville–orteils G','Foot.L','Toe.L']]
  $('measure').innerHTML='<table><thead><tr><th>Distance 3D</th><th>A–C</th><th>D</th></tr></thead><tbody>'+rows.map(([label,...n])=>'<tr><td>'+label+'</td><td>'+m(n,data.restC)+'</td><td>'+m(n,data.restD)+'</td></tr>').join('')+'</tbody></table>'
  select()
- window.stpAnatomy={clips:clips.map(c=>[c.label,c.animation.duration]),pose:(label,t,retarget=false)=>{ui.clip.value=clips.findIndex(c=>c.label===label);if(index!==+ui.clip.value)select();flags.retarget=retarget;pose(t,Object.values(figures),false);return Object.fromEntries(Object.entries(figures).map(([k,f])=>[k,Object.fromEntries(jointNames.map(n=>[n,f.bones[n].getWorldPosition(vec()).toArray()]))]))},renderer:r}
+ window.stpAnatomy={clips:clips.map(c=>[c.label,c.animation.duration]),pose:(label,t,retarget=false,direction=1)=>{
+  ui.clip.value=clips.findIndex(c=>c.label===label);if(index!==+ui.clip.value)select();flags.retarget=retarget;ui.dir.value=String(direction);
+  pose(t,Object.values(figures),false);
+  return Object.fromEntries(Object.entries(figures).map(([k,f])=>[k,Object.fromEntries(jointNames.map(n=>[n,f.bones[n].getWorldPosition(vec()).toArray()]))]))
+ },feet:(id)=>{
+  const result={L:{minY:Infinity,xMin:Infinity,xMax:-Infinity},R:{minY:Infinity,xMin:Infinity,xMax:-Infinity}}
+  const p=vec(),f=figures[id]
+  for(const mesh of f.mesh){
+   const name=mesh.name;if(!/^(25|26)/.test(name))continue
+   const s=name.endsWith('G')?'L':name.endsWith('D')?'R':null;if(!s)continue
+   const r=result[s], count=mesh.geometry.attributes.position.count
+   for(let i=0;i<count;i++){
+    mesh.getVertexPosition(i,p);mesh.localToWorld(p);r.minY=Math.min(r.minY,p.y)
+    if(p.y<.008){r.xMin=Math.min(r.xMin,p.x);r.xMax=Math.max(r.xMax,p.x)}
+   }
+  }
+  return result
+ },renderer:r}
  function frame(now){
-  if(playing&&last){phase+=Math.min(.05,(now-last)/1000)*+ui.speed.value;if(phase>clips[index].animation.duration)phase=0}
+  if(playing&&last){phase+=Math.min(.05,(now-last)/1000)*+ui.speed.value;if(phase>clips[index].animation.duration){if(clips[index].label==='Transfert de poids'){phase=clips[index].animation.duration;playing=false;dirty=true;ui.play.textContent='Rejouer'}else phase=0}}
   last=now;if(playing||dirty){paint();dirty=false}requestAnimationFrame(frame)
  }
  requestAnimationFrame(frame)
