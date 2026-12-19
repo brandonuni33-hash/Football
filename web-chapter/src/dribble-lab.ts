@@ -533,6 +533,9 @@ function tick(input:Input){
  const p=player
  if(match){
   if(!match.afterPhysics(actionBallPrevious))return
+  if(match.keeperContactThisStep){
+   plan=null;collect=recovery=0;rollSpin=0;cooldown=Math.max(cooldown,.04)
+  }
   labAttacking=match.attacking;handover=match.owner===0?'player':match.rival?'rival':null
   if(!match.available&&match.owner!==0&&plan&&!plan.hit&&!plan.defense)plan=null
  }
@@ -1884,6 +1887,12 @@ async function start(){
  if(practice){
   Object.assign(window,{__lab:{
    city:()=>match?.snapshot(),
+   cityShot:(side:0|1,x:number,y:number,z:number,vx:number,vy:number,vz:number)=>{
+    if(!match)return
+    match.replayShot(side)
+    body.setTranslation({x,y,z},true);body.setLinvel({x:vx,y:vy,z:vz},true)
+    syncBall();previous.set(ball.x,ball.y,ball.z)
+   },
    reset,setWorkshop,serveNew,controlOwner:(owner:boolean)=>{handover=owner?'player':null;controls.setLabContext(labAttacking,owner)},controlPhase:(attacking:boolean)=>{labAttacking=attacking;controls.setLabContext(labAttacking,handover==='player')},ballProbe:(x:number,z:number,vx:number,vz:number)=>{
     body.setTranslation({x:player.x+x,y:radius+.001,z:player.z+z},true)
     body.setLinvel({x:vx,y:0,z:vz},true);syncBall();previous.set(ball.x,ball.y,ball.z)

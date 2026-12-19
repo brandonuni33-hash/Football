@@ -24,7 +24,7 @@ const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','
 export type LabPose={kind:'slide'|'header'|'chest'|'head'|'knee';weight:number;side?:1|-1}
 export type MotionInput={footwork?:boolean;seconds?:number;stride?:number;cycleMix?:number;speed?:number;workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,keepFootLane?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
 import type {FineAccent} from './fine-phrasing'
-export type Frame={continuousCarry?:boolean;restartCycle?:boolean;fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,keepFootLane?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type Frame={keeperStance?:number;continuousCarry?:boolean;restartCycle?:boolean;fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,keepFootLane?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number,footwork=false){
@@ -374,6 +374,11 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
    chest.rotateX((special.kind==='header'?.17:-.13)*w)
    neck.rotateX((special.kind==='header'?.15:-.08)*w)
    hips.position.y-=w*.019
+  }
+  if(frame?.keeperStance){
+   hips.position.y-=.105*frame.keeperStance
+   spine.rotateX(.13*frame.keeperStance)
+   chest.rotateX(.075*frame.keeperStance)
   }
   let gaze=0
   if(info.ball){

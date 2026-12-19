@@ -15,6 +15,7 @@ import {shortCarryExit,strikeVelocity,type GripBall} from './ball-actions'
 import {crossedLine} from './city-rules'
 import {poseBuffer} from './pose-buffer'
 import {CityHud} from './city-hud'
+import {keeperActor} from './city-keeper-actor'
 const {clamp}=T.MathUtils
 const names=['Yanis','Kemi','Rudhi','Nassim','Ilyes','Sofiane']
 const team=(i:number)=>i<3?0:1
@@ -38,12 +39,16 @@ export class CityMatch {
  readonly players:Player[]
  readonly bots:Partner[]=[]
  readonly hud:CityHud
+ readonly keepers:ReturnType<typeof keeperActor>[]
+ private saveNoticeUntil=0
+ keeperContactThisStep=false
  private tactical:Omit<SideState,'ball'>&{ball:Omit<SideState['ball'],'ownerId'>&{ownerId:string|null}}=createMatchState({aiLevel:75})
  private status:Phase='ready'
  private elapsed=0
  private breakLeft=0
  private score=[0,0]
  private last=0
+ private lastTeam=0
  private changeAt=0
  private lastTouchAt=0
  private noTouch=0
@@ -73,6 +78,7 @@ export class CityMatch {
   this.players=[human,...names.slice(1).map((name,k)=>({...human,id:k+1,name,team:team(k+1)} as Player))]
   this.tactical.goalkeepers.length=0
   for(let i=1;i<6;i++)this.bots.push(makePartner(i,scene,world,poses,shadow))
+  this.keepers=[keeperActor(0,scene,poses,shadow),keeperActor(1,scene,poses,shadow)]
   // The sky shader samples three noise octaves. Let opaque scenery fill
   // depth first, so covered pixels can be discarded before shading.
   const sky=scene.getObjectByName('Fin de journée')
@@ -83,7 +89,7 @@ export class CityMatch {
    clearInput()
    if(this.status==='end'){
     this.score=[0,0];this.elapsed=this.restarts=this.calls=this.contacts=this.highError=this.passOrders=0
-    this.stats=names.map(newStats);this.restart(0,0,0);this.reset()
+    this.stats=names.map(newStats);this.keepers.forEach(k=>k.reset(this.ball,true));this.restart(0,0,0);this.reset()
    }
    this.status='playing';this.hud.live()
   },()=>{
@@ -96,7 +102,8 @@ export class CityMatch {
  }
  spawn(){
   const {x,z}=this.spot,dir=this.served?-1:1,flip=z>0?-1:1
-  this.last=this.owner=this.served;this.attacking=this.owner===0;this.changeAt=this.lastTouchAt=this.elapsed
+  this.last=this.owner=this.served;this.lastTeam=team(this.served);this.attacking=this.lastTeam===0;this.changeAt=this.lastTouchAt=this.elapsed
+  this.saveNoticeUntil=0
   this.receivers=-1;this.noTouch=this.decision=0;this.tactical.players[0].callRemaining=0
   for(const p of this.players){
    const same=p.team===team(this.owner),i=p.id%3,s=same?dir:-dir
@@ -107,6 +114,7 @@ export class CityMatch {
   }
   this.body.setTranslation({x,y:r+.001,z},true)
   const b={...this.ball,x,z,y:r+.001,vx:0,vy:0,vz:0}
+  for(const keeper of this.keepers)keeper.reset(b)
   for(const bot of this.bots){
    const p=this.players[bot.i]
    bot.wait=bot.age=bot.misses=0;bot.rest=team(bot.i)===team(this.owner)?0:1.04;bot.ct=undefined;bot.actor.root.position.set(p.x,0,p.z)
@@ -134,9 +142,14 @@ export class CityMatch {
   this.hud.overlay(this.score[0]===this.score[1]?'Match nul':this.score[0]>this.score[1]?'Victoire':'Défaite','Rejouer',this.score)
  }
  afterPhysics(previous:T.Vector3){
+  this.keeperContactThisStep=false
   this.elapsed+=dt
   this.noTouch=Math.max(0,this.noTouch-1)
-  const out=crossedLine(previous,this.ball,team(this.last))
+  if(this.saveNoticeUntil&&this.elapsed>=this.saveNoticeUntil){
+   this.hud.clearNotice();this.saveNoticeUntil=0
+  }
+  const b=this.ball
+  const out=crossedLine(previous,b,this.lastTeam)
   if(out){
    const goal=out.kind==='goal'
    if(goal)this.score[out.team]++
@@ -147,7 +160,23 @@ export class CityMatch {
    return false
   }
   if(this.elapsed>=MATCH_DURATION-1e-8){this.finish();return false}
-  const p=this.players[this.owner],b=this.ball
+  for(const k of this.keepers){
+   const defending=k.team!==this.lastTeam
+   const gapToCarrier=this.players[this.owner]
+   const shootable=this.owner<0||!gapToCarrier||Math.hypot(gapToCarrier.x-b.x,gapToCarrier.z-b.z)>.66
+   const out=k.update(previous,b,dt,defending&&shootable,!!gapToCarrier&&gapToCarrier.team!==k.team)
+   if(!out)continue
+   const m=this.body.mass()
+   this.body.applyImpulse({x:m*(out.x-b.vx),y:m*(out.y-b.vy),z:m*(out.z-b.vz)},true)
+   const v=this.body.linvel()
+   b.vx=v.x;b.vy=v.y;b.vz=v.z
+   this.last=-1;this.lastTeam=k.team;this.lastTouchAt=this.changeAt=this.elapsed
+   this.keeperContactThisStep=true
+   this.owner=-1;this.receivers=-1;this.noTouch=2;this.decision=0;this.contacts++
+   this.attacking=k.team===0
+   this.hud.notice('Arrêt',k.team);this.saveNoticeUntil=this.elapsed+1.05
+  }
+  const p=this.players[this.owner]
   // The last touch determines the *team* during a loose-ball scramble.
   // An individual claim expires if another body cuts off the next step.
   const gap=p?Math.hypot(p.x-b.x,p.z-b.z):0
@@ -182,16 +211,18 @@ export class CityMatch {
   if(action==='trap')s.controls++
   if(action==='pass')s.passes++
   if(action==='laces')s.shots++
-  if(team(i)!==team(this.last)){
+  if(team(i)!==this.lastTeam){
    s.steals++
    if(this.last>0)this.bots[this.last-1].rest=1.02
   }
   if(i!==this.owner){this.changeAt=this.elapsed;this.decision=0}
-  this.owner=kick?-1:i;this.last=i;this.attacking=team(i)===0
+  this.owner=kick?-1:i;this.last=i;this.lastTeam=team(i);this.attacking=this.lastTeam===0
   this.receivers=action==='pass'?target:-1;this.until=this.elapsed+1.4
   this.noTouch=kick?5:2
   if(!i)this.tactical.players[0].callRemaining=0
  }
+ /** Replay fixtures use the same release and possession path as a shot. */
+ replayShot(side:0|1){this.touch(side?3:0,'laces')}
  humanTouch(strike?:string,tackle=false){
   this.touch(0,strike?strike.startsWith('pass')||strike==='cross'?'pass':'laces':tackle?'tackle':'carry',this.receivers)
  }
@@ -250,7 +281,11 @@ export class CityMatch {
     if(Math.abs(b.z)>5.5)bot.dz=-Math.sign(b.z)*.74
     const distance=Math.hypot(dir*16-b.x,b.z)
     if(distance<5.6||choice.type==='shoot'&&distance<11.5){
-     bot.order='laces';bot.dx=dir*16-b.x;bot.dz=-b.z+clamp(-b.z*.26,-1.55,1.55)
+     bot.order='laces';bot.dx=dir*16-b.x
+     const keeperZ=this.keepers[1-p.team].brain.z
+     const open=-Math.sign(Math.abs(keeperZ)>.16?keeperZ:b.z||dir)
+     const aim=distance<9?open*(1.17+.37*clamp((8-distance)/6,0,1)):open*.92
+     bot.dz=aim-b.z
     }else if(choice.type==='pass'&&choice.targetId){
      const n=state.players.findIndex(t=>t.id===choice.targetId),v=this.players[n]
      if(v&&Math.hypot(v.x-b.x,v.z-b.z)<11.4){
@@ -386,9 +421,9 @@ export class CityMatch {
   this.ring.position.set(x,.023,z)
   for(const a of this.bots)a.shade.position.set(a.actor.root.position.x,.006,a.actor.root.position.z)
   this.hud.update(this.score,MATCH_DURATION-this.elapsed,this.attacking,this.owner===0)
-  this.hud.map(this.players,this.ball)
+  this.hud.map(this.players,this.ball,this.keepers)
  }
  snapshot(){return {phase:this.status,elapsed:this.elapsed,score:this.score.slice(),owner:this.owner,attacking:this.attacking,
-  restarts:this.restarts,calls:this.calls,orders:this.passOrders,contacts:this.contacts,error:this.highError,players:this.players.map((p,i)=>({
+  keepers:this.keepers.map(k=>k.snapshot()),restarts:this.restarts,calls:this.calls,orders:this.passOrders,contacts:this.contacts,error:this.highError,players:this.players.map((p,i)=>({
     name:p.name,x:p.x,z:p.z,...this.stats[i]}))}}
 }

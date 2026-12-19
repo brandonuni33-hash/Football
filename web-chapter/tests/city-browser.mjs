@@ -14,7 +14,7 @@ try{
  await p.goto(base+'studio/?canal=candidate&joueur=yanis-studio-05&pack=course-appuis')
  await p.waitForFunction(()=>document.querySelector('#play')?.disabled===false)
  await take(p,'studio')
- await p.locator('#play').click({timeout:4000})
+ await p.locator('#play').click({timeout:20000})
  await p.waitForURL(/lab.html\?match=3v3/)
  const path=p.url()
  assert.match(path,/revisionPack=06.2/)

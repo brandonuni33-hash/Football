@@ -24,7 +24,7 @@ export class CityHud {
    <canvas width="224" height="114" aria-label="Positions sur le terrain"></canvas>
    <div id="city-event" role="status" hidden></div>
    <div id="city-overlay"><div><small>STREET TO PRO &nbsp; / &nbsp; CITY</small>
-    <h1>3 contre 3</h1><p>Tu joues Yanis avec les Bleus. Attaque vers la droite →<br>3 minutes ou 3 buts pour gagner.<br>Attaque : Passe, Tir, Centre et stick technique.<br>Défense : maintiens Frein pour contenir, double appui sur Tacle pour glisser.</p>
+    <h1>3 contre 3</h1><p>Tu joues Yanis avec les Bleus. Attaque vers la droite →<br>3 joueurs de champ et 1 gardien par équipe.<br>3 minutes ou 3 buts pour gagner.<br>Attaque : Passe, Tir, Centre et stick technique.<br>Défense : maintiens Frein pour contenir, double appui sur Tacle pour glisser.</p>
     <button id="city-start">Coup d’envoi</button>
     <nav><a>Dribble Lab</a><a>Studio</a></nav></div></div>`
   this.modal=root.querySelector('#city-overlay')!
@@ -43,6 +43,7 @@ export class CityHud {
  notice(event:string,side:number){
   this.banner.textContent=event+' · '+(side?'Rouges':'Bleus');this.banner.hidden=false
  }
+ clearNotice(){this.banner.hidden=true}
  live(){this.modal.hidden=this.banner.hidden=true;this.el.classList.add('live')}
  overlay(title:string,cta:string,score:number[]){
   this.banner.hidden=true;this.modal.hidden=false;this.el.classList.remove('live')
@@ -58,7 +59,7 @@ export class CityHud {
   this.clock.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')
   this.label.textContent=label
  }
- map(players:Player[],b:GripBall){
+ map(players:Player[],b:GripBall,keepers:readonly {player:Player}[]=[]){
   const now=performance.now()
   if(now-this.lastDraw<80)return
   this.lastDraw=now
@@ -69,6 +70,10 @@ export class CityHud {
    c.fillStyle=color;c.beginPath();c.arc(112+x*6.66,57+z*6.5,r,0,2*Math.PI);c.fill()
   }
   for(const p of players)dot(p.x,p.z,p.id?5:7,!p.id?'#c9ff56':p.team?'#ff785f':'#65c5ff')
+  for(const {player:p} of keepers){
+   c.fillStyle=p.team?'#ffcd58':'#50e5bf'
+   c.fillRect(108+p.x*6.66,53+p.z*6.5,8,8)
+  }
   dot(b.x,b.z,4,'white')
  }
 }
