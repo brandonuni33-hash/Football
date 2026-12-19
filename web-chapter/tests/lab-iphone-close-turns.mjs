@@ -11,7 +11,7 @@ try{
  for(const mode of ['avant','corrigé']){
   const p=await browser.newPage({...devices['iPhone 13 landscape'],deviceScaleFactor:1})
   await p.addInitScript(()=>{window.requestAnimationFrame=()=>1})
-  await p.goto(base+'lab.html?test&appuis-proches='+encodeURIComponent(mode)+(mode==='avant'?'&pied-fort=avant':''))
+  await p.goto(base+'lab.html?test&appuis-proches='+encodeURIComponent(mode)+(mode==='avant'?'&pied-fort=avant':'')+(process.env.STP_STRIDE==='1'&&mode!=='avant'?'&canal=candidate&pack=course-appuis':''))
   await p.waitForFunction(()=>window.__lab,null,{polling:100})
   const got=await p.evaluate(cases=>cases.map(({m,dir})=>{
    const a=window.__lab;a.reset()

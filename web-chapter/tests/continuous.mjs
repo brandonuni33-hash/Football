@@ -10,7 +10,7 @@ try{
 const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
 page.on('pageerror',e=>errors.push(String(e)))
 page.on('console',e=>{if(e.type()==='error')errors.push(e.text())})
-await page.goto(server.resolvedUrls.local[0]+'lab.html?test')
+await page.goto(server.resolvedUrls.local[0]+'lab.html?test'+(process.env.STP_STRIDE==='1'?'&canal=candidate&pack=course-appuis':''))
 await page.waitForFunction(()=>window.__lab)
 await page.click('#duel')
 const result=await page.evaluate(()=>{

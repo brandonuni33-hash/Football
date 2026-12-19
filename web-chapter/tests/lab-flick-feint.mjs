@@ -10,7 +10,7 @@ try {
  for(const width of [667,932]){
   const p=await browser.newPage({...devices['iPhone 13 landscape'],viewport:{width,height:430},deviceScaleFactor:1})
   await p.addInitScript(()=>{window.requestAnimationFrame=()=>1})
-  await p.goto(base+'lab.html?test')
+  await p.goto(base+'lab.html?test'+(process.env.STP_STRIDE==='1'?'&canal=candidate&pack=course-appuis':''))
   await p.waitForFunction(()=>window.__lab,null,{polling:100})
   const cdp=await p.context().newCDPSession(p)
   const center=async(selector,id)=>{const b=await p.locator(selector).boundingBox();return {x:b.x+b.width/2,y:b.y+b.height/2,id}}

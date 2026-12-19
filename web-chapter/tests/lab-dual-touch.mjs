@@ -12,7 +12,7 @@ try{
   const errors=[]
   page.on('pageerror',e=>errors.push(String(e)))
   await page.addInitScript(()=>{window.requestAnimationFrame=()=>1})
-  await page.goto(server.resolvedUrls.local[0]+'lab.html?test')
+  await page.goto(server.resolvedUrls.local[0]+'lab.html?test'+(process.env.STP_STRIDE==='1'?'&canal=candidate&pack=course-appuis':''))
   await page.waitForFunction(()=>window.__lab,null,{polling:100})
   const center=async sel=>{const b=await page.locator(sel).boundingBox();assert(b,sel);return {x:b.x+b.width*.5,y:b.y+b.height*.5,r:b.width*.43}}
   const press=async (type,touchPoints,timestamp)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints,...(timestamp?{timestamp}:{})})

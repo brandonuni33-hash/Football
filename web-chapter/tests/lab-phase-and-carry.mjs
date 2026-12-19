@@ -8,7 +8,7 @@ try{
  const page=await browser.newPage({...devices['iPhone 13 landscape'],deviceScaleFactor:1})
  page.on('pageerror',e=>console.error(e.message))
  await page.addInitScript(()=>{window.requestAnimationFrame=()=>1})
- await page.goto(server.resolvedUrls.local[0]+'lab.html?test')
+ await page.goto(server.resolvedUrls.local[0]+'lab.html?test'+(process.env.STP_STRIDE==='1'?'&canal=candidate&pack=course-appuis':''))
  await page.waitForFunction(()=>window.__lab,null,{polling:100})
  const runs=await page.evaluate(()=>{
   const a=window.__lab

@@ -9,7 +9,7 @@ try{
  for(const mode of ['avant','corrigé']){
   const p=await browser.newPage({...devices['iPhone 13 landscape'],deviceScaleFactor:1})
   await p.addInitScript(()=>{window.requestAnimationFrame=()=>1})
-  await p.goto(base+'lab.html?test&collisions='+encodeURIComponent(mode)+'&surfaces='+encodeURIComponent(mode))
+  await p.goto(base+'lab.html?test&collisions='+encodeURIComponent(mode)+'&surfaces='+encodeURIComponent(mode)+(process.env.STP_STRIDE==='1'?'&canal=candidate&pack=course-appuis':''))
   await p.waitForFunction(()=>window.__lab,null,{polling:100})
   if(mode==='corrigé'){
    const motion=await p.evaluate(()=>[{x:.47,z:0},{x:.94,z:0,sprint:true},{x:.39,z:.20}].flatMap(move=>[-1,1].map(side=>{
