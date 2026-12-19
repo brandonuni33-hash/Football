@@ -1,5 +1,6 @@
 import {Group, Object3D, Vector3, Quaternion, MathUtils} from 'three'
 import {bootSurface,BALL_RADIUS} from './contact-target'
+import {stridePose} from './stride'
 import type {MotionInput} from './motion'
 const {clamp,smoothstep}=MathUtils
 const up = new Vector3(0,1,0), down=new Vector3(0,-1,0)
@@ -9,6 +10,7 @@ const thighQ = new Quaternion(), shinQ = new Quaternion(), footQ = new Quaternio
 const centre=new Vector3(),sample=new Vector3(),correction=new Vector3(),normal=new Vector3()
 // Overlapping volumes along the boot, from heel to tip. All distances in metres.
 const volumes=[[-.016,-.025,.054],[.035,-.028,.055],[.081,-.036,.053],[.114,-.042,.056],[.14,-.043,.05]]
+const priorBoot=new Vector3(),fromBall=new Vector3(),nowBoot=new Vector3()
 const fixedFoot = new Quaternion()
 /** Solve in model space so a mirrored left-footed skeleton behaves identically.
  * The knee pole stays close to the authored swing plane. The ankle anchor is
@@ -25,6 +27,9 @@ export class SupportLeg {
  private plant=new Vector3()
  private plantYaw=new Quaternion()
  private planted=false
+ private prior=false
+ private loaded=false
+
  private solvedYaw=new Quaternion()
  private A:number
  private B:number
@@ -57,6 +62,8 @@ export class SupportLeg {
   this.support=false
   const stationary=!running&&gesture<.25
   const grounded=!!input.ball&&(stationary||((running&&t<stance)&&gesture<.56))
+  const cycle=input.cycleMix??0
+  if(cycle>.001)stridePose(t,side,input.speed!,input.stride!,stance,cycle,target,footQ)
   let pin=stationary?1:1-smoothstep(t,stance*.60,stance)
   const support=input.training&&input.contact&&input.contact.side!==side&&(input.contact.pocket||input.contact.microTurn||input.contact.pivot||input.contact.surface==='inside'||input.contact.surface==='sole'||!!input.contact.cut)
   if(support){
@@ -77,6 +84,24 @@ export class SupportLeg {
    target.lerp(ankle,grip);footQ.slerp(fixedFoot,grip)
    this.locked=false
    this.support=grip>.5
+  }else if(input.footwork&&cycle>.12&&running){
+   // Anchor only the loaded part. From heel lift the ankle must travel
+   // around the toe. Holding it at a fixed height used to snap into swing.
+   const u=t/stance
+   if(u<.70){
+    if(!this.locked){
+     this.anchor.copy(target).applyMatrix4(model.matrixWorld)
+     this.anchorRotation.setFromRotationMatrix(model.matrixWorld).multiply(footQ)
+     this.locked=true
+    }
+    ankle.copy(this.anchor).applyMatrix4(input.inverse)
+    const gap=ankle.distanceTo(target)
+    const load=(1-smoothstep(u,.42,.70))*(1-smoothstep(gap,.055,.15))*cycle
+    target.lerp(ankle,load)
+    fixedFoot.setFromRotationMatrix(input.inverse).multiply(this.anchorRotation)
+    footQ.slerp(fixedFoot,load)
+    this.support=load>.48
+   }else this.locked=false
   }else if(grounded&&end.y<.16){
    if(!this.locked){
     this.anchor.copy(end).applyMatrix4(model.matrixWorld)
@@ -247,6 +272,34 @@ export class SupportLeg {
    footQ.multiply(aim.setFromAxisAngle(offset.set(1,0,0),special.weight*.15))
    this.locked=false;this.support=false
   }
+  if(input.footwork&&this.prior){
+   // Interrupts can switch owners (stance, touch, pivot) on consecutive
+   // ticks. Bound travel of the proposed target before the one collision
+   // solve. No filtering of input, player velocity, ball or contact events.
+   const dt=input.seconds!,speed=input.speed!
+   const active=precise?.side===side
+   const reachSpeed=(active?5.7:3.10)+speed*1.50
+   priorBoot.copy(this.world).applyMatrix4(input.inverse)
+   // An appui already carrying weight must finish loading before release.
+   if(this.loaded&&this.support&&!active&&priorBoot.distanceToSquared(target)<.007&&
+      priorBoot.y<.103&&target.y<.105&&Math.abs(priorBoot.z)<.34){
+    target.copy(priorBoot)
+    footQ.copy(fixedFoot.setFromRotationMatrix(input.inverse).multiply(this.solvedYaw))
+   }
+   const limit=dt*reachSpeed
+   const delta=offset.subVectors(target,priorBoot),distance=delta.length()
+   if(distance>limit){
+    target.copy(priorBoot).addScaledVector(delta,limit/distance)
+    this.support=false
+   }
+   // Lift on an unweighted recovery, instead of sliding two flat soles.
+   const stepHeight=smoothstep(distance/dt,.28,2.4)*(1-smoothstep(speed,1.2,3))
+   if(!this.support&&!active&&(!microFoot||micro!.weight<.64)&&!strike&&!touch&&cycle<.5)
+    target.y=Math.max(target.y,.081+.041*stepHeight)
+   fixedFoot.setFromRotationMatrix(input.inverse).multiply(this.solvedYaw)
+   const turn=fixedFoot.angleTo(footQ)
+   if(turn>.001)footQ.slerp(fixedFoot,1-Math.min(1,(active?18:12+speed*2)*dt/turn))
+  }
   // Sole and toe both constrain the minimum height even in a blended pose.
   let floor=.078
   for(let z=-.049;z<=.158;z+=.206){
@@ -261,6 +314,22 @@ export class SupportLeg {
    const b=input.ball
    centre.set(b.x,b.y,b.z).applyMatrix4(input.inverse)
    if(centre.distanceToSquared(target)<.20){
+    // Sweep each boot sample against the tangent at its last safe side.
+    // A deep overlap used to reverse the separating normal in a single
+    // step. Keep the path on that side until the toe clears the sphere.
+    if(input.footwork&&this.prior&&centre.y<.24){
+     fixedFoot.setFromRotationMatrix(input.inverse).multiply(this.solvedYaw)
+     for(const [z,y,r] of volumes){
+      fromBall.set(0,y,z).applyQuaternion(fixedFoot).add(priorBoot).sub(centre)
+      nowBoot.set(0,y,z).applyQuaternion(footQ).add(target).sub(centre)
+      const reach=BALL_RADIUS+r+.005
+      if(nowBoot.lengthSq()>(reach-.017)**2||fromBall.lengthSq()<.008)continue
+      fromBall.y=Math.max(0,fromBall.y)
+      fromBall.normalize()
+      const penetration=reach-nowBoot.dot(fromBall)
+      if(penetration>0)target.addScaledVector(fromBall,penetration)
+     }
+    }
     // Adjust the ankle before solving the knee. Keep the sphere completely independent.
     const cushion=precise?.side===side?.006*(1-precise.weight):.006
     for(let i=0;i<8;i++){
@@ -295,9 +364,12 @@ export class SupportLeg {
   // During a close turn, release an old lock before the body's rotation
   // would carry the ankle into the opposite leg. Contact still requires
   // the real pad to reach the ball after this anatomical check.
-  if(input.keepFootLane&&target.x*side<.030){
+  if((input.keepFootLane||input.footwork&&!strike&&!touch)&&target.x*side<.030){
    if(this.support){this.support=false;this.locked=false}
    target.x=side*.030
+  }
+  if(input.footwork){
+   this.prior=true;this.loaded=this.support
   }
   // In Eco mode a rotated toe still needs the floor constraint.
   direction.subVectors(target,hip)
@@ -323,5 +395,5 @@ export class SupportLeg {
   this.world.copy(target).applyMatrix4(model.matrixWorld)
   this.solvedYaw.setFromRotationMatrix(model.matrixWorld).multiply(footQ)
  }
- reset(){this.locked=this.planted=this.support=false}
+ reset(){this.prior=this.loaded=false;this.locked=this.planted=this.support=false}
 }

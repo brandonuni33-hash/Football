@@ -1,3 +1,4 @@
+import {release} from './stp-engine/stride-release'
 import {readRegistry,selectAssets,type Registry,type Selection} from './stp-engine/registry'
 import {loadDual} from './lab-control-panel'
 import {makeFootballPaceProfile} from './lab-physical-profile'
@@ -46,7 +47,8 @@ const refreshStats=()=>{
 }
 refreshStats()
 stats.append(statsTitle,inputs,summary)
-const tools=mark('div');tools.className='studio-links';tools.append(play,duel,sibling,rollback)
+const review=mark('a','Étudier les appuis') as HTMLAnchorElement
+const tools=mark('div');tools.className='studio-links';tools.append(play,duel,review,sibling,rollback)
 const production=mark('a','Production Manager') as HTMLAnchorElement
 const share=q.get('_vercel_share')
 production.href='/production/'+(share?'?'+new URLSearchParams({_vercel_share:share}):'')
@@ -89,10 +91,15 @@ const queryFor=(s:Selection)=>{
  return p
 }
 function links(){
+ review.hidden=true
  if(!selection){play.removeAttribute('href');duel.removeAttribute('href');preview.disabled=true
   sibling.href=page==='character'?'/studio/':'/studio-character/';return}
  preview.disabled=false;const p=queryFor(selection)
  play.href='/lab.html?'+p
+ if(selection.channel==='candidate'&&selection.pack?.id===release.pack){
+  review.hidden=false
+  review.href=play.href+'&maitrise=reference&replay=course&vue=side'
+ }
  sibling.href=(page==='character'?'/studio/':'/studio-character/')+'?'+p
  p.set('atelier','duel');duel.href='/lab.html?'+p
  const check=trace.firstElementChild as HTMLAnchorElement

@@ -22,12 +22,12 @@ const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
 export type LabPose={kind:'slide'|'header'|'chest'|'head'|'knee';weight:number;side?:1|-1}
-export type MotionInput={workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,keepFootLane?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
+export type MotionInput={footwork?:boolean;seconds?:number;stride?:number;cycleMix?:number;speed?:number;workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,keepFootLane?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
 import type {FineAccent} from './fine-phrasing'
 export type Frame={continuousCarry?:boolean;restartCycle?:boolean;fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,keepFootLane?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
-export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
+export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number,footwork=false){
  const mixer=new AnimationMixer(model)
  const tracks=clips.map(clip=>{
   const action=mixer.clipAction(clip).play()
@@ -50,6 +50,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
  const localBall=new Vector3(),neutralFoot=new Quaternion()
  const target:Record<string,number>={}
  let phase=(.16+index*.287)%1,elapsed=index*.87,velocity=0,previous=0
+ let cycleMix=0
  let shift=0,rhythmHip=0,rhythmChest=0,shoulders=0,bracing=0,lean=0,yawRate=0,bank=0,drive=0,focus=0,state='idle',age=0,lastX=0,lastZ=0,ready=false
  const mirror=Math.sign(model.scale.x)
  function update(dt:number,speed:number,request='idle',_turn=0,actionTime=0,frame?:Frame){
@@ -67,7 +68,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   const desired=p?Math.atan2(p.fx,p.fz):root.rotation.y
   let turn=delta(desired,root.rotation.y)
   if(teleport){
-   yawRate=bank=drive=0
+   cycleMix=0; yawRate=bank=drive=0
    root.rotation.y=desired;turn=0;velocity=previous=speed
    for(const leg of legs)leg.reset()
    ready=true
@@ -148,14 +149,24 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   const tweak=frame?.adaptive
   const strideBase=walking>.002?stride/walking:2.4
   const microStride=tweak?MathUtils.lerp(tweak.strideMin,Math.max(tweak.strideMin,tweak.strideMax),smoothstep(velocity,.06,2.4))/tweak.cadence:strideBase
-  const strideLength=tweak?MathUtils.lerp(strideBase,microStride,tweak.weight):strideBase
+  let strideLength=tweak?MathUtils.lerp(strideBase,microStride,tweak.weight):strideBase
   const stanceBase=walking>.002?stance/walking:.33
-  const support=tweak?MathUtils.lerp(stanceBase,.585,tweak.weight):stanceBase
+  let support=tweak?MathUtils.lerp(stanceBase,.585,tweak.weight):stanceBase
+  if(footwork){
+   const fwd=smoothstep(forward,.14,.67)*(1-sideways)*(1-reverse)*(1-gesture)
+   cycleMix=damp(cycleMix,fwd,24,dt)
+   // During slow walking idle and walk share the same contact distance.
+   // Shorten the loaded interval before the trailing leg reaches extension.
+   const steady=smoothstep(velocity,.18,.81)
+   strideLength=MathUtils.lerp(strideLength,clamp(.24+velocity*.94,.30,1.30),
+    (1-smoothstep(velocity,.72,1.55))*steady*cycleMix)
+   support=MathUtils.lerp(support,.555-.205*smoothstep(velocity,.85,2.33)-.13*smoothstep(velocity,2.33,5.45),cycleMix)
+  }
   const size=Math.max(.82,Math.abs(model.scale.y*root.scale.y))
   const phaseStart=phase
   const distance=frame?strideDistance:dt*velocity
   phase=(phase+(frame?.continuousCarry?continuousPhaseAdvance(dt,distance,strideLength*size):Math.min(distance/(strideLength*size),dt*2.52)))%1
-  if(frame?.microPose&&frame.microPose.weight>.025){
+  if(frame?.microPose&&frame.microPose.weight>.025&&(!footwork||!frame.shoulderFeint?.manual)){
    // Match the source gait to the moving leg while blending back to locomotion.
    const mp=frame.microPose,preferred=((mp.swing===1?.59:.09)+mp.phase*.41)%1
    const err=((preferred-phase+1.5)%1)-.5
@@ -166,7 +177,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
    const error=((preferred-phase+1.5)%1)-.5
    phase=(phase+clamp(error,-dt*.68,dt*.68)*frame.contact.weight+1)%1
   }
-  if(frame?.continuousCarry&&((phase-phaseStart+1.5)%1)-.5<0)phase=phaseStart
+  if((frame?.continuousCarry||footwork)&&((phase-phaseStart+1.5)%1)-.5<0)phase=phaseStart
   for(const tr of tracks){
    const a=tr.action
    a.enabled=tr.weight>0
@@ -186,6 +197,25 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   pelvis.copy(hips.position)
   model.updateWorldMatrix(true,false)
   info.inverse.copy(model.matrixWorld).invert()
+  info.footwork=footwork;info.seconds=dt;info.stride=strideLength;info.speed=velocity
+  info.cycleMix=cycleMix
+  if(footwork){
+   // Continuous weight acceptance, even across a clip or speed boundary.
+   const load=Math.cos(2*Math.PI*(phase-support*.5))
+   const shift=cycleMix*(1-(frame?.microPose?.weight??0))
+   hips.position.x+=shift*load*(.014+.008*(1-smoothstep(velocity,1,3)))
+   hips.position.y-=shift*(.011+.014*load*load)
+   hips.rotateZ(.023*shift*load)
+   chest.rotateZ(-.038*shift*load)
+   spine.rotateX(.088*shift*smoothstep(velocity,2,5.5))
+   neck.rotateX(-.068*shift*smoothstep(velocity,2,5.5))
+   const drive=shift*smoothstep(velocity,1.8,5.2)
+   const armPhase=Math.cos(phase*2*Math.PI+.35)
+   arms[0].rotateX(.21*drive*armPhase)
+   arms[1].rotateX(-.21*drive*armPhase)
+   chest.rotateY(.048*armPhase*drive)
+   neck.rotateY(-.04*armPhase*drive)
+  }
   info.ball=frame?.ball
   info.forward=forward
   info.mirror=mirror
@@ -196,10 +226,10 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   info.microPose=frame?.contact&&!frame.contact.microTurn?undefined:frame?.microPose
   if(info.microPose){
    const mp=info.microPose
-   hips.position.x+=mp.load*.034
+   hips.position.x+=mp.load*(footwork&&frame?.shoulderFeint?.manual?.014:.034)
    hips.position.y-=mp.weight*.021
    hips.rotateZ(-mp.load*.062)
-   chest.rotateZ(mp.load*.092)
+   chest.rotateZ(mp.load*(footwork&&frame?.shoulderFeint?.manual?.04:.092))
    chest.rotateY(-mp.load*.049)
    for(const side of ['left_','right_'])for(const name of ['forefoot','toe']){
     const joint=get(side+name)

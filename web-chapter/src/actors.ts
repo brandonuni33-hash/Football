@@ -1,3 +1,4 @@
+import {readVerified} from './stp-engine/registry'
 import {makeMotion,type Frame} from './motion'
 import {kitMaterial} from './surfaces'
 import * as THREE from 'three'
@@ -6,8 +7,11 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 
 let library: GLTF | undefined
 let pending: Promise<void> | undefined
-export function loadActors(training=false): Promise<void> {
-  return pending ??= new GLTFLoader().loadAsync(import.meta.env.BASE_URL+(training?'actors/conduite.glb':'actors/joueurs.glb'))
+export function loadActors(training=false,expectedHash?:string): Promise<void> {
+  const loader=new GLTFLoader()
+  return pending ??= (expectedHash
+    ? readVerified('actors/conduite.glb',expectedHash,2_000_000).then(bytes=>loader.parseAsync(bytes,'/'))
+    : loader.loadAsync(import.meta.env.BASE_URL+(training?'actors/conduite.glb':'actors/joueurs.glb')))
     .then(file => { library=file })
     .catch(error => { pending=undefined; throw error })
 }
@@ -16,7 +20,7 @@ export const skins = [0xf1c7a5,0xc9875f,0x8a573e,0x4e3128]
 export const cuts = ['Très court','Waves','Boucles hautes','Dreads courtes','Tresses','Mi-longs']
 export const shades = [0x322830,0x684636,0xe9c687,0xf2eee3,0xba6046]
 export type Look = {
-  training?:boolean; skin?: number; hair?: number; hairColor?: number
+  footwork?:boolean; training?:boolean; skin?: number; hair?: number; hairColor?: number
   left?: boolean; shirt?: number; shorts?: number; number?: number
 }
 export type Actor = {
@@ -114,7 +118,7 @@ export function createActor(index:number,look:Look={}): Actor {
     mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.87,0),1.25)
   }
   if(look.left)model.scale.x*=-1
-  const motion=makeMotion(model,root,library.animations,index)
+  const motion=makeMotion(model,root,library.animations,index,!!look.footwork)
   return {root,update:motion.update,feet:motion.legs.map(l=>l.world),gaitPhase:motion.gaitPhase,supportSide:()=>motion.legs[0].support?1:motion.legs[1].support?-1:0,dispose:()=>{
     motion.dispose()
     print.dispose()

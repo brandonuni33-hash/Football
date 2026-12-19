@@ -48,6 +48,18 @@
       "actors": [
         "yanis-studio-05"
       ]
+    },
+    {
+      "id": "course-appuis",
+      "version": "06.2",
+      "name": "Course et appuis · 06.2",
+      "file": "stp-registry/packs/course-appuis--06.2.json",
+      "rig": "stp-humanoid/yup-zforward/1",
+      "actors": [
+        "yanis-studio-05"
+      ],
+      "sha256": "b0775b44508775393861acd6f2664a27658ebade6812cd8ba49fe9a1c60e6531",
+      "source": "Astra LOC Course 06.1 @fd8fdca · cycle recalé dès la première pose"
     }
   ],
   "defaultActor": "yanis-studio-05",

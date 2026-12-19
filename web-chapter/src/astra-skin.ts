@@ -35,7 +35,7 @@ function mergeCompatible(scene:Group){
 }
 
 const zAxis=new Vector3(0,0,1)
-export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSkin>>,humanoid=false,latest=false,lean=false){
+export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSkin>>,humanoid=false,latest=false,lean=false,footwork=false){
  const root=actor.root,source=root.children[0],wrap=new Group()
  const scene=clone(base.scene) as Group;wrap.name=humanoid?'STP-Humanoid-V1-Yanis':'STP-Astra-V1'
  // Keep the decorative rig outside the physics root. The collision solver
@@ -79,7 +79,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
  const legs=['left','right'].map((side,i)=>{
   const t=side==='left'?'L':'R'
   const thigh=scene.getObjectByName('Thigh'+t)!,shin=scene.getObjectByName('Shin'+t)!,foot=soles[i].foot
-  return {thigh,shin,foot,srcFoot:source.getObjectByName(side+'_foot')!,srcShin:source.getObjectByName(side+'_lower_leg')!,
+  return {thigh,shin,foot,srcThigh:source.getObjectByName(side+'_upper_leg')!,srcFoot:source.getObjectByName(side+'_foot')!,srcShin:source.getObjectByName(side+'_lower_leg')!,
    a:shin.position.length(),b:foot.position.length()}
  })
  const closePoint=new Vector3(),escape=new Vector3(),samplePoint=new Vector3()
@@ -110,7 +110,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
  mergeCompatible(scene)
  source.traverse(o=>{if(o instanceof SkinnedMesh)o.visible=false})
  scene.traverse(o=>{if(o instanceof SkinnedMesh)o.frustumCulled=false})
- const performance=latest?astraPerformance(scene,base.animations):undefined
+ const performance=latest?astraPerformance(scene,base.animations,footwork):undefined
  const shoeBind=legs.map(l=>new Vector3(0,0,1).applyQuaternion(l.foot.getWorldQuaternion(new Quaternion()).invert()))
  const hips=new Vector3(),knee=new Vector3(),goal=new Vector3(),axis=new Vector3(),pole=new Vector3(),targetKnee=new Vector3(),restFoot=new Quaternion()
  const baseWorld=new Quaternion(),rotate=new Quaternion(),inv=new Quaternion(),old=new Vector3(),dir=new Vector3(),actual=new Vector3()
@@ -129,7 +129,17 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    axis.multiplyScalar(1/n)
    const d=Math.min(n,l.a+l.b-.003),a=(l.a*l.a-l.b*l.b+d*d)/(2*d)
    const h=Math.sqrt(Math.max(0,l.a*l.a-a*a))
-   l.srcShin.getWorldPosition(pole).sub(hips);pole.addScaledVector(axis,-pole.dot(axis))
+   if(footwork){
+    // Project in the ORIGINAL bend plane. Subtracting Yanis's hip from a
+    // proxy knee contaminated the pole at near-extension (unequal femurs).
+    l.srcThigh.getWorldPosition(old)
+    l.srcFoot.getWorldPosition(dir).sub(old).normalize()
+    l.srcShin.getWorldPosition(pole).sub(old)
+    pole.addScaledVector(dir,-pole.dot(dir)).normalize()
+    pole.addScaledVector(axis,-pole.dot(axis))
+   }else{
+    l.srcShin.getWorldPosition(pole).sub(hips);pole.addScaledVector(axis,-pole.dot(axis))
+   }
    if(pole.lengthSq()<1e-5){pole.set(0,0,1).applyQuaternion(root.quaternion);pole.addScaledVector(axis,-pole.dot(axis))}
    pole.normalize();targetKnee.copy(hips).addScaledVector(axis,a).addScaledVector(pole,h)
    l.foot.getWorldQuaternion(restFoot)
@@ -181,7 +191,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
   dst.position.y+=Math.min(.034,.002-floor)
   // The retargeted leather has a slightly different envelope from the
   // simulation boot. Correct visibly buried studs, not the ball or physics.
-  if(mode!=='no-ik'&&ball&&ball.y<.31&&wrap.position.distanceToSquared(ball)<.68){
+  if(!footwork&&mode!=='no-ik'&&ball&&ball.y<.31&&wrap.position.distanceToSquared(ball)<.68){
    for(let i=0;i<legs.length;i++){
     const l=legs[i],shoe=soles[i]
     for(let iter=0;iter<2;iter++){

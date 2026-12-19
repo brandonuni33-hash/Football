@@ -28,6 +28,7 @@ import {createLabBallMaterial} from './lab-ball-surface'
 import {LabPacing,driveLabSteps} from './lab-pacing'
 import {LabProfiler,attachProfiler,type Isolation} from './lab-profiler'
 import {readRegistry,selectAssets,type Selection} from './stp-engine/registry'
+import {release,pinnedSelection} from './stp-engine/stride-release'
 import {loadPlayable} from './stp-engine/playable'
 import {poseBuffer} from './pose-buffer'
 import {Shoulder} from './shoulder'
@@ -100,7 +101,8 @@ const finePhrasing=new FinePhrasing()
 const pivotFeet=turnAppuis&&plantGuard&&params.get('pivot')!=='v1.6'
 const sharpFeint=verticalMode&&params.get('feinte')!=='v1.3'
 const shoulderFeint=new ShoulderFeint()
-const feintSteps=new AstraFeintSteps()
+const candidateMotion=params.get('canal')==='candidate'&&params.get('pack')===release.pack
+const feintSteps=new AstraFeintSteps(candidateMotion)
 const sweptLimbs=params.get('collisions')!=='avant'
 const sideZones=params.get('surfaces')!=='avant'
 const dominantPocket=params.get('pied-fort')!=='avant'
@@ -124,7 +126,7 @@ let replay:ReplayId|undefined,replayTick=0,replayLabel:HTMLElement|undefined
 let replayPaused=false,replayEnded=false,validationCam=params.get('vue')??'gameplay',cleanView=false
 function replayInput(id:ReplayId,i:number):Input {
  const src=replaySample(id,i)
- return {...src,z:preferred===1?-src.z:src.z,analogMovement:!id.startsWith('circle')&&!id.startsWith('offset')}
+ return {...src,sprint:id==='sprint',fine:id==='fin'&&i<63,fineTap:id==='fin'&&i===39,techFeint:i===12?(id==='feinte-dg'?-1:id==='feinte-gd'?1:undefined):undefined,z:preferred===1?-src.z:src.z,analogMovement:!id.startsWith('circle')&&!id.startsWith('offset')}
 }
 function advanceReplay(){
  if(!replay||replayEnded)return false
@@ -220,6 +222,7 @@ function initContactControls(){
    $('mastery-noball').onclick=()=>{if(trackedMotion){selector.value=trackedMotion.id;beginContactReplay(trackedMotion.id,false,true)}}
   }
   const camSelect=$('validation-camera') as HTMLSelectElement
+  for(const [id,title] of [['front','Face'],['back','Arrière'],['oblique','Trois quarts']])camSelect.add(new Option(title,id))
   camSelect.value=validationCam
   camSelect.onchange=()=>{validationCam=camSelect.value;if(replayPaused){previous.set(ball.x,ball.y,ball.z);render(step,1)}}
   const rate=$('validation-rate') as HTMLSelectElement
@@ -1654,13 +1657,17 @@ function render(dt:number,alpha=1){
  const impactWeight=alignImpact&&sinceImpact>=-step&&sinceImpact<.058?1-smoothstep(sinceImpact,.017,.058):0
  if(profileMode!=='proxy'){
   if(frame&&(frame.key==='run'||frame.key==='runFree'||frame.key==='dribble')&&dt<1){
-   const phase=astraPhaseBefore+(frame.at-astraPhaseBefore+1)%1*alpha
+   const phase=astraPhaseBefore+(candidateMotion?((frame.at-astraPhaseBefore+1.5)%1)-.5:(frame.at-astraPhaseBefore+1)%1)*alpha
    astraSkin?.update({...frame,at:phase%1},dt,ballFirst?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather)
   }else astraSkin?.update(frame,dt,ballFirst?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather)
  }
  if(validation&&validationCam!=='gameplay'){
   const tx=(p.x+center.x)*.5,tz=(p.z+center.z)*.5
-  if(validationCam==='side'){eye.set(tx,1.76,tz+3.65*factor);cam.position.copy(eye);cam.lookAt(tx,.72,tz)}
+  if(['front','back','oblique'].includes(validationCam)){
+   const yaw=actor.root.rotation.y+(validationCam==='front'?0:validationCam==='back'?Math.PI:Math.PI*.25)
+   eye.set(p.x+Math.sin(yaw)*3.40*factor,1.10,p.z+Math.cos(yaw)*3.40*factor)
+   cam.position.copy(eye);cam.lookAt(p.x,.86,p.z)
+  }else if(validationCam==='side'){eye.set(tx,1.76,tz+3.65*factor);cam.position.copy(eye);cam.lookAt(tx,.72,tz)}
   else if(validationCam==='feet'){eye.set(tx, .75,tz+1.96*factor);cam.position.copy(eye);cam.lookAt(tx,.38,tz)}
   else {eye.set(tx,5.25*factor,tz+.07);cam.position.copy(eye);cam.lookAt(tx,0,tz)}
  }else{cam.position.copy(eye);cam.lookAt(focus.x,focus.y,focus.z)}
@@ -1701,6 +1708,17 @@ function render(dt:number,alpha=1){
 let chest:T.Object3D
 let studioSelection:Selection|undefined
 async function startAstra(){
+ if(candidateMotion){
+  if(params.get('skin')||params.get('yanis')||
+    params.has('joueur')&&params.get('joueur')!==release.actor||
+    params.has('revision')&&params.get('revision')!==release.revision||
+    params.has('revisionPack')&&params.get('revisionPack')!==release.revisionPack)
+   throw Error('Sélection incompatible avec ce candidat')
+  studioSelection=pinnedSelection(await readRegistry('candidate',true))
+  const visual=await loadPlayable(studioSelection)
+  Object.assign(canvas.dataset,{stpAsset:release.actor,stpChannel:'candidate',stpPack:release.pack,revision:release.revisionPack})
+  return visual
+ }
  if(params.get('skin')==='proxy')return undefined
  if(params.has('stp')){
   const requested=params.get('canal')
@@ -1735,16 +1753,17 @@ function studioTools(){
 }
 async function start(){
  await R.init()
- const [, , master]=await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true),
+ const [, , master]=await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true,candidateMotion?release.proxyHash:undefined),
   startAstra()])
  setQuality('auto')
- actor=createActor(0,{skin:2,hair:2,number:10,training:true})
+ actor=createActor(0,{footwork:candidateMotion,skin:2,hair:2,number:10,training:true})
  scene.add(actor.root);footJoints=['left_foot','right_foot'].map(n=>actor.root.getObjectByName(n)!);poses.push(poseBuffer(actor.root));chest=actor.root.getObjectByName("chest")!
  if(master){
   const native=latestAstra&&master.animations.some(c=>c.name==='STP • Course inclinée')
-  astraSkin=bindAstra(actor,master,newYanis,native,leanFrame);canvas.dataset.actor='astra';canvas.dataset.rig=native?'stp-humanoid-v2.1':newYanis?'stp-humanoid-v1':'astra-v1'
+  astraSkin=bindAstra(actor,master,newYanis,native,leanFrame,candidateMotion);canvas.dataset.actor='astra';canvas.dataset.rig=native?'stp-humanoid-v2.1':newYanis?'stp-humanoid-v1':'astra-v1'
  }
  else canvas.dataset.actor='proxy'
+ if(candidateMotion&&astraSkin?.clips.length!==9)throw Error('Banque de mouvements incomplète')
  world=new R.World({x:0,y:-9.81,z:0});world.timestep=step;world.maxCcdSubsteps=4
  const wall=(x:number,y:number,z:number,a:number,b:number,c:number)=>{
   world.createCollider(R.ColliderDesc.cuboid(a,b,c).setTranslation(x,y,z).setRestitution(.62).setFriction(.08))
@@ -1873,6 +1892,8 @@ async function start(){
     })
     return out
    }),
+   displayed:()=>({feet:astraSkin?.anklePositions(),knees:astraSkin?.kneePositions(),support:loadedSide,
+    gap:[astraSkin?.touchGap(ballMesh.position,1),astraSkin?.touchGap(ballMesh.position,-1)]}),
    graphics:()=>({scale,fluidView,width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,quality,eco})
   }})
   if(!realtimeTrace&&(!compareContacts||!params.has('replay-clock')))return
@@ -2002,4 +2023,4 @@ async function start(){
  requestAnimationFrame(animate)
 }
 function snapshot(){return {footProfile:{...footProfile},limbGuards:limbs.guards,phase:labAttacking?'attack':'defend',technical:{bodyFeints:buttonFeints,code:techCode,combo:techCombo,count:techCount},defenseInUse,carrier:handover,zoneControl,fineStanding,fineAnchor:anchoredFine,fineLeft:fineSession.left,fineRemaining:fineSession.remaining,fineMoving:fineSession.moving,firstFineSupport,fineCue:cueUntil>time,fineExits,fineBurst:boostUntil>time,microNudges,lastMicroNudge,solidBootHits,workshop,labAction,rollSpin,gripNow,bodyFree:bodyStyle.held,bodyResume:bodyStyle.restart,slow,fine:finesse,microWeight:vertical.pose.weight,support:loadedSide,receive:receiveMode?{active:!!attempt,arrival:attempt?.arrived??null,report:receiveReport??null,miss:receiveMiss,launches:receiveLaunches}:null,shielding,duel:trainingDuel&&duel?{steals:duel.steals,beaten:duel.beaten,recoveries:duel.recoveries,carrying:duel.carrying,d:{...duel.defender}}:null,feints:shoulder.count,shoulder:shoulder.side,result:trainingDuel?duel?.result:'',p:{...player},ball:{...ball},gap:lastGap,peakGap,time,contacts:[...events],failed,positionUpdates,freeSteps,plan:plan?{side:plan.side,surface:plan.surface,age:plan.age,hold:plan.hold,hit:plan.hit,landing:plan.landing,possession:plan.possession}:null}}
-start().catch(e=>{$('loading').textContent='Impossible de charger le laboratoire. Recharge la page.';console.error(e)})
+start().catch(e=>{$('loading').textContent=candidateMotion?'Candidat indisponible. Vérifie le pack et la version de Yanis.':'Impossible de charger le laboratoire. Recharge la page.';console.error(e)})

@@ -46,14 +46,14 @@ async function bounded(r:Response,max:number){
   return out.buffer.slice(0,n)
  }finally{await body.cancel().catch(()=>{})}
 }
-export async function readRegistry(channel:Channel):Promise<Registry>{
+export async function readRegistry(channel:Channel,localOnly=false):Promise<Registry>{
  const r=await fetch(registryPath(channel),{cache:'no-cache',credentials:'same-origin',redirect:'error'})
  if(!r.ok)throw Error('Catalogue indisponible')
  const raw=await r.json()
  const local=parseRegistry(raw,channel)
  // The same-origin registry cannot redirect files to an external host.
  for(const p of local.packs)delete p.published
- if(channel!=='candidate')return local
+ if(localOnly||channel!=='candidate')return local
  try{
   const response=await fetch(candidateOrigin+'stp-registry/published.json',{cache:'no-cache',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(2200)})
   return mergePublished(local,JSON.parse(new TextDecoder().decode(await bounded(response,32_768))))

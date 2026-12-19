@@ -12,11 +12,12 @@ export class AstraFeintSteps{
  readonly frame:VerticalFrame={weight:0,phase:0,beats:0,swing:-1,load:0,feet:[foot(),foot()]}
  private anchors:[Foot,Foot]=[foot(),foot()]
  private values=[0,0]
+ constructor(private continuous=false){}
  private active=false
  private previousSwing:Side=-1
  reset(){this.active=false;this.frame.weight=0}
  start(feet:readonly {x:number;y:number;z:number}[],yaw:number){
-  this.active=true;this.frame.beats=0;this.frame.weight=0
+  this.active=true;this.frame.beats=0;this.frame.weight=this.frame.load=0
   for(let i=0;i<2;i++){const f=feet[i],a=this.anchors[i];a.x=f.x;a.z=f.z;a.y=.081;a.yaw=yaw+(i===0?.08:-.08);a.planted=true}
  }
  pose(phase:number,mirror:boolean,age:number,px:number,pz:number,yaw:number,side:Side,ballX:number,ballZ:number){
@@ -30,7 +31,9 @@ export class AstraFeintSteps{
    const f=o.feet[i],anchor=this.anchors[i],lift=read(1)
    if(lift>.009){
     const shift=clamp((mirror?-1:1)*read(0)*k,.088,.29),z=clamp(read(2)+.09,-.17,.23)
-    f.x=px+c*k*shift+s*z;f.z=pz-s*k*shift+c*z
+    const into=this.continuous?ease(lift/.065):1
+    f.x=anchor.x+(px+c*k*shift+s*z-anchor.x)*into
+    f.z=anchor.z+(pz-s*k*shift+c*z-anchor.z)*into
     // A feint is a step around the ball, never an intentional kick.
     const dx=f.x-ballX,dz=f.z-ballZ,dist=Math.hypot(dx,dz)
     if(dist<.195){const widen=clamp((.195-dist)*.72,0,.065);f.x+=c*k*widen;f.z-=s*k*widen}
@@ -43,7 +46,8 @@ export class AstraFeintSteps{
   o.swing=this.values[0]>this.values[1]?1:this.values[1]>.009?-1:side
   if(o.swing!==this.previousSwing){o.beats++;this.previousSwing=o.swing}
   o.phase=phase;o.weight=.96*ease(age/.039)*(1-ease((age-.245)/.055))
-  o.load=-o.swing*.48*o.weight
+  const pressure=-o.swing*.48*o.weight
+  o.load=this.continuous?o.load+(pressure-o.load)*.47:pressure
   return o
  }
 }
