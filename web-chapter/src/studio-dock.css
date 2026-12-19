@@ -1,0 +1,12 @@
+#stp-studio-dock{position:fixed;left:12px;bottom:12px;z-index:25;width:min(510px,calc(100vw - 24px));max-height:45dvh;overflow:auto;box-sizing:border-box;color:#fff4df;background:#151d28f5;border:1px solid #536478;border-radius:12px;font:13px system-ui;box-shadow:0 10px 24px #0005;text-align:left;touch-action:pan-y}
+#stp-studio-dock>summary{cursor:pointer;padding:9px 13px;color:#ffce77;font-weight:750}
+#stp-studio-dock>div{padding:0 12px 10px}
+#stp-studio-dock .studio-controls,#stp-studio-dock .studio-links,#stp-studio-dock details>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:5px 0}
+#stp-studio-dock :is(select,button,a,input){min-height:32px;font:inherit;box-sizing:border-box;border:1px solid #576d86;border-radius:7px;background:#223145;color:#fff0d4;padding:5px 8px;white-space:normal;max-width:100%}
+#stp-studio-dock :is(button,a){display:inline-flex;align-items:center;text-decoration:none;cursor:pointer}
+#stp-studio-dock a.primary{background:#ffcb6e;color:#171c22;border-color:#ffcb6e;font-weight:700}
+#stp-studio-dock a:not([href]){opacity:.42;pointer-events:none}
+#stp-studio-dock .studio-status{font-size:11px;margin:6px 0;color:#d9e3ec}
+#stp-studio-dock input{width:3.6em;margin-left:.2em}
+#stp-studio-dock details{color:#e5eff8;margin:6px 0;font-size:12px}
+#stp-studio-dock details>summary{cursor:pointer;color:#a8c9ec}

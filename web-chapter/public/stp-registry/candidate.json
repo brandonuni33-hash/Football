@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "engine": "stp-engine/1",
+  "channel": "candidate",
+  "actors": [
+    {
+      "id": "yanis-studio-05",
+      "name": "Yanis • Studio 05",
+      "version": "05.1",
+      "rig": "stp-humanoid/yup-zforward/1",
+      "file": "actors/yanis-astra05.glb",
+      "sha256": "0e5ca457882821f791cff98966f6eacd338265647f877daa849e67bc2af69230",
+      "source": "Football@1981945: web-chapter/public/actors/yanis-astra05.glb",
+      "native": true
+    },
+    {
+      "id": "yanis-rig-v21",
+      "name": "Yanis • rig V2.1",
+      "version": "2.1",
+      "rig": "stp-humanoid/yup-zforward/1",
+      "file": "actors/yanis-humanoid-v1.glb",
+      "sha256": "9de317498b624b0e4681006d183155828c6cb0812120e950f8ee609ce5199189",
+      "source": "Football@31864d2 / export compatible Dribble Lab",
+      "native": false
+    }
+  ],
+  "packs": [
+    {
+      "id": "course-05",
+      "name": "Course libre • Studio 05",
+      "version": "05.1",
+      "rig": "stp-humanoid/yup-zforward/1",
+      "file": "stp-registry/packs/yanis-course-05.1.json",
+      "sha256": "d12eeea9ab14ef908669a9534951f17c83adab1d5963dba2bb64cc772bed3d56",
+      "source": "Astra Studio 05, export rotation seule, Football@1981945",
+      "actors": [
+        "yanis-studio-05"
+      ]
+    },
+    {
+      "id": "trot-06",
+      "name": "Trot • Locomotion 06",
+      "version": "06.1",
+      "rig": "stp-humanoid/yup-zforward/1",
+      "file": "stp-registry/packs/yanis-trot-06.1.json",
+      "sha256": "8ba9874d847e2185ec1c76b0d5e17b629224ff1c6b16c848093fbd284db14e18",
+      "source": "Astra Yanis-Locomotion-06.blend / Football@57080ce, rotation seule",
+      "actors": [
+        "yanis-studio-05"
+      ]
+    }
+  ],
+  "defaultActor": "yanis-studio-05",
+  "defaultPack": "trot-06"
+}

@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "engine": "stp-engine/1",
+  "channel": "candidate",
+  "packs": [
+    {
+      "id": "course-locomotion-06",
+      "version": "06.1",
+      "name": "Course • Locomotion 06",
+      "source": "Astra : Yanis-Locomotion-06.blend • LOC Course",
+      "rig": "stp-humanoid/yup-zforward/1",
+      "actors": [
+        "yanis-studio-05"
+      ],
+      "sha256": "42feca0a3d99a8298f559a533c3db1b25d482e0488ee3a01f4f73bb57b13f2d9",
+      "file": "stp-registry/packs/course-locomotion-06--06.1.json"
+    }
+  ],
+  "defaultPack": "course-locomotion-06"
+}

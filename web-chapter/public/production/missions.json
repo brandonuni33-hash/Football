@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "repository": "brandonuni33-hash/Football",
+  "updated": "2026-12-18",
+  "authority": "GitHub Issues renseignent l’état courant ; ce fichier est l’instantané de l’aperçu, pas un verrou.",
+  "missions": [
+    {
+      "id": "studio-validation",
+      "title": "Valider le Studio unifié",
+      "state": "Candidat · iPhone à vérifier",
+      "issue": 56,
+      "branch": "feature/stp-unified-engine-studio-v1",
+      "commit": "a9bb1c46c56935a3343916be48b579afd353a7eb",
+      "scopes": [
+        "studio-shell",
+        "mobile-validation"
+      ],
+      "files": [
+        "web-chapter/src/stp-engine/",
+        "web-chapter/src/studio-bridge.ts",
+        "web-chapter/tests/stp-studio-flow.mjs"
+      ],
+      "decisions": [
+        "Réutiliser les ateliers d’Astra et ne faire tourner qu’un laboratoire actif.",
+        "Studio 05 stable, Trot 06 candidat."
+      ],
+      "validation": [
+        "Atelier → personnage et pack → duel.",
+        "Refus des ressources invalides et retour stable.",
+        "60 i/s sur iPhone hors économie d’énergie."
+      ],
+      "blockers": [
+        "Stabilité prolongée et sensations physiques non vérifiées sur l’aperçu intégré."
+      ],
+      "next": [
+        "Rejouer les deux joysticks et le duel sur iPhone.",
+        "Consigner le relevé dans l’issue."
+      ],
+      "evidence": [
+        "Aperçu intégré : sélection du personnage, duel et retour stable testés dans Chromium."
+      ]
+    },
+    {
+      "id": "assets-publish",
+      "title": "Publier personnages et animations",
+      "state": "Candidat · pipeline à relier",
+      "issue": 57,
+      "branch": "feature/stp-unified-engine-studio-v1",
+      "commit": "a9bb1c46c56935a3343916be48b579afd353a7eb",
+      "scopes": [
+        "asset-registry"
+      ],
+      "files": [
+        "web-chapter/public/stp-registry/",
+        "web-chapter/scripts/publish-astra-pack.py"
+      ],
+      "decisions": [
+        "Version et empreinte immuables.",
+        "Jamais de root motion dans le contrôleur physique de Dot."
+      ],
+      "validation": [
+        "Nouveau pack lu sans modifier le Lab.",
+        "Un pack incompatible ne modifie pas Stable.",
+        "Retour version précédente vérifié."
+      ],
+      "blockers": [
+        "Publication preview Vercel sur push non raccordée en continu."
+      ],
+      "next": [
+        "Tester une nouvelle publication depuis un export Astra.",
+        "Veiller à ne jamais promouvoir sans approbation."
+      ],
+      "evidence": [
+        "L’aperçu intégré a chargé le Trot 06 candidat et rejeté un pack corrompu dans Chromium."
+      ]
+    },
+    {
+      "id": "engine-adapters",
+      "title": "Relier match, stades, carrière et monde",
+      "state": "À intégrer",
+      "issue": 58,
+      "branch": "feature/stp-unified-engine-studio-v1",
+      "commit": "a9bb1c46c56935a3343916be48b579afd353a7eb",
+      "scopes": [
+        "match-adapter",
+        "runtime-football"
+      ],
+      "files": [
+        "web-chapter/src/sim.ts",
+        "web-chapter/public/stp-registry/SOURCES.md",
+        "application/chapterCareerBridge.js"
+      ],
+      "decisions": [
+        "Le 3×3 historique n’est pas encore migré.",
+        "Le modèle du monde ne prouve pas une sauvegarde persistante."
+      ],
+      "validation": [
+        "Premier échange d’intentions et d’événements entre le Lab et le 3×3.",
+        "Test de reprise des données et collisions."
+      ],
+      "blockers": [
+        "Contrats de match/sauvegarde distincts et prototypes 11v11 historiques."
+      ],
+      "next": [
+        "Brancher un adaptateur match sur un seul scénario mesurable."
+      ],
+      "evidence": []
+    },
+    {
+      "id": "controls-mobile",
+      "title": "Valider Dual Analog et la cadence mobile",
+      "state": "Candidat · confort à valider",
+      "issue": 59,
+      "branch": "feature/stp-adaptive-dribbling-v1",
+      "commit": "fc9fbcb77fc633478d57f5ce8780d0433fd135a6",
+      "scopes": [
+        "runtime-football",
+        "mobile-validation"
+      ],
+      "files": [
+        "web-chapter/src/controls.ts",
+        "web-chapter/src/technical-stick.ts",
+        "web-chapter/tests/lab-dual-touch.mjs"
+      ],
+      "decisions": [
+        "Une action par capture ; pas de bouton sprint.",
+        "Le premier tacle ne doit pas attendre la double pression."
+      ],
+      "validation": [
+        "Deux pouces, double tacle et turnover en cours d’appui.",
+        "10 minutes sur appareil physique au premier plan."
+      ],
+      "blockers": [
+        "Retour des 60 i/s sur le diagnostic rapporté par Landers, pas de relevé prolongé sur ce dernier aperçu."
+      ],
+      "next": [
+        "Tester à deux tailles d’écran physiques et déposer le relevé de cadence."
+      ],
+      "evidence": [
+        "Deux pouces et actions contextuelles testés dans Chromium.",
+        "60 i/s retrouvées par Landers sur le diagnostic iPhone hors économie d’énergie, pas sur l’aperçu intégré."
+      ]
+    }
+  ]
+}

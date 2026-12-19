@@ -163,3 +163,5 @@
 .movement-validation #ground-flow{bottom:var(--validation-rail,100px)}
 #mastery-feedback{display:block;color:#b9d1da;font-size:.67rem;margin-top:.18rem}
 #contact-lab-panel #mastery-mode{max-width:62%}
+.stp-return{align-self:center;text-decoration:none;color:#181d24;background:#f3c664;padding:.5rem .65rem;border-radius:20px;font-size:12px;font-weight:700}
+.stp-runtime-label{display:block;align-self:center;color:#fff4d6;background:#171e29d9;padding:.35rem .55rem;border-radius:8px;font-size:10px;max-width:28vw}

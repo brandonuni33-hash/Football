@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>STP · Production Manager</title>
+<style>
+*{box-sizing:border-box}body{max-width:1120px;margin:auto;padding:20px;background:#111720;color:#f8eedc;font:15px/1.45 system-ui}a{color:#ffcf75}nav{display:flex;gap:16px;flex-wrap:wrap}h1{font-size:clamp(28px,6vw,50px);margin:14px 0 2px}h2{font-size:22px;margin:6px 0}p{margin:5px 0 10px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr));gap:12px;margin:18px 0}.card{padding:14px;border:1px solid #33425a;border-radius:12px;background:#172031}small{color:#c4cbd7}code{overflow-wrap:anywhere;color:#f1dcae}details{margin-top:7px}summary{cursor:pointer;color:#d9e8fc}ul{padding-left:18px;margin:6px 0}.state{color:#f3c878;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+</style></head>
+<body><nav><a id="back" href="/studio/">← STP Studio</a><a href="https://github.com/brandonuni33-hash/Football/issues?q=in%3Atitle+Production">Tickets GitHub</a><a href="https://github.com/brandonuni33-hash/Football/blob/feature/stp-unified-engine-studio-v1/web-chapter/STP-PRODUCTION.md">Procédure de reprise</a></nav>
+<h1>Production Manager</h1><p>Une mission appartient au projet. Les informations vivantes restent dans GitHub.</p><small id="meta">Chargement du registre…</small><main id="cards" class="grid"></main>
+<script type="module">
+const make=(tag,txt)=>{const e=document.createElement(tag);if(txt)e.textContent=txt;return e}
+const gate=new URLSearchParams(location.search).get('_vercel_share')
+if(gate)document.getElementById('back').href='/studio/?_vercel_share='+encodeURIComponent(gate)
+try{
+const r=await fetch('./missions.json',{cache:'no-cache'});if(!r.ok)throw Error('Registre indisponible')
+const data=await r.json();if(data.schema!==1||!Array.isArray(data.missions))throw Error('Contrat de production incompatible')
+document.getElementById('meta').textContent='Instantané du '+data.updated+' · Les tickets indiquent l’état courant. Titulaire, expiration et dernier checkpoint : voir la procédure.'
+const cards=document.createDocumentFragment()
+for(const m of data.missions){
+ if(!Number.isInteger(m.issue)||typeof m.commit!=='string'||!Array.isArray(m.scopes)||!['files','decisions','evidence','validation','blockers','next'].every(key=>Array.isArray(m[key])&&m[key].every(x=>typeof x==='string')))throw Error('Fiche de mission invalide')
+ const card=make('article');card.className='card'
+ const state=make('div',m.state);state.className='state'
+ const issue=make('a','Ouvrir le ticket #'+m.issue);issue.href='https://github.com/brandonuni33-hash/Football/issues/'+Number(m.issue)
+ const branch=make('code',m.branch+' · '+m.commit.slice(0,8))
+ card.append(state,make('h2',m.title),issue,make('p'),branch,make('p','Périmètres : '+m.scopes.join(', ')))
+ for(const [txt,items] of [['Fichiers',m.files],['Décisions',m.decisions],['Résultats vérifiés',m.evidence.length?m.evidence:['Aucun résultat publié pour cette étape.']],['Critères de validation (objectifs)',m.validation],['Blocages',m.blockers],['Reprendre ici',m.next]]){
+  const d=make('details'),l=make('ul');d.append(make('summary',txt))
+  for(const item of items)l.append(make('li',item))
+  d.append(l);if(txt==='Reprendre ici')d.open=true;card.append(d)
+ }
+ cards.append(card)
+}
+document.getElementById('cards').replaceChildren(cards)
+}catch(e){document.getElementById('meta').textContent='Registre indisponible. Consulte les tickets GitHub.'}
+</script></body></html>
