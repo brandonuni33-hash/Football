@@ -34,10 +34,10 @@ export class AdaptiveIntent {
  private entryTime=0
  private twistRate=0
  reset(){this.lastAngle=this.lastMagnitude=this.fineBlend=this.releaseTime=this.entryTime=this.twistRate=0;this.hadIntent=this.lastFine=false}
- sample(dt:number,i:DribbleInput,s:DribbleSettings,c:DribbleCapability){
+ sample(dt:number,i:DribbleInput,s:DribbleSettings,c:DribbleCapability,precisionDead?:number){
   const raw=Math.hypot(i.x,i.z)
   const m=clamp(raw*s.sensitivity)
-  const active=m>s.dead&&!i.brake
+  const active=(precisionDead===undefined?m>s.dead:raw>precisionDead)&&!i.brake
   const ux=active?i.x/raw:0,uz=active?i.z/raw:0
   const yaw=active?Math.atan2(ux,uz):this.lastAngle
   const turn=active&&this.hadIntent?angle(yaw,this.lastAngle):0

@@ -6,18 +6,14 @@ export function citySteering(target:CitySteering,thumb:CitySteering,desired:numb
  const {x,z}=thumb
  if(desired<=0)return {x:0,z:0}
  if(!owned)return {x:x*desired,z:z*desired}
- const magnitude=Math.hypot(target.x,target.z)
+ // One longitudinal request from the stick. A close contact can shorten a
+ // stride or shift it slightly, but cannot take over the movement on a turn.
  const turn=clamp((1-along)/1.2,0,1)
  const projection=target.x*x+target.z*z
- const forward=clamp(projection,0,desired*1.14)
  const sideways=target.x*z-target.z*x
- // Keep small placement adjustments, but remove wrong-way travel on decisive turns.
- const offCourse=clamp((.88-projection/Math.max(.001,magnitude))/.92,0,1)
- // Keep lateral/reversing movement available throughout the cut, not only
- // on its first frame, even when the previous touch is still rolling.
- const floor=Math.min(desired*.76,Math.max(desired*.48,magnitude*.70))*Math.max(turn,offCourse)
- const longitudinal=Math.max(floor,forward)
- const lateral=Math.min(.32,longitudinal*(.50-.30*turn))
+ const room=1-.72*turn
+ const longitudinal=desired+clamp(projection-desired,-desired*.34,desired*.08)*room
+ const lateral=Math.min(.14,desired*.16)*room
  const side=clamp(sideways,-lateral,lateral)
  return {x:x*longitudinal+z*side,z:z*longitudinal-x*side}
 }

@@ -75,5 +75,24 @@ try{
    assert((reversal?-last.vx:-last.vz)>.55)
   }
  }
+ // Sample the original hand-off from the real touch surface, not by
+ // calling the pace function. In free space, measure the velocity it produces.
+ const stick=await point('#lab-pad .stp-stick-target')
+ const march=[]
+ for(const px of [4,6,8,10,12,14,16,18,20,22,25,30,36,43,52,61]){
+  await page.evaluate(()=>{window.__lab.reset();window.__lab.ballProbe(14,6,0,0)})
+  await send('touchStart',[stick])
+  await send('touchMove',[{...stick,x:stick.x+px}])
+  march.push(await page.evaluate(()=>{
+   const a=window.__lab,i=a.sample(),s=a.series(15,i).at(-1)
+   return {tilt:Math.hypot(i.x,i.z),request:i.movePace,pace:s.pace}
+  }))
+  await send('touchEnd')
+ }
+ console.log('inclinaison / vitesse',JSON.stringify(march))
+ if(!process.env.STP_BASELINE){
+  assert(march.some(m=>m.tilt>.029&&m.tilt<.10&&m.pace>0))
+  assert(march.every((m,i)=>!i||m.pace>=march[i-1].pace-.015))
+ }
  assert.deepEqual(issues,[])
 }finally{await browser.close();await server?.close()}

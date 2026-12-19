@@ -636,12 +636,16 @@ function tick(input:Input){
  if(input.brake||input.sprint||handover==='rival'){exitUntil=boostUntil=0}
  shielding=!freeBody&&!!input.shield&&!input.brake&&!rival?.carrying&&Math.hypot(ball.x-p.x,ball.z-p.z)<.83
  shieldTime=shielding?shieldTime+step:0
+ const cityGround=!!match&&!freeBody&&!receiving&&!defensive&&!aerial&&!shielding&&!input.brake&&!input.jockey&&!plan?.strike
+ const cityAnalog=cityGround&&input.analogMovement&&input.movePace!==undefined
  const phys=input.analogMovement?controls.readPaceProfile():undefined
  const capability=phys?dualCapability:primaryCapability
  if(phys&&(capability.precision!==phys.controle||capability.dexterity!==phys.dribble)){
   capability.precision=phys.controle;capability.dexterity=phys.dribble
  }
- const profile=adaptive&&!receiveMode&&!shielding?adapt.sample(step,besideFine?{...input,fine:fineActive}:input,tuning,capability):undefined
+ const legacyPrecision=!!match&&!cityAnalog&&input.analogMovement&&rawLength<=.25
+ const analogInput=besideFine||legacyPrecision?{...input,fine:besideFine?fineActive:input.fine,movePace:legacyPrecision?undefined:input.movePace}:input
+ const profile=adaptive&&!receiveMode&&!shielding?adapt.sample(step,analogInput,tuning,capability,cityAnalog?secureDead:undefined):undefined
  if(phys&&profile){
   stamina=clamp(stamina+step*(input.sprint?-.054/phys.enduranceFactor:.083*phys.enduranceFactor),0,1)
   profile.speed*=phys.speedFactor*(input.sprint?1-.13*smoothstep(1-stamina,.42,1):1)
@@ -679,7 +683,7 @@ function tick(input:Input){
  const speedModifier=freeBody&&profile&&!input.sprint?bodyStyle.pace/(1-.46*profile.fine):1
  const baseSpeed=profile?profile.speed*speedModifier:input.brake?0:magnitude*(receiving?0:shielding?1.48:input.sprint?5.5:3.75)
  const micro=fineMovement?appuiIntent(anchoredFine?Math.min(microMagnitude,.235):microMagnitude,tuning,baseSpeed):undefined
- const tinySpeed=microIntent?clamp((rawLength-secureDead)*1.62+.023*smoothstep(rawLength,secureDead,.049),0,.37)*(freeBody?.70:1):0
+ const tinySpeed=microIntent&&!cityAnalog?clamp((rawLength-secureDead)*1.62+.023*smoothstep(rawLength,secureDead,.049),0,.37)*(freeBody?.70:1):0
  const baseIntent=Math.max(tinySpeed,anchoredFine?Math.min(1.3,baseSpeed):micro?micro.speed:baseSpeed)
  const takeoff=!freeBody&&boostUntil>time?clamp((boostUntil-time)/.16,0,1):0
  const desiredSpeed=playingManual?Math.min(baseIntent,1.58):baseIntent*(1+takeoff*.135)+takeoff*Math.min(.125,baseIntent*.26)
@@ -737,7 +741,7 @@ function tick(input:Input){
  const retainWalk=ballFirst&&pacedWalk&&nearPossession&&handover==='player'&&!noGather&&!receiveMode&&
   !input.sprint&&!input.brake&&desiredSpeed<=2.02&&speed<2.25&&gap<.81&&ball.y<.234&&ballSpeed<2.65
  const walkWeight=walking?1-.52*smoothstep(rawLength,.24,.64):0
- const canArc=newMicroCarry&&verticalMode&&!noGather&&!receiveMode&&!shielding&&!input.sprint&&!input.brake&&
+ const canArc=newMicroCarry&&(!match||match.owner===0)&&verticalMode&&!noGather&&!receiveMode&&!shielding&&!input.sprint&&!input.brake&&
   microMagnitude>=(microIntent?.041:tuning.appuiDead+.012)&&microMagnitude<.253&&desiredSpeed>.024&&speed<.85&&gap<.69&&ball.y<.185
  if(canArc&&Math.hypot(arcX,arcZ)>.9){
   const turn=Math.atan2(ux*arcZ-uz*arcX,ux*arcX+uz*arcZ)
@@ -915,15 +919,15 @@ function tick(input:Input){
  }
  // City steering gives the thumb priority without moving the ball or bypassing the stance solver.
  const prevDirection=speed>.20?(vx*ux+vz*uz)/speed:ux*p.fx+uz*p.fz
- const steerCity=match&&desiredSpeed>.024&&!freeBody&&!playingManual&&!defensive&&!input.jockey&&!input.brake&&!plan?.strike
- const adjusted=steerCity?citySteering({x:moveX*targetSpeed,z:moveZ*targetSpeed},{x:ux,z:uz},desiredSpeed,handover==='player'||gap<.65,prevDirection):null
+ const steerCity=cityGround&&desiredSpeed>0&&!playingManual
+ const adjusted=steerCity?citySteering({x:moveX*targetSpeed,z:moveZ*targetSpeed},{x:ux,z:uz},desiredSpeed,match?.owner===0,prevDirection):null
  let ax=(adjusted?.x??moveX*targetSpeed)-vx,az=(adjusted?.z??moveZ*targetSpeed)-vz
  const cutting=profile?.active&&speed>.65?clamp((1-(vx*ux+vz*uz)/speed)*.65,0,1):0
- if(profile&&input.sprint&&!collect&&!replant&&cutting>.4){
+ if(profile&&input.sprint&&(steerCity||!collect&&!replant)&&cutting>.4){
   // Brake into the cut. In sprint, conserve more momentum (risk) rather
   // than changing the movement vector at full speed on a single frame.
   const slow=1-cutting*(input.sprint?.34:.24)
-  ax=moveX*targetSpeed*slow-vx;az=moveZ*targetSpeed*slow-vz
+  ax=(adjusted?.x??moveX*targetSpeed)*slow-vx;az=(adjusted?.z??moveZ*targetSpeed)*slow-vz
  }
  if(defending&&defending.action!=='none'){
   ax=defending.vx-vx;az=defending.vz-vz
@@ -990,7 +994,7 @@ function tick(input:Input){
   p.fx=ux*Math.cos(angle)-uz*Math.sin(angle);p.fz=uz*Math.cos(angle)+ux*Math.sin(angle)
  }
  const baseStick=profile?(profile.active?profile.m:0):magnitude
- const steer=microIntent?Math.max(rawLength,.129):micro?(desiredSpeed>0?Math.max(microMagnitude,.128):0):baseStick
+ const steer=cityAnalog&&desiredSpeed>0?Math.max(.129,rawLength):microIntent?Math.max(rawLength,.129):micro?(desiredSpeed>0?Math.max(microMagnitude,.128):0):baseStick
  const ballDirX=gapX/Math.max(.03,gap),ballDirZ=gapZ/Math.max(.03,gap)
  const walkFacing=retainWalk&&coupled<.44&&gap>.22?
   .86*(1-smoothstep(ux*ballDirX+uz*ballDirZ,-.20,.38))*smoothstep(gap,.24,.42):0
@@ -1013,7 +1017,7 @@ function tick(input:Input){
  const stickX=profile?facingX*steer:input.x
  const stickZ=profile?facingZ*steer:input.z
  const shortStep=useCloseStep&&!legacyBody?closeStep.sample(step,p.x,p.z,heading.yaw,stickX,stickZ,v,
-  freeBody?.42:Math.hypot(ball.x-p.x,ball.z-p.z),verticalMode&&freeBody||receiving||!!plan?.receive||!!input.sprint||!!input.shield||!!input.brake||recovery>.17,profile?.gait):undefined
+  freeBody?.42:Math.hypot(ball.x-p.x,ball.z-p.z),!!match&&match.owner!==0||verticalMode&&freeBody||receiving||!!plan?.receive||!!input.sprint||!!input.shield||!!input.brake||recovery>.17,profile?.gait):undefined
  if(defending&&defending.action!=='none'){
   const yaw=Math.atan2(defending.facingX,defending.facingZ)
   const delta=Math.atan2(Math.sin(yaw-heading.yaw),Math.cos(yaw-heading.yaw))
@@ -1029,7 +1033,7 @@ function tick(input:Input){
    const turnDelta=steer>.12?Math.abs(Math.atan2(Math.sin(Math.atan2(stickX,stickZ)-heading.yaw),Math.cos(Math.atan2(stickX,stickZ)-heading.yaw))):0
    const turnTempo=turnAppuis&&micro?1-.32*micro.mix*smoothstep(turnDelta,.28,1.42):1
    const oldYaw=heading.yaw
-   const dir=heading.step(step*turnTempo*(shortStep?closeStep.bodyTempo():1)*(delicate?Math.sqrt(tuning.pelvis):1),input.brake?0:stickX,input.brake?0:stickZ,p.vx,p.vz,!!collect||replant)
+   const dir=heading.step(step*turnTempo*(shortStep?closeStep.bodyTempo():1)*(delicate?Math.sqrt(tuning.pelvis):1),input.brake?0:stickX,input.brake?0:stickZ,p.vx,p.vz,(!match||match.owner===0)&&(!!collect||replant))
    const tinyTurn=pivotOnSteps&&plantGuard&&nearPossession&&handover==='player'&&!freeBody&&!defensive&&!aerial&&
     !input.sprint&&!input.brake&&!plan?.strike&&v<.87&&gap<.65&&rawLength<.27
    if(tinyTurn&&microIntent&&(microTurn||turnDelta>.36))closePivotUntil=time+.10

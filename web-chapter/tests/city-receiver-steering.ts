@@ -21,3 +21,21 @@ test('running free ignores ball corrections; close carry cannot steer backwards'
  assert(reversal.x<-.8&&Math.abs(reversal.z)<.01)
  assert.deepEqual(citySteering({x:2,z:0},{x:0,z:0},0,true,0),{x:0,z:0})
 })
+
+test('city precision pace is monotone and has no step at the old dribble thresholds',async()=>{
+ const {cityMovementPace}=await import('../src/movement-stick')
+ for(const curve of [-.50,0,.35,.75])for(const sprint of [false,true]){
+  const pace=(m:number)=>cityMovementPace(m,curve,sprint)
+  assert.equal(pace(.029),0)
+  assert(pace(.06)>0)
+  let prev=0
+  for(let i=1;i<=2000;i++){
+   const next=pace(i/2000)
+   assert(next>=prev-1e-10)
+   assert(next-prev<.015)
+   prev=next
+  }
+  for(const seam of [.247,.25,.80])assert(pace(seam+.0001)-pace(seam-.0001)<.003)
+  assert(Math.abs(pace(1)-(sprint?5.12:3.87))<1e-9)
+ }
+})

@@ -16,6 +16,14 @@ export function movementPace(m:number,curve:number,sprintEffort:number){
 export function cityMovementPace(m:number,curve:number,canSprint:boolean){
  m=clamp(m)
  const start=.80, endSpeed=5.12
+ if(m<=.25){
+  // The City has one precision curve, not a hand-off to a different
+  // locomotion system at .247/.25. Match the regular curve in value and slope.
+  const dead=.029, span=.25-dead
+  const t=clamp((m-dead)/span),t2=t*t,t3=t2*t
+  const endSlope=(1.99-.5175)/.30*(1-clamp(curve,-.5,.75))
+  return (t3-2*t2+t)*span*1.35+(-2*t3+3*t2)*.5175+(t3-t2)*span*endSlope
+ }
  if(!canSprint||m<=start)return movementPace(m,curve,0)
  const base=movementPace(start,curve,0)
  const u=(start-.55)/.30
