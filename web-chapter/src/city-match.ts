@@ -30,7 +30,7 @@ function makePartner(i:number,scene:T.Scene,world:R.World,poses:ReturnType<typeo
  scene.add(actor.root,shade)
  poses.push(poseBuffer(actor.root))
  const feet=['left_foot','right_foot'].map(n=>actor.root.getObjectByName(n)!)
- return {i,actor,limbs,feet,shade,x:0,z:0,dx:1,dz:0,run:0,seek:false,press:false,target:-1,
+ return {i,actor,limbs,feet,shade,active:true,x:0,z:0,dx:1,dz:0,run:0,seek:false,press:false,target:-1,
   order:'carry' as Strike,action:'carry' as Strike,ct:undefined as ContactTarget|undefined,age:0,wait:0,rest:0,misses:0}
 }
 type Partner=ReturnType<typeof makePartner>
@@ -45,6 +45,7 @@ export class CityMatch {
  private score=[0,0]
  private last=0
  private changeAt=0
+ private lastTouchAt=0
  private noTouch=0
  private decision=0
  private served=0
@@ -63,6 +64,7 @@ export class CityMatch {
  private ring:T.Mesh
  owner=0
  attacking=true
+ get stationary(){return this.status==='ready'||this.status==='pause'||this.status==='end'}
  get rival(){return this.owner>=3?this.players[this.owner]:undefined}
  get available(){return this.noTouch===0&&(this.owner===0||this.owner<0)}
  constructor(human:Player,scene:T.Scene,world:R.World,poses:ReturnType<typeof poseBuffer>[],shadow:T.Mesh,
@@ -71,6 +73,10 @@ export class CityMatch {
   this.players=[human,...names.slice(1).map((name,k)=>({...human,id:k+1,name,team:team(k+1)} as Player))]
   this.tactical.goalkeepers.length=0
   for(let i=1;i<6;i++)this.bots.push(makePartner(i,scene,world,poses,shadow))
+  // The sky shader samples three noise octaves. Let opaque scenery fill
+  // depth first, so covered pixels can be discarded before shading.
+  const sky=scene.getObjectByName('Fin de journée')
+  if(sky)sky.renderOrder=100
   this.ring=new T.Mesh(new T.RingGeometry(.48,.52,48),new T.MeshBasicMaterial({color:0xc9ff56,depthWrite:false}))
   this.ring.rotation.x=-Math.PI*.5;scene.add(this.ring)
   this.hud=new CityHud(()=>{
@@ -90,7 +96,7 @@ export class CityMatch {
  }
  spawn(){
   const {x,z}=this.spot,dir=this.served?-1:1,flip=z>0?-1:1
-  this.last=this.owner=this.served;this.attacking=this.owner===0;this.changeAt=this.elapsed
+  this.last=this.owner=this.served;this.attacking=this.owner===0;this.changeAt=this.lastTouchAt=this.elapsed
   this.receivers=-1;this.noTouch=this.decision=0;this.tactical.players[0].callRemaining=0
   for(const p of this.players){
    const same=p.team===team(this.owner),i=p.id%3,s=same?dir:-dir
@@ -105,7 +111,10 @@ export class CityMatch {
    const p=this.players[bot.i]
    bot.wait=bot.age=bot.misses=0;bot.rest=team(bot.i)===team(this.owner)?0:1.04;bot.ct=undefined;bot.actor.root.position.set(p.x,0,p.z)
    bot.actor.update(dt,0,'idle',0,0,{player:p,ball:b,snap:true,restartCycle:true,quality:2,training:true})
-   bot.actor.root.updateMatrixWorld(true);bot.limbs.reset()
+   bot.actor.root.updateMatrixWorld(true)
+   bot.active=Math.hypot(p.x-x,p.z-z)<2.8
+   bot.limbs.setEnabled(bot.active)
+   if(bot.active)bot.limbs.reset()
   }
   this.hud.update(this.score,MATCH_DURATION-this.elapsed,this.attacking,this.owner===0)
  }
@@ -139,7 +148,15 @@ export class CityMatch {
   }
   if(this.elapsed>=MATCH_DURATION-1e-8){this.finish();return false}
   const p=this.players[this.owner],b=this.ball
-  if(p&&(b.y>.31||Math.hypot(p.x-b.x,p.z-b.z)>1.14||Math.hypot(b.vx,b.vz)>Math.hypot(p.vx,p.vz)+3.6)){
+  // The last touch determines the *team* during a loose-ball scramble.
+  // An individual claim expires if another body cuts off the next step.
+  const gap=p?Math.hypot(p.x-b.x,p.z-b.z):0
+  const speed=Math.hypot(b.vx,b.vz)
+  const blocked=p&&this.elapsed-this.lastTouchAt>.24&&speed<1.6&&gap>.49&&
+   this.players.some(q=>q!==p&&Math.hypot(q.x-b.x,q.z-b.z)<gap-.12)
+  const contested=p&&speed<.6&&this.elapsed-this.lastTouchAt>.85&&this.players.some(q=>
+   q.team!==p.team&&Math.hypot(q.x-b.x,q.z-b.z)<.62)
+  if(p&&(blocked||contested||b.y>.31||gap>1.14||speed>Math.hypot(p.vx,p.vz)+3.6)){
    this.owner=-1;this.decision=0
   }
   const h=this.tactical.players[0];h.callRemaining=Math.max(0,h.callRemaining-dt)
@@ -160,6 +177,7 @@ export class CityMatch {
  }
  private touch(i:number,action:Strike,target=-1){
   const s=this.stats[i],kick=action==='pass'||action==='laces'
+  this.lastTouchAt=this.elapsed
   this.contacts++;s.contacts++
   if(action==='trap')s.controls++
   if(action==='pass')s.passes++
@@ -261,12 +279,23 @@ export class CityMatch {
    const gap=bot.press?.39:.315+retreat
    x=b.x+b.vx*ahead-dir.x*gap-dir.z*offset;z=b.z+b.vz*ahead-dir.z*gap+dir.x*offset
   }
+  if(close&&dist<.95&&bot.i===this.owner&&this.elapsed-this.lastTouchAt>.5){
+   // Take a lateral step around a blocked shooting lane. No ball impulse.
+   const nx=b.x-p.x,nz=b.z-p.z,inv=1/Math.max(.05,dist)
+   if(dist>.55||nx*bot.dx+nz*bot.dz<0){
+    const s=(bot.dx*nz-bot.dz*nx>0?1:-1)
+    x=b.x+.38*inv*nz*s;z=b.z-.38*inv*nx*s
+   }
+  }
   const dx=clamp(x,-15.58,15.58)-p.x,dz=clamp(z,-7.71,7.71)-p.z
   const d=Math.hypot(dx,dz)||.001,v=Math.min(bot.run,d*(bot.seek?7.2:3.5))
   const ax=dx/d*v-p.vx,az=dz/d*v-p.vz,k=Math.min(1,dt*14/(Math.hypot(ax,az)||1))
   p.vx+=k*ax;p.vz+=k*az
   p.x+=dt*p.vx;p.z+=dt*p.vz
-  const f=close&&bot.i===this.owner?unit(bot.dx,bot.dz):close||v<.35?unit(b.x-p.x,b.z-p.z):unit(p.vx,p.vz)
+  const toward=unit(b.x-p.x,b.z-p.z)
+  const intended=unit(bot.dx,bot.dz)
+  const forward=toward.x*intended.x+toward.z*intended.z
+  const f=close&&bot.i===this.owner&&forward>.62?intended:close||v<.35?toward:unit(p.vx,p.vz)
   if(f.x||f.z){p.fx=f.x;p.fz=f.z}
   this.stats[p.id].distance+=dt*Math.hypot(p.vx,p.vz)
  }
@@ -293,9 +322,13 @@ export class CityMatch {
   bot.wait=Math.max(0,bot.wait-dt)
   const reach=d<.59&&b.y<.219&&dz*rx-dx*rz>.05&&Math.abs(lat)<.39
   const allowed=bot.rest<=0&&(this.owner===i||this.owner<0&&d<.58||bot.press&&bot.order==='tackle'&&team(this.owner)!==p.team)
-  if(!reach||!allowed||bot.wait>0||bot.ct&&bot.action!==(i===this.owner?bot.order:this.owner<0?'trap':'tackle')){bot.ct=undefined;bot.age=0}
+  // A ball shielded on the far side must first be set up with a short
+  // touch. Never propel it through the planted leg to satisfy a shot.
+  const backwards=(dx*bot.dx+dz*bot.dz)<-.08*d*Math.hypot(bot.dx,bot.dz)
+  const actionGoal=i===this.owner?backwards?'trap':bot.order:this.owner<0?'trap':'tackle'
+  if(!reach||!allowed||bot.wait>0||bot.ct&&bot.action!==actionGoal){bot.ct=undefined;bot.age=0}
   else if(!bot.ct){
-   const action=i===this.owner?bot.order:this.owner<0?'trap':'tackle'
+   const action=actionGoal
    const side:Side=lat>.028?1:-1
    const surface:Surface=action==='laces'||action==='tackle'?'laces':action==='carry'&&Math.abs(lat)>.065&&side*(bot.dx*rx+bot.dz*rz)>-.08?'outside':'inside'
    bot.action=action
@@ -309,6 +342,15 @@ export class CityMatch {
   const action=ct?bot.action==='laces'?'shoot':bot.action==='pass'?'pass':bot.action==='tackle'?'tackle':'control':v>.12?'run':'idle'
   actor.root.position.set(p.x,0,p.z)
   actor.update(dt,v,action,0,bot.age,{player:p,ball:b,snap:false,training:true,quality:2,contact:ct})
+  // Only the ball collides with these six shapes. Keep over a metre of
+  // clearance outside leg reach plus a full step of relative travel.
+  // Body contacts and the entire gait continue at every distance.
+  const near=d<2.1+(bot.active?.65:0)+dt*(v+Math.hypot(b.vx,b.vz))
+  if(near!==bot.active){
+   bot.active=near;limbs.setEnabled(near)
+   if(near)limbs.reset()
+  }
+  if(!near)return false
   actor.root.updateMatrixWorld(true)
   let hit=false
   if(ct&&ct.weight>.90&&!this.noTouch&&bot.age<.28){
@@ -317,6 +359,10 @@ export class CityMatch {
    const {valid,error}=padContact(this.off,this.norm)
    if(valid){
     const take=unit(bot.dx,bot.dz)
+    if(backwards){
+     const sign=(take.x*dz-take.z*dx)>=0?1:-1
+     take.x=sign*dz/d;take.z=-sign*dx/d
+    }
     const kick=bot.action==='pass'||bot.action==='laces'
     let out
     if(bot.action==='pass'||bot.action==='laces')out=strikeVelocity(bot.action,take.x,take.z,ct.side,v)

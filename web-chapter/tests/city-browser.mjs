@@ -80,6 +80,7 @@ try{
  assert.equal(live.state.phase,'end')
  assert(live.state.score.includes(3)||live.state.elapsed>=179.999)
  assert(live.attack&&live.defense)
+ assert(live.maxHold<12,'Possession blocked during the unattended sequence')
  assert(live.state.players.length===6&&live.state.players.every(p=>p.distance>.5))
  assert(live.state.players.slice(1).some(p=>p.passes)&&live.state.players.slice(1).some(p=>p.shots))
  assert(live.state.error<=.013)
@@ -133,5 +134,21 @@ try{
   console.log('match action',action,s.labAction)
   assert.equal(s.labAction?.kind,action==='shoot'?'laces':'cross')
  }
+ // Clock fixture only. Keep the ball in play away from goal to
+ // exercise a 0-0 finish without patching the timer or the score.
+ await launch()
+ const timeout=await page.evaluate(()=>{
+  const l=window.__lab,idle={x:0,z:0}
+  for(let i=0;i<180;i++){
+   const h=l.snapshot().p
+   l.ballProbe(-h.x,(i%2?5:-5)-h.z,0,0)
+   l.series(60,idle)
+  }
+  return l.city()
+ })
+ assert.equal(timeout.phase,'end')
+ assert(Math.abs(timeout.elapsed-180)<.001)
+ assert.deepEqual(timeout.score,[0,0])
+ console.log('clock fixture',timeout.elapsed,timeout.score)
  assert.deepEqual(issues,[])
 }finally{await browser.close();await server.close()}

@@ -51,7 +51,7 @@ const cityGame=params.get('match')==='3v3'
 let match:CityMatch|undefined
 if(cityGame){
  document.body.classList.add('city-game')
- for(const key of [...params.keys()])if(!['match','stp','canal','joueur','pack','revision','revisionPack','test','_vercel_share','diag','skin','yanis'].includes(key))params.delete(key)
+ for(const key of [...params.keys()])if(!['match','stp','canal','joueur','pack','revision','revisionPack','test','_vercel_share','profil','diag','skin','yanis'].includes(key))params.delete(key)
  for(const [key,value] of Object.entries({canal:'candidate',pack:release.pack,stp:'1'}))if(!params.has(key))params.set(key,value)
 }
 const masteryLab=params.has('maitrise')
@@ -934,16 +934,27 @@ function tick(input:Input){
   const capped=fineStandVelocity({x:p.vx,z:p.vz},{x:gapX,z:gapZ},{x:ball.vx,z:ball.vz},gap,standLimit,fineForward,{x:ux,z:uz})
   p.vx=capped.x;p.vz=capped.z
  }
+ // Arriving in a crowded lane with the ball already between two bodies,
+ // brake the inward component only. Preserve the user's lateral exit.
+ if(match&&match.owner!==0&&gap>.015&&gap<.72&&ball.y<.21&&ballSpeed<2.8&&
+    p.vx*gapX+p.vz*gapZ>0&&!playingManual){
+  const next=keepBallAhead({x:p.vx,z:p.vz},{x:gapX/gap,z:gapZ/gap},{x:gapX,z:gapZ},
+   {x:ball.vx,z:ball.vz},match.owner<0?.305:.345,step,13)
+  p.vx=next.x;p.vz=next.z
+ }
  const matched=stagedNoBall?referenceMotion?.[Math.max(0,replayTick-1)]:undefined
  if(matched){p.vx=matched.x;p.vz=matched.z}
  p.x=clamp(p.x+p.vx*step,-15.55,15.55)
  p.z=clamp(p.z+p.vz*step,-7.72,7.72)
  if(Math.abs(p.x)>=15.55)p.vx=0
  if(Math.abs(p.z)>=7.72)p.vz=0
+ let cityMs=0
+ const cityAt=match?profiler?.start()??-1:-1
  if(match?.step()){
   syncBall();plan=null;collect=recovery=0;rollSpin=0;cooldown=.04
   labAttacking=match.attacking;handover=match.rival?'rival':null
  }
+ if(cityAt>=0){cityMs=performance.now()-cityAt;profiler?.add('city',cityMs)}
  if(trainingDuel&&duel){
   const before=duel.result
   const touch=duel.tick(p,ball,chest.getWorldPosition(center).z-p.z,shielding)
@@ -1327,7 +1338,7 @@ function tick(input:Input){
  astraPhaseBefore=actor.gaitPhase?.()??0
  const request=plan?.strike?(plan.strike.startsWith('pass')||plan.strike==='cross'?'pass':'shoot'):defending&&defending.action!=='none'&&defending.action!=='jockey'?'tackle':shielding?'shield':v>.1?'run':'idle'
  const poseTime=plan?.strike?plan.age:defending?.age??shieldTime
- const driveMs=driveAt<0?0:performance.now()-driveAt
+ const driveMs=driveAt<0?0:performance.now()-driveAt-cityMs
  const locomotionAt=profiler?.start()??-1
  actor.update(step,v,request,0,poseTime,{continuousCarry,player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,fineAccent:phrasing,fineGuard:fineStanding,preserveFoot:plantGuard&&freeBody,keepFootLane:dominantPocket&&closePivot&&keep,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:playingManual||verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
  profiler?.end('locomotion',locomotionAt)
@@ -1949,16 +1960,19 @@ async function start(){
    // Reload before treating a diagnostic scene as a normal match.
    reset()
   }
-  profileHud=attachProfiler(profiler,()=>profiler.report({quality,scale,workshop:selection.value,
+  if(!match)profileHud=attachProfiler(profiler,()=>profiler.report({quality,scale,workshop:selection.value,
    width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),change)
   window.addEventListener('pointermove',ev=>{
    if(!profiler.active||!(ev.target instanceof Element)||!ev.target.closest('#lab-pad')||ev.timeStamp<=0)return
    const age=performance.now()-ev.timeStamp
    if(age>=0&&age<250)profiler.add('pointer',age)
   })
-  Object.assign(window,{__profile:{begin:(seconds=600,mode:Isolation='normal')=>{change(mode);profiler.restart(mode,seconds)},
+  Object.assign(window,{__profile:{begin:(seconds=600,mode:Isolation='normal')=>{if(match)mode='normal';else change(mode);profiler.restart(mode,seconds)},
    read:()=>profiler.report({quality,width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles})}})
  }
+ let resting=false
+ window.addEventListener('resize',()=>{resting=false})
+ canvas.addEventListener('webglcontextrestored',()=>{resting=false})
  let prev=performance.now(),accum=0,elapsed=0,frames=0,shown=0,renderAt=-Infinity,lowWindows=0,misses=0
  let frameInput:Input={x:0,z:0}
  let halfCadenceFrames=0,quietHalfFrames=0
@@ -1973,6 +1987,12 @@ async function start(){
  function animate(now:number){
   const wall=clamp((now-prev)/1000,0,.33);prev=now
   if(document.hidden){profiler?.interrupt();accum=elapsed=frames=shown=misses=halfCadenceFrames=quietHalfFrames=0;renderAt=now;requestAnimationFrame(animate);return}
+  if(match?.stationary&&resting){
+   // Static menus keep their last WebGL frame. No idle animation work
+   // and no slow frames carried over from a pause or the kick-off menu.
+   accum=0;renderAt=now;requestAnimationFrame(animate);return
+  }
+  resting=!!match?.stationary
   profiler?.onRaf(now)
   const cpuAt=profiler?.start()??-1
   const simAt=profiler?.start()??-1

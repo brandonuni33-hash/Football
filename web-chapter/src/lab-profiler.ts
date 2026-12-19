@@ -24,7 +24,7 @@ class Histogram {
    slowestOnePercentMeanMs:slow/n}
  }
 }
-export const sections=['raf','frame','cpu','simulation','input','rapier','locomotion','dribbleEtContact','contactMatrices','rapierColliders','poseInterpolation','retarget','ik','astraAnimation','astraShoe','hud','webglSubmit','gpu','pointer'] as const
+export const sections=['raf','frame','cpu','simulation','input','rapier','city','locomotion','dribbleEtContact','contactMatrices','rapierColliders','poseInterpolation','retarget','ik','astraAnimation','astraShoe','hud','webglSubmit','gpu','pointer'] as const
 export type Section=typeof sections[number]
 export type Mark={start():number;end(section:Section,start:number):void}
 const modes=['normal','no-webgl','no-scene','no-tick','no-rapier','proxy','no-ik','no-anim','no-soles','no-colliders','no-hud','no-input','no-dribble'] as const

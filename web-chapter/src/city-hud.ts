@@ -4,7 +4,10 @@ import './city-hud.css'
 export class CityHud {
  private el=document.createElement('section')
  private mapCtx:CanvasRenderingContext2D
- private shown=''
+ private second=-1
+ private home=-1
+ private away=-1
+ private possession=''
  private lastDraw=-Infinity
  private modal:HTMLElement
  private banner:HTMLElement
@@ -49,9 +52,8 @@ export class CityHud {
  }
  update(score:number[],remaining:number,attack:boolean,owner:boolean){
   const sec=Math.max(0,Math.ceil(remaining-1e-8)),label=attack?owner?'Yanis  ·  Attaque →':'Appel disponible →':'← Défense'
-  const key=sec+label+score[0]+score[1]
-  if(key===this.shown)return
-  this.shown=key
+  if(sec===this.second&&score[0]===this.home&&score[1]===this.away&&label===this.possession)return
+  this.second=sec;this.home=score[0];this.away=score[1];this.possession=label
   this.board.textContent=score.join(' – ')
   this.clock.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')
   this.label.textContent=label
