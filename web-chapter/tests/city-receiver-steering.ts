@@ -39,3 +39,9 @@ test('city precision pace is monotone and has no step at the old dribble thresho
   assert(Math.abs(pace(1)-(sprint?5.12:3.87))<1e-9)
  }
 })
+test('precision lets a player who does not own the ball ignore a nearby ball',()=>{
+ const target={x:.4,z:.17}, thumb={x:0,z:-1}
+ assert.deepEqual(citySteering(target,thumb,.24,true,0,1,false),{x:0,z:-.24})
+ const withBall=citySteering(target,thumb,.24,true,0,1,true)
+ assert(withBall.z<=-.18&&Math.abs(withBall.x)<.04)
+})
