@@ -51,8 +51,12 @@ try{
  const pass=await tap('[data-act=pass]');assert(pass.pass)
  await advance([1,pass]);await advance([16]);await view('support')
  assert.equal((await city()).players[0].passes,1)
- assert(await button('call')&&!await button('tackle'))
- const call=await tap('[data-act=call]');assert(call.call)
+ assert(await button('pass')&&!await button('call')&&!await button('tackle'))
+ // Wait for a Blue teammate to receive, then use the same Pass control to call.
+ for(let i=0;i<120&&(await city()).owner<0;i++)await advance([1])
+ const supporting=await city()
+ assert(supporting.owner===1||supporting.owner===2,'Expected a teammate to receive the opening pass')
+ const call=await tap('[data-act=pass]');assert(call.pass)
  await advance([1,call]);assert.equal((await city()).calls,1)
  const live=await page.evaluate(()=>{
   const l=window.__lab,actions=[],perf=[],id={x:0,z:0}
@@ -66,8 +70,8 @@ try{
    if(c.contacts===contacts&&c.phase==='playing')hold+=10;else hold=0
    maxHold=Math.max(maxHold,hold);contacts=c.contacts
    const visible=Array.from(document.querySelectorAll('button[data-act]:not([hidden])')).map(x=>x.dataset.act)
-   if(!c.attacking&&visible.includes('tackle')&&visible.includes('jockey')&&visible.includes('intercept'))defense=true
-   if(c.attacking&&c.owner>0&&visible.includes('call')&&!visible.includes('tackle'))attack=true
+   if(!c.attacking&&visible.includes('tackle')&&visible.includes('jockey')&&!visible.includes('intercept'))defense=true
+   if(c.attacking&&c.owner>0&&visible.includes('pass')&&!visible.includes('call')&&!visible.includes('tackle'))attack=true
    if(c.phase!==was){actions.push([c.phase,...c.score]);was=c.phase}
    if(c.phase==='end')break
   }

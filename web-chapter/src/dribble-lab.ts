@@ -569,7 +569,9 @@ function tick(input:Input){
   focusX:match?.rival?.x??rival?.defender.x,focusZ:match?.rival?.z??rival?.defender.z},p,ball):null
  defenseInUse=!!defending&&(defending.action==='stand'||defending.action==='slide'||defending.action==='intercept')
  if(input.dualSlide&&defending?.action==='slide'&&plan?.defense?.kind==='stand'&&!plan.hit)plan=null
- if(input.call&&supportContext){
+ // The attack layout is team-based: no separate Call button. With a
+ // teammate in control, the same Pass button requests the ball.
+ if((input.call||match&&input.pass&&match.owner>0&&match.owner<3)&&supportContext){
   match?.call()
   labAction={kind:'appel',time,vx:0,vy:0,vz:0}
   $('touch').textContent='Appel de balle'
@@ -1083,7 +1085,7 @@ function tick(input:Input){
   const yaw=bootSurface(side,surface).yaw
   plan={receive:gesture,cut:0,pivot:false,side,surface,age:attempt.late?.035:0,hold:0,hit:false,yaw,point:new T.Vector3(),dirX:ux,dirZ:uz}
  }
- if(finish&&!freeBody&&(input.pass||input.shoot||input.cross)){
+ if(finish&&!freeBody&&(input.pass||input.shoot||input.cross)&&!(match&&input.pass&&match.owner>0&&match.owner<3)){
   const style=(input.cross?'cross':input.shoot?select('shot-style').value:select('pass-style').value) as StrikeStyle
   if((!match||match.owner===0||match.available)&&!rival?.carrying&&dist<.64&&forward>-.19&&ball.y<.245){
    const mx=input.aimX??0,mz=input.aimZ??0,len=Math.hypot(mx,mz)

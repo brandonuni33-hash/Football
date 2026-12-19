@@ -24,7 +24,7 @@ export class CityHud {
    <canvas width="224" height="114" aria-label="Positions sur le terrain"></canvas>
    <div id="city-event" role="status" hidden></div>
    <div id="city-overlay"><div><small>STREET TO PRO &nbsp; / &nbsp; CITY</small>
-    <h1>3 contre 3</h1><p>Tu joues Yanis avec les Bleus. Attaque vers la droite →<br>3 minutes ou 3 buts pour gagner.<br>Fin au centre du stick droit · Double appui sur Tacle pour glisser.</p>
+    <h1>3 contre 3</h1><p>Tu joues Yanis avec les Bleus. Attaque vers la droite →<br>3 minutes ou 3 buts pour gagner.<br>Attaque : Passe, Tir, Centre et stick technique.<br>Défense : maintiens Frein pour contenir, double appui sur Tacle pour glisser.</p>
     <button id="city-start">Coup d’envoi</button>
     <nav><a>Dribble Lab</a><a>Studio</a></nav></div></div>`
   this.modal=root.querySelector('#city-overlay')!
@@ -51,7 +51,7 @@ export class CityHud {
   this.modal.querySelector('button')!.textContent=cta
  }
  update(score:number[],remaining:number,attack:boolean,owner:boolean){
-  const sec=Math.max(0,Math.ceil(remaining-1e-8)),label=attack?owner?'Yanis  ·  Attaque →':'Appel disponible →':'← Défense'
+  const sec=Math.max(0,Math.ceil(remaining-1e-8)),label=attack?owner?'Yanis  ·  Attaque →':'Bleus  ·  Attaque →':'← Défense'
   if(sec===this.second&&score[0]===this.home&&score[1]===this.away&&label===this.possession)return
   this.second=sec;this.home=score[0];this.away=score[1];this.possession=label
   this.board.textContent=score.join(' – ')

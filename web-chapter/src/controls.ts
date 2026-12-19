@@ -13,13 +13,13 @@ type Shot = 'pass' | 'shoot' | 'cross'
 type Hold = 'sprint' | 'shield' | 'brake' | 'fine' | 'jockey'
 type Button = Shot | Hold | 'call' | 'tackle' | 'feint' | 'slide' | 'intercept' | 'header' | 'cushion'
 export type LabControlsMode='adaptive'|'finish'|'lab-defense'|'aerial'
-type Mode = 'dual-support'|'dual-attack'|'dual-defend'|LabControlsMode | 'training' | 'attack' | 'support' | 'defend' | 'free'
+type Mode = 'city-defend'|'dual-attack'|'dual-defend'|LabControlsMode | 'training' | 'attack' | 'support' | 'defend' | 'free'
 const labels: Record<Button, string> = {
   pass:'Passe', shoot:'Tir', cross:'Centre', call:'Appel', tackle:'Tacle', feint:'Feinte',
   shield:'Protéger', brake:'Freiner', sprint:'Sprint', fine:'Toucher fin',jockey:'Crabe',slide:'Glissé',intercept:'Intercepter',header:'Tête',cushion:'Amortir',
 }
 const layouts: Record<Mode, (Button | null)[]> = {
-  'dual-support':['cross','call','shoot',null,null],
+  'city-defend':[null,'jockey','tackle',null,null],
   'dual-attack':['cross','pass','shoot',null,null],
   'dual-defend':['intercept',null,'tackle','jockey',null],
   adaptive:['sprint','shield','fine','brake',null],
@@ -63,7 +63,12 @@ export class Controls {
   private autoSprint=false
   private outerBlend=0
   private collective=false
-  matchMode(){this.collective=true;this.syncDualLayout()}
+  private readonly releaseRight: (()=>void)[] = []
+  matchMode(){
+    this.collective=true
+    this.el.dataset.cityPhase=this.labAttacking?'attack':'defend'
+    this.syncDualLayout()
+  }
   private dualOwner=true
   private labAttacking=true
   private phaseEpoch=0
@@ -145,7 +150,7 @@ export class Controls {
     this.keys.add(code)
     if(this.fineEnabled&&(code==='KeyR'||code==='F1'))this.taps.fineTap=true
     const tap = tapKeys[code]
-    if (tap) this.taps[tap] = true
+    if (tap&&!(this.collective&&tap==='intercept')) this.taps[tap] = true
   }
 
   private bindStick(root: HTMLElement, target=root){
@@ -221,14 +226,20 @@ export class Controls {
   private syncDualLayout(){
     const active=this.dualActive()
     this.el.classList.toggle('dual-active',active)
-    this.layout(active?(this.labAttacking?this.collective&&!this.dualOwner?'dual-support':'dual-attack':'dual-defend'):this.labMode)
+    this.layout(active?(this.labAttacking?'dual-attack':this.collective?'city-defend':'dual-defend'):this.labMode)
   }
   setLabContext(attacking:boolean,owner:boolean){
     if(!this.dual)return
-    const changed=this.dualOwner!==owner
     this.dualOwner=owner
-    if(this.labAttacking===attacking){if(changed&&this.collective)this.syncDualLayout();return}
+    if(this.labAttacking===attacking)return
     this.labAttacking=attacking;this.phaseEpoch++
+    if(this.collective){
+      this.el.dataset.cityPhase=attacking?'attack':'defend'
+      // The left thumb stays captured; an action from the old phase cannot
+      // remain visible, keep blocking a slot, or fire on release.
+      this.releaseRight.forEach(clear=>clear())
+      this.technical?.reset()
+    }
     if(attacking)this.holds.delete('jockey')
     else {this.holds.delete('shield');this.holds.delete('brake')}
     this.defensePress?.reset()
@@ -249,9 +260,15 @@ export class Controls {
       root.classList.remove('pressed')
       knob.style.transform=''
     }
-    this.releases.push(()=>release(true))
+    const cancel=()=>{
+      const id=pointer
+      release(true)
+      if(id!==undefined&&root.hasPointerCapture(id))root.releasePointerCapture(id)
+    }
+    this.releases.push(cancel)
+    this.releaseRight.push(cancel)
     root.onpointerdown=e=>{
-      if(pointer!==undefined||!this.dualActive())return
+      if(pointer!==undefined||!this.dualActive()||this.collective&&!this.labAttacking)return
       e.preventDefault()
       const r=root.getBoundingClientRect()
       range=r.width*.43;this.rightRadius=range;x=e.clientX;z=e.clientY
@@ -308,11 +325,18 @@ export class Controls {
       if(this.dual&&this.desiredLayout){this.mode=undefined;this.layout(this.desiredLayout)}
       else this.mode = undefined
     }
-    this.releases.push(clear)
+    const cancel=()=>{
+      const id=captured
+      clear()
+      if(id!==undefined&&btn.hasPointerCapture(id))btn.releasePointerCapture(id)
+    }
+    this.releases.push(cancel)
+    this.releaseRight.push(cancel)
     btn.onpointerdown = ev => {
       ev.preventDefault()
       if (captured !== undefined) return
       const next = btn.dataset.act as Button
+      if(!next||!this.actionLegal(next,this.labAttacking))return
       if ((next === 'pass' || next === 'shoot'||next==='cross') && this.aimPointer !== undefined) return
       captured = ev.pointerId
       action = next
@@ -372,7 +396,7 @@ export class Controls {
       btn.hidden = !action
       if (!action) { delete btn.dataset.act; return }
       btn.dataset.act = action
-      btn.querySelector('span')!.textContent = labels[action]
+      btn.querySelector('span')!.textContent = mode==='city-defend'&&action==='jockey'?'Frein':labels[action]
     })
   }
 

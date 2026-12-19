@@ -24,3 +24,24 @@ body.city-game>header,body.city-game>.telemetry,body.city-game>#tip,body.city-ga
 #city:not(.live)>:not(#city-overlay),body.city-game:has(#city:not(.live)) #lab-pad{visibility:hidden}
 body.city-game:has(#city:not(.live)) #lab-pad *{pointer-events:none}
 @media(max-height:360px){#city p{margin:8px auto 12px}#city nav{margin-top:5px}}
+
+/* Same thumb arc in both phases. Extra spacing scales with hit target size.
+   The 45° slot clears both neighboring targets even at maximum button size. */
+body.city-game #lab-pad.dual-active .stp-buttons{
+ --unit:clamp(44px,calc(clamp(44px,12vmin,54px)*var(--dual-asize,1)),61px);
+ --arc-center:calc((var(--dia) - var(--unit)) / 2);
+ --arc-radius:max(calc(var(--unit) * 1.46),calc((var(--dia) + var(--unit)) / 2 + 8px));
+}
+body.city-game #lab-pad.dual-active .stp-buttons button:is([data-act=shoot],[data-act=tackle]){
+ right:var(--arc-center);bottom:calc(var(--arc-center) + var(--arc-radius));
+}
+body.city-game #lab-pad.dual-active .stp-buttons button[data-act=cross]{
+ right:calc(var(--arc-center) + var(--arc-radius)*.7071);bottom:calc(var(--arc-center) + var(--arc-radius)*.7071);
+}
+body.city-game #lab-pad.dual-active .stp-buttons button:is([data-act=pass],[data-act=jockey]){
+ right:calc(var(--arc-center) + var(--arc-radius));bottom:var(--arc-center);
+}
+body.city-game #lab-pad[data-city-phase=defend] .stp-technical{display:none}
+body.city-game #lab-pad.dual-active .stp-buttons button>span{
+ font-size:clamp(12px,3.2vmin,15px);letter-spacing:.015em;
+}
