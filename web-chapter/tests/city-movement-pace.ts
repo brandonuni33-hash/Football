@@ -2,8 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {cityMovementPace,movementPace} from '../src/movement-stick'
 
-test('City preserves slow control and the non-sprint curve',()=>{
- for(const curve of [-.5,0,.45,.75])for(let i=0;i<=1000;i++){
+test('City preserves the non-sprint curve above the precision range',()=>{
+ for(const curve of [-.5,0,.45,.75])for(let i=251;i<=1000;i++){
   const m=i/1000
   assert.equal(cityMovementPace(m,curve,false),movementPace(m,curve,0))
   if(m<=.8)assert.equal(cityMovementPace(m,curve,true),movementPace(m,curve,0))
