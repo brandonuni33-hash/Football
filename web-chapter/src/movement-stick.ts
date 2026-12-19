@@ -9,6 +9,21 @@ export function movementPace(m:number,curve:number,sprintEffort:number){
  const base=m<.55?.5175+(1.99-.5175)*shaped:m<.85?1.99+(3.1875-1.99)*shaped:3.1875+(3.87-3.1875)*shaped
  return base+(5.12-3.87)*clamp(sprintEffort)*clamp((m-.85)/.15)
 }
+/**
+ * City analog sprint: blend the upper range into sprint speed without tying
+ * velocity to the combat/contact sprint latch. Match value and slope at the seam.
+ */
+export function cityMovementPace(m:number,curve:number,canSprint:boolean){
+ m=clamp(m)
+ const start=.80, endSpeed=5.12
+ if(!canSprint||m<=start)return movementPace(m,curve,0)
+ const base=movementPace(start,curve,0)
+ const u=(start-.55)/.30
+ const startSlope=(3.1875-1.99)/.30*(1+(6*u*(1-u)-1)*clamp(curve,-.5,.75))
+ const t=(m-start)/(1-start),t2=t*t,t3=t2*t
+ return (2*t3-3*t2+1)*base+(t3-2*t2+t)*(1-start)*startSlope
+   +(-2*t3+3*t2)*endSpeed+(t3-t2)*(1-start)*5.2
+}
 export type StickMode='fixed'|'floating'|'semi'
 /** Drift only while the finger actually moves beyond the usable radius.
  * Center travel budget is measured from the first touch, not its last step. */

@@ -24,7 +24,7 @@ const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','
 export type LabPose={kind:'slide'|'header'|'chest'|'head'|'knee';weight:number;side?:1|-1}
 export type MotionInput={footwork?:boolean;seconds?:number;stride?:number;cycleMix?:number;speed?:number;workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,keepFootLane?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
 import type {FineAccent} from './fine-phrasing'
-export type Frame={keeperStance?:number;continuousCarry?:boolean;restartCycle?:boolean;fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,keepFootLane?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type Frame={cityLocomotion?:boolean;keeperStance?:number;continuousCarry?:boolean;restartCycle?:boolean;fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,keepFootLane?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number,footwork=false){
@@ -116,8 +116,11 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   if(request==='dribble')mix('dribble',running*(.87-smoothstep(velocity,3.4,5.55)*.60))
   if(frame?.training&&!frame.noCarry&&frame.ball&&root.position.distanceToSquared(localBall.set(frame.ball.x,0,frame.ball.z))<1.6){
    const push=smoothstep(velocity,3.8,5.25)
-   mix('closeCarry',.72*running*(1-smoothstep(velocity,1.55,2.9)))
-   mix('runningCarry',.77*smoothstep(velocity,1.55,2.9)*(1-push))
+   // Keep the walk/trot/run base readable through the dribble layer in City.
+   // The loaded foot, contact target and stride phase still come from the same solver.
+   const baseGait=frame.cityLocomotion?1-.40*smoothstep(velocity,1.05,2.45):1
+   mix('closeCarry',baseGait*.72*running*(1-smoothstep(velocity,1.55,2.9)))
+   mix('runningCarry',baseGait*.77*smoothstep(velocity,1.55,2.9)*(1-push))
    mix('longPush',push*.82)
   }
   mix(lateral>0?'strafeLeft':'strafeRight',sideways*running)

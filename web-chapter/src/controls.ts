@@ -1,6 +1,6 @@
 import {touchscreen} from './touch'
 import './controls.css'
-import {MovementAnchor,movementPace} from './movement-stick'
+import {MovementAnchor,movementPace,cityMovementPace} from './movement-stick'
 import {makeFootballPaceProfile,type FootballPaceProfile} from './lab-physical-profile'
 import {TechnicalStick} from './technical-stick'
 import {DefensivePress} from './defensive-press'
@@ -486,7 +486,10 @@ export class Controls {
       ...(this.collective&&!this.labAttacking&&{teamPress:this.holds.has('teamPress')||this.keys.has('KeyQ')}),
     }
     if(this.dualSettings&&(this.move.x!==0||this.move.z!==0)){
-      const pace=movementPace(Math.hypot(this.move.x,this.move.z),this.dualSettings.curve/100,this.outerBlend)
+      const amount=Math.hypot(this.move.x,this.move.z),curve=this.dualSettings.curve/100
+      const pace=this.collective
+        ?cityMovementPace(amount,curve,allowAutoSprint&&this.joystickSprint&&!brake&&!shield&&!fine)
+        :movementPace(amount,curve,this.outerBlend)
       if(pace>=0)input.movePace=pace
       input.analogMovement=true
     }

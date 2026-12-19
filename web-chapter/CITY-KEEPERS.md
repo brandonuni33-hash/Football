@@ -30,3 +30,10 @@ en navigateur et ne constituent pas une mesure sur iPhone physique.
 ## Commandes de soutien City
 - Le bouton Passe garde son emplacement. Appel remplace Passe quand Kemi ou Rudhi possède la balle ; la touche est inactive sur un ballon libre. La décision de passer reste celle du porteur et dépend de la ligne de passe.
 - En défense, tenir Pressing envoie un seul coéquipier disponible, le plus proche du porteur dans un rayon de 6,5 m. Course limitée à 0,9 s, récupération de 1,35 s ensuite, arrêt au relâchement ou si le porteur adverse perd la balle. Pas de tacle automatique, ni de bonus de collision. Le minimap entoure ce coéquipier ; Frein et Tacle continuent de contrôler Yanis.
+
+## Course analogique City
+
+Le joystick gauche conserve la conduite de précision et accélère progressivement à partir de 80 % de l'amplitude normalisée. L'activation interne du sprint continue à gouverner les règles de gestes et de conduite, mais ne déclenche plus de saut dans la vitesse demandée. Vitesse maximale de référence inchangée : 5,12 m/s. Le rythme des poses marche/trot/course vient du cycle des appuis ; les poses Astra libre et inclinée s'y superposent selon la vitesse réelle, sans redémarrage du cycle. Aucun changement de rig ou de physique du ballon.
+
+- Courbe : `node --import tsx --test tests/city-movement-pace.ts`.
+- Parcours tactile City : après compilation, `node tests/city-movement-browser.mjs`, ou définir `STP_VERIFY_URL` vers un aperçu autorisé. Ce test n'est pas une validation physique sur iPhone.

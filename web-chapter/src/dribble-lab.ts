@@ -1344,7 +1344,7 @@ function tick(input:Input){
  const poseTime=plan?.strike?plan.age:defending?.age??shieldTime
  const driveMs=driveAt<0?0:performance.now()-driveAt-cityMs
  const locomotionAt=profiler?.start()??-1
- actor.update(step,v,request,0,poseTime,{continuousCarry,player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,fineAccent:phrasing,fineGuard:fineStanding,preserveFoot:plantGuard&&freeBody,keepFootLane:dominantPocket&&closePivot&&keep,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:playingManual||verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
+ actor.update(step,v,request,0,poseTime,{cityLocomotion:cityGame,continuousCarry,player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,fineAccent:phrasing,fineGuard:fineStanding,preserveFoot:plantGuard&&freeBody,keepFootLane:dominantPocket&&closePivot&&keep,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:playingManual||verticalMode&&freeBody||cityGame&&handover!=='player',braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
  profiler?.end('locomotion',locomotionAt)
  loadedSide=actor.supportSide?.()??0
  if(compareContacts)supportPlanner.sample(loadedSide,actor.feet)
@@ -1596,6 +1596,14 @@ function tick(input:Input){
    astraFrame={key:'feint',at:studioFeintFrame(feint.manualAge),weight:.90*(1-.42*smoothstep(feint.manualAge,.246,.30)),mirror:feint.manualSide===1,quick:true}
   }else if(continuousCarry&&bodyMotion>.006){
    astraFrame={key:'dribble',at:gait,weight:bodyMotion}
+  }else if(cityGame&&!freeBody&&!flight&&!shielding&&!plan?.strike&&!plan?.receive&&
+     (!defending||defending.action==='none'||defending.action==='jockey')){
+   // Keep the walk and trot visible, then phase the two authored running
+   // poses on the same foot cycle. Continue through dribble contacts, but
+   // leave the toes and planted supports under the contact solver.
+   astraFrame=v>.28?{key:'runFree',at:gait,upperOnly:true,
+    weight:.22*smoothstep(v,.28,1.15)+.48*smoothstep(v,1.95,3.42),
+    runBlend:smoothstep(v,3.08,4.75)}:undefined
   }else if(!flight&&!ct&&!shielding&&(!defending||defending.action==='none'||defending.action==='jockey')){
    if(freeBody&&time-astraFeintAt<.37){
     astraFrame={key:'feint',at:clamp((time-astraFeintAt)/.37,0,1),weight:.74,mirror:astraFeintMirror}
