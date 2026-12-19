@@ -1,5 +1,5 @@
 import {Vector3,Quaternion,type Object3D,type Matrix4} from 'three'
-import {bootSurface,type Side,type Surface} from './contact-target'
+import {BALL_RADIUS,bootSurface,type Side,type Surface} from './contact-target'
 export const BOOT_CENTER=new Vector3(0,-.033,.063)
 export const BOOT_CORE=[.032,.027,.096,.016] as const
 const v=new Vector3()
@@ -12,6 +12,12 @@ export function worldSurface(foot:Object3D,side:Side,surface:Surface,pad:Vector3
  const s=bootSurface(side,surface)
  pad.copy(s.pad).applyMatrix4(foot.matrixWorld)
  normal.copy(s.normal).transformDirection(foot.matrixWorld)
+}
+// The rounded Rapier core sits inside the authored leather, especially at
+// the toe. Test the actual posed contact pad for every deliberate kick.
+export function padContact(offset:Vector3,normal:Vector3){
+ const length=offset.length(),error=Math.abs(length-BALL_RADIUS),alignment=offset.dot(normal)/Math.max(.0001,length)
+ return {length,error,alignment,valid:error<=.013&&alignment>.86}
 }
 type Point={x:number;y:number;z:number}
 export class SupportPlanner {

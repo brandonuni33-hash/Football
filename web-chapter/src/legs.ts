@@ -44,6 +44,8 @@ export class SupportLeg {
  }
  solve(phase:number,stance:number,moving:number,action:string,age:number,gesture:number,input:MotionInput,detail:boolean){
   const {thigh,shin,foot,pelvis,model,side,A,B}=this
+  // The target and swept volumes below are in model space. The match ball is in metres.
+  const ballRadius=input.footwork?BALL_RADIUS/Math.abs(this.model.scale.x):BALL_RADIUS
   const t=(phase+(side===1?0:.5))%1
   const strike=action==='pass'||action==='shoot'
   const receive=action==='control' && side===input.receiveSide
@@ -193,7 +195,7 @@ export class SupportLeg {
     aim.multiply(q.setFromAxisAngle(offset.set(1,0,0),.095*outside))
    }
    ankle.set(precise.x,precise.y,precise.z).applyMatrix4(input.inverse)
-   ankle.sub(offset.copy(normal).applyQuaternion(aim).multiplyScalar(BALL_RADIUS))
+   ankle.sub(offset.copy(normal).applyQuaternion(aim).multiplyScalar(ballRadius))
    ankle.sub(offset.copy(pad).applyQuaternion(aim))
    if(precise.surface==='inside'&&!precise.pivot){
     // Open the knee on approach, sweep across after contact. Preserve the impact pose.
@@ -322,7 +324,7 @@ export class SupportLeg {
      for(const [z,y,r] of volumes){
       fromBall.set(0,y,z).applyQuaternion(fixedFoot).add(priorBoot).sub(centre)
       nowBoot.set(0,y,z).applyQuaternion(footQ).add(target).sub(centre)
-      const reach=BALL_RADIUS+r+.005
+      const reach=ballRadius+r+.005
       if(nowBoot.lengthSq()>(reach-.017)**2||fromBall.lengthSq()<.008)continue
       fromBall.y=Math.max(0,fromBall.y)
       fromBall.normalize()
@@ -336,7 +338,7 @@ export class SupportLeg {
      let worst=0
      for(const [z,y,r] of volumes){
       sample.set(0,y,z).applyQuaternion(footQ).add(target).sub(centre)
-      const length=sample.length(),depth=BALL_RADIUS+r+cushion-length
+      const length=sample.length(),depth=ballRadius+r+cushion-length
       if(depth>worst){
        worst=depth
        normal.copy(sample).multiplyScalar(1/Math.max(.0001,length))

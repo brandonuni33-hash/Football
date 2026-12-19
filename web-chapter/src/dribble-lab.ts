@@ -1,8 +1,9 @@
+import type {CityMatch} from './city-match'
 import {masteryTouch,masteryBlend,masteryApproach,type MasteryMode,type GroundPoint} from './ball-mastery'
 import {ContinuityBlend} from './movement-continuity'
 import {contactView} from './contact-view'
 import {contactReplays,replaySample,type ReplayId,type Replay} from './contact-replays'
-import {ContactJournal,ContactResolver,SupportPlanner,TouchPlanner,worldSurface,type TouchTicket} from './contact-foundation'
+import {ContactJournal,ContactResolver,SupportPlanner,TouchPlanner,padContact,worldSurface,type TouchTicket} from './contact-foundation'
 import {keepBallAhead,loadedFineStep} from './fine-approach'
 import {FinePhrasing,fineCueWindow} from './fine-phrasing'
 import {FineSession} from './fine-session'
@@ -46,6 +47,13 @@ const step=1/60, {clamp,smoothstep}=T.MathUtils
 const $=(id:string)=>document.getElementById(id)!
 const canvas=$('lab-world') as HTMLCanvasElement
 const params=new URLSearchParams(location.search)
+const cityGame=params.get('match')==='3v3'
+let match:CityMatch|undefined
+if(cityGame){
+ document.body.classList.add('city-game')
+ for(const key of [...params.keys()])if(!['match','stp','canal','joueur','pack','revision','revisionPack','test','_vercel_share','diag','skin','yanis'].includes(key))params.delete(key)
+ for(const [key,value] of Object.entries({canal:'candidate',pack:release.pack,stp:'1'}))if(!params.has(key))params.set(key,value)
+}
 const masteryLab=params.has('maitrise')
 const masteryParam=params.get('maitrise')
 const masteryMode:MasteryMode=masteryParam==='options'||masteryParam==='directe'?masteryParam:'reference'
@@ -70,7 +78,7 @@ const autoBefore=params.get('net')==='avant'
 const leanFrame=params.get('fps')!=='avant'
 const mobileFlow=leanFrame&&matchMedia('(pointer:coarse)').matches
 const stickSprint=params.get('sprint')!=='bouton'
-const dualMobile=matchMedia('(pointer:coarse)').matches&&params.get('commandes')!=='simples'
+const dualMobile=cityGame||matchMedia('(pointer:coarse)').matches&&params.get('commandes')!=='simples'
 const floatingStick=matchMedia('(pointer:coarse)').matches&&params.get('joystick')!=='fixe'
 const fluidView=params.get('fluidite')!=='v2'
 const newYanis=params.get('yanis')!=='v1.5'&&params.get('skin')!=='astra-v1'
@@ -116,6 +124,7 @@ const adapt=new AdaptiveIntent(),tuning={...adaptiveDefaults}
 const controls=new Controls($('lab-pad'),true,adaptive,stickSprint,floatingStick,dualMobile)
 if(mobileFlow)document.body.classList.add('mobile-flow')
 if(firstAppui)$('lab-pad').style.setProperty('--close-ring-inset',`${50-100*(floatingStick?LAB_STICK_TRAVEL:.34)*secureStick}%`)
+if(cityGame)controls.matchMode()
 const player:Player={id:0,name:'Toi',team:0,x:0,z:0,vx:0,vz:0,fx:1,fz:0,keeper:false,action:'idle',actionTime:0,hasBall:false,calling:false}
 const ball={x:0,y:radius,z:0,vx:0,vy:0,vz:0}
 const scene=new T.Scene()
@@ -464,6 +473,10 @@ function reset(){
  body.setTranslation({x:-8.57,y:radius+.001,z:.045},true)
  body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true)
  body.setRotation({x:0,y:0,z:0,w:1},true);positionUpdates++
+ if(match){
+  match.spawn();labAttacking=match.attacking;handover=match.owner===0?'player':match.rival?'rival':null
+  controls.setLabContext(labAttacking,handover==='player')
+ }
  syncBall();snap=true
  actor.root.position.set(player.x,0,player.z)
  actor.update(step,0,'idle',0,0,{player,ball,snap:true,restartCycle:true,quality:2});actor.root.updateMatrixWorld(true)
@@ -483,6 +496,7 @@ function reset(){
  render(1)
 }
 function tick(input:Input){
+ if(match&&!match.ready())return
  if(profileMode==='no-tick')return
  if(profileMode==='no-dribble')input=profileNeutral
 
@@ -517,6 +531,11 @@ function tick(input:Input){
   if(physicalManifold&&d>.018){if(sweepCloseBoot)solidBootHits++;else{microNudges++;lastMicroNudge=Math.min(cap,d)}}
  }
  const p=player
+ if(match){
+  if(!match.afterPhysics(actionBallPrevious))return
+  labAttacking=match.attacking;handover=match.owner===0?'player':match.rival?'rival':null
+  if(!match.available&&match.owner!==0&&plan&&!plan.hit&&!plan.defense)plan=null
+ }
  if(attempt){
   const prev=attempt.stick
   const old=Math.hypot(prev.x,prev.z),m=Math.hypot(input.x,input.z)
@@ -547,10 +566,11 @@ function tick(input:Input){
  const defensive=defenseWorkshop||underDefense&&!!(input.tackle||input.jockey||input.slide||input.intercept||defenseInUse)
  const defending=defensive?defense.sample(step,{x:input.x,z:input.z,jockey:input.jockey,
   tackle:input.slide?'slide':input.tackle?'stand':undefined,upgradeStand:input.dualSlide,intercept:input.intercept||undefined,
-  focusX:rival?.defender.x,focusZ:rival?.defender.z},p,ball):null
+  focusX:match?.rival?.x??rival?.defender.x,focusZ:match?.rival?.z??rival?.defender.z},p,ball):null
  defenseInUse=!!defending&&(defending.action==='stand'||defending.action==='slide'||defending.action==='intercept')
  if(input.dualSlide&&defending?.action==='slide'&&plan?.defense?.kind==='stand'&&!plan.hit)plan=null
  if(input.call&&supportContext){
+  match?.call()
   labAction={kind:'appel',time,vx:0,vy:0,vz:0}
   $('touch').textContent='Appel de balle'
  }
@@ -678,7 +698,7 @@ function tick(input:Input){
  }
  const gapX=ball.x-p.x,gapZ=ball.z-p.z,gap=Math.hypot(gapX,gapZ)
  const ballSpeed=Math.hypot(ball.vx,ball.vz)
- if(nearPossession){
+ if(nearPossession&&!match){
   if(rival?.carrying){handover='rival';if(workshop!=='finish')labAttacking=false}
   else if(handover==='rival'||handover==='player'&&(gap>(ballFirst&&!input.sprint&&desiredSpeed<2.02&&speed<2.25&&ball.y<.24&&ballSpeed<2.65?1.0:ballFirst&&!input.sprint&&rawLength>.335?1.13:.76)||ball.y>.23||
    ballSpeed>2.65&&ballSpeed>speed+(ballFirst&&!input.sprint&&rawLength>.335?1.40:.98)))handover=null
@@ -920,6 +940,10 @@ function tick(input:Input){
  p.z=clamp(p.z+p.vz*step,-7.72,7.72)
  if(Math.abs(p.x)>=15.55)p.vx=0
  if(Math.abs(p.z)>=7.72)p.vz=0
+ if(match?.step()){
+  syncBall();plan=null;collect=recovery=0;rollSpin=0;cooldown=.04
+  labAttacking=match.attacking;handover=match.rival?'rival':null
+ }
  if(trainingDuel&&duel){
   const before=duel.result
   const touch=duel.tick(p,ball,chest.getWorldPosition(center).z-p.z,shielding)
@@ -1050,9 +1074,9 @@ function tick(input:Input){
  }
  if(finish&&!freeBody&&(input.pass||input.shoot||input.cross)){
   const style=(input.cross?'cross':input.shoot?select('shot-style').value:select('pass-style').value) as StrikeStyle
-  if(!rival?.carrying&&dist<.64&&forward>-.19&&ball.y<.245){
+  if((!match||match.owner===0||match.available)&&!rival?.carrying&&dist<.64&&forward>-.19&&ball.y<.245){
    const mx=input.aimX??0,mz=input.aimZ??0,len=Math.hypot(mx,mz)
-   const take=len>.12?{x:mx/len,z:mz/len}:magnitude>.19?{x:ux,z:uz}:{x:p.fx,z:p.fz}
+   const take=len>.12?{x:mx/len,z:mz/len}:match?match.aim(!!input.shoot,ux,uz):magnitude>.19?{x:ux,z:uz}:{x:p.fx,z:p.fz}
    const surf=shotProfile(style).surface,side=preferred
    plan={strike:style,side,surface:surf,cut:0,pivot:false,age:0,hold:0,hit:false,yaw:bootSurface(side,surf).yaw,
     point:new T.Vector3(),dirX:take.x,dirZ:take.z};cooldown=0;collect=recovery=0
@@ -1078,7 +1102,7 @@ function tick(input:Input){
  }
  const foundationCarry=foundation&&!trainingDuel&&!receiveMode&&workshop==='adaptive'&&!playingManual&&!shielding&&!freeBody&&!input.sprint&&!input.brake&&nearPossession&&handover==='player'&&ball.y<.180&&rawLength>secureDead&&rawLength<=.56&&v<1.6&&!stopping
  const continuousCarry=continuous&&foundationCarry&&(!plan||!!plan.ticket)&&!input.techFeint
- if(!playingManual&&!defensive&&!aerial&&gripWanted<.69&&!freeBody&&!receiving&&(!rival?.carrying||(!rival.lock&&dist<=.37))&&!plan&&recovery<.17&&cooldown===0&&ball.y<.24){
+ if((!match||match.available)&&!playingManual&&!defensive&&!aerial&&gripWanted<.69&&!freeBody&&!receiving&&(!rival?.carrying||(!rival.lock&&dist<=.37))&&!plan&&recovery<.17&&cooldown===0&&ball.y<.24){
   const along=dx*ux+dz*uz,closing=(p.vx-ball.vx)*ux+(p.vz-ball.vz)*uz
   const reach=sideChange&&magnitude<.59?.635:sideChange?.55-.032*sharp:(speedBall<.2?.47:.34)+.031*v+(recent&&dot<.8?.115:0)
   const acceptable=stopAutoSole&&stopping?false:collect?dist<(entrySpeed>1.8?.435:.55):stopping?(input.brake||shielding||neutral>.13)&&dist<.56&&(speedBall>.15||shielding&&shieldTime<.2||(!!input.brake&&events.at(-1)?.surface!=='sole')):dist<reach && forward>-.13 &&
@@ -1314,18 +1338,18 @@ function tick(input:Input){
  profiler?.end('contactMatrices',matrixAt)
  const contactAt=profiler?.start()??-1
  let struck=false
- if(!freeBody&&plan&&!plan.hit&&ct&&ct.weight>(plan.ticket?.id ? .75 : .90)){
+ if((!match||plan?.defense||match.available)&&!freeBody&&plan&&!plan.hit&&ct&&ct.weight>(plan.ticket?.id ? .75 : .90)){
   const foot=footJoints[plan.side===1?0:1]
   worldSurface(foot,plan.side,plan.surface,pad,normal)
   offset.set(ball.x,ball.y,ball.z).sub(pad)
-  const length=offset.length(),error=Math.abs(length-radius),alignment=offset.dot(normal)/Math.max(.0001,length)
+  const {length,error,alignment,valid}=padContact(offset,normal)
   const ticket=plan.ticket
   const proof=ticket&&alignment>.62&&length<radius+.027?limbs.contactProof(plan.side,ballCollider,actionBallPrevious):undefined
   const deepTarget=continuousCarry&&proof&&proof.proof==='overlap'&&proof.range<-.012
   const rooted=ticket&&loadedSide===plan.side&&v>.44&&foot.getWorldPosition(offset).y<.059
   if(compareContacts&&practice)Object.assign(labContactTrace,{time,weight:ct.weight,length,alignment,proof,rooted,side:plan.side,surface:plan.surface,age:plan.age,gap:dist})
   // Contact verified from the procedural contact skeleton, not a guessed root offset.
-  if((!ticket||proof&&!rooted&&!deepTarget)&&(!plan.defense||defending?.phase==='active')&&error<=.013&&(!(coupled>.45&&plan.possession)||length<=radius+(plan.microTurn?.010:.007))&&alignment>.86&&(!plan.receive||(dist<.39&&ball.y<.29))&&(!plan.adaptive||dist<.58)){
+  if((!ticket||proof&&!rooted&&!deepTarget)&&(!plan.defense||defending?.phase==='active')&&valid&&(!(coupled>.45&&plan.possession)||length<=radius+(plan.microTurn?.010:.007))&&(!plan.receive||(dist<.39&&ball.y<.29))&&(!plan.adaptive||dist<.58)){
    const reception=plan.receive&&attempt?attempt:undefined
    shownImpact={side:plan.side,at:time}
    let tvx=0,tvy=0,tvz=0
@@ -1487,6 +1511,9 @@ function tick(input:Input){
    }
    plan.hit=true;plan.hold=0;plan.point.set(ball.x,ball.y,ball.z)
    struck=true
+   if(match){
+    match.humanTouch(plan.strike,!!plan.defense);labAttacking=match.attacking;handover=match.owner===0?'player':null
+   }
    if(exitUntil>time&&!plan.strike&&!plan.defense&&!reception){
     exitUntil=0;boostUntil=time+.16;fineExits++
    }
@@ -1623,14 +1650,14 @@ function render(dt:number,alpha=1){
  footJoints.forEach((joint,i)=>{const f=joint.getWorldPosition(renderedFeet[i]);shadows[i+2].position.set(f.x,.012,f.z);shadows[i+2].material.opacity=clamp(1-f.y*2,0,1)})
  const trackBall=ballFirst&&!receiveMode&&!stagedNoBall
  const followBall=receiveMode||!legacyBody?0:.075
- const targetX=trackBall?center.x+clamp(p.x-center.x,-1.7,1.7)*.15:p.x+(trainingDuel?(duel!.actor.root.position.x-p.x)*.5:0)+clamp(ball.x-p.x,-1,1)*followBall
- const targetZ=trackBall?center.z+clamp(p.z-center.z,-1.45,1.45)*.15:p.z+(trainingDuel?(duel!.actor.root.position.z-p.z)*.5:0)+clamp(ball.z-p.z,-1,1)*followBall
+ const targetX=match?center.x*.54+p.x*.46:trackBall?center.x+clamp(p.x-center.x,-1.7,1.7)*.15:p.x+(trainingDuel?(duel!.actor.root.position.x-p.x)*.5:0)+clamp(ball.x-p.x,-1,1)*followBall
+ const targetZ=match?center.z*.54+p.z*.46:trackBall?center.z+clamp(p.z-center.z,-1.45,1.45)*.15:p.z+(trainingDuel?(duel!.actor.root.position.z-p.z)*.5:0)+clamp(ball.z-p.z,-1,1)*followBall
  const leadTime=trackBall?(detailView?.025:.075):fluidView&&!trainingDuel&&!receiveMode&&!detailView?(wide?.15:.12):0
  lead.x=T.MathUtils.damp(lead.x,clamp((trackBall?ball.vx:player.vx)*leadTime,-.61,.61),8,dt)
  lead.z=T.MathUtils.damp(lead.z,clamp((trackBall?ball.vz:player.vz)*leadTime,-.55,.55),8,dt)
  focus.x=T.MathUtils.damp(focus.x,targetX+lead.x,trackBall?12.5:10,dt)
  focus.z=T.MathUtils.damp(focus.z,targetZ+lead.z,trackBall?12.5:10,dt)
- if(trackBall){
+ if(trackBall&&!match){
   const dx=focus.x-center.x,dz=focus.z-center.z
   const ratio=Math.min(1,(detailView?.42:.85)/Math.max(.001,Math.hypot(dx,dz)))
   focus.x=center.x+dx*ratio;focus.z=center.z+dz*ratio
@@ -1645,13 +1672,14 @@ function render(dt:number,alpha=1){
   if(opacity!==previousFx){groundFlow.style.opacity=String(opacity);previousFx=opacity}
  }
  const factor=Math.max(1,.77/cam.aspect)
- const wanted=Math.max((receiveMode?(wide?7:detailView?2.7:4.7):wide?7:detailView?2.12:2.86)*factor,trainingDuel?Math.max((Math.abs(duel!.defender.x-p.x)+1.6)/(.78*cam.aspect),(Math.abs(duel!.defender.z-p.z)+1.5)*2):0)
+ const wanted=match?Math.max(6.6,Math.abs(center.x-p.x)*.69/cam.aspect+2.6,Math.abs(center.z-p.z)*.76+3.4):Math.max((receiveMode?(wide?7:detailView?2.7:4.7):wide?7:detailView?2.12:2.86)*factor,trainingDuel?Math.max((Math.abs(duel!.defender.x-p.x)+1.6)/(.78*cam.aspect),(Math.abs(duel!.defender.z-p.z)+1.5)*2):0)
  viewDistance=viewDistance?T.MathUtils.damp(viewDistance,wanted,7,dt):wanted
  const distance=viewDistance*(1+(floatingStick&&!detailView&&!receiveMode?.037*smoothstep(latestSpeed,2.1,5.45):0))
  const lookY=(wide?.72:detailView?.85:1.00)+(trackBall?clamp(center.y-.18,0,3)*.54:0),baseY=wide?2.1:detailView?1.18:1.55
  focus.y=fluidView?T.MathUtils.damp(focus.y,lookY,9,dt):lookY
- const wantY=baseY+distance*.44
+ const wantY=match?distance*1.03:baseY+distance*.44
  eye.set(focus.x,fluidView&&dt<1?T.MathUtils.damp(eye.y,wantY,12,dt):wantY,focus.z+distance)
+ match?.draw(p.x,p.z)
  const frame=astraFrame
  const sinceImpact=shownImpact?time-shownImpact.at-(1-alpha)*step:Infinity
  const impactWeight=alignImpact&&sinceImpact>=-step&&sinceImpact<.058?1-smoothstep(sinceImpact,.017,.058):0
@@ -1708,6 +1736,7 @@ function render(dt:number,alpha=1){
 let chest:T.Object3D
 let studioSelection:Selection|undefined
 async function startAstra(){
+ if(cityGame&&!candidateMotion)throw Error("Le City exige le pack épinglé")
  if(candidateMotion){
   if(params.get('skin')||params.get('yanis')||
     params.has('joueur')&&params.get('joueur')!==release.actor||
@@ -1769,7 +1798,12 @@ async function start(){
   world.createCollider(R.ColliderDesc.cuboid(a,b,c).setTranslation(x,y,z).setRestitution(.62).setFriction(.08))
  }
  wall(0,-.12,0,16.3,.12,8.4)
- for(const s of [-1,1]){wall(0,.8,s*8.15,16.2,.8,.05);wall(s*16.05,.8,0,.05,.8,8.2)}
+ if(cityGame){
+  for(const s of [-1,1]){
+   wall(s*16,2.045,0,.052,.045,2.28)
+   for(const z of [-2.23,2.23])world.createCollider(R.ColliderDesc.cylinder(1,.052).setTranslation(s*16,1,z).setRestitution(.8))
+  }
+ }else for(const s of [-1,1]){wall(0,.8,s*8.15,16.2,.8,.05);wall(s*16.05,.8,0,.05,.8,8.2)}
  body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0,radius,0).setCcdEnabled(true).setCanSleep(false))
  ballCollider=world.createCollider(R.ColliderDesc.ball(radius).setMass(.43).setRestitution(.48).setFriction(.05),body)
  configureLimbCollisionGroups(world,ballCollider);limbs=new LimbColliders(world,actor.root)
@@ -1777,6 +1811,10 @@ async function start(){
  installDribblePanel(adaptive,tuning,receiveSettings,debug,()=>{
    ballCollider.setRestitution(tuning.restitution);ballCollider.setFriction(tuning.friction)
  })
+ if(cityGame){
+  const {CityMatch}=await import('./city-match')
+  match=new CityMatch(player,scene,world,poses,shadows[0],ball,body,ballCollider,reset,()=>controls.reset())
+ }
  reset();$('loading').hidden=true
  initContactControls()
  $('reset').onclick=reset
@@ -1832,6 +1870,7 @@ async function start(){
  studioTools()
  if(practice){
   Object.assign(window,{__lab:{
+   city:()=>match?.snapshot(),
    reset,setWorkshop,serveNew,controlOwner:(owner:boolean)=>{handover=owner?'player':null;controls.setLabContext(labAttacking,owner)},controlPhase:(attacking:boolean)=>{labAttacking=attacking;controls.setLabContext(labAttacking,handover==='player')},ballProbe:(x:number,z:number,vx:number,vz:number)=>{
     body.setTranslation({x:player.x+x,y:radius+.001,z:player.z+z},true)
     body.setLinvel({x:vx,y:0,z:vz},true);syncBall();previous.set(ball.x,ball.y,ball.z)
@@ -1940,7 +1979,7 @@ async function start(){
   // At normal refresh the simulation still steps at 60 Hz. Do not spend a
   // second processing a tab/background stall or start a self-amplifying backlog.
   accum=Math.min(accum+wall*slow,step*4)
-  const activePoses=fluidView&&!trainingDuel?1:poses.length
+  const activePoses=fluidView&&!trainingDuel&&!match?1:poses.length
   if(!fluidView)frameInput=sampleLive()
   const candidateHalf=mobileFlow&&!autoBefore&&wall>=.0305&&wall<=.0367
   const tickAt=perfDiag||candidateHalf?performance.now():0

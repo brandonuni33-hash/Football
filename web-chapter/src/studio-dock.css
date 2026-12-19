@@ -10,3 +10,5 @@
 #stp-studio-dock input{width:3.6em;margin-left:.2em}
 #stp-studio-dock details{color:#e5eff8;margin:6px 0;font-size:12px}
 #stp-studio-dock details>summary{cursor:pointer;color:#a8c9ec}
+#stp-studio-dock:not([open]){width:auto;bottom:auto;left:auto;right:12px;top:50px}
+@media(max-height:500px){#stp-studio-dock:not([open]){font-size:11px;top:84px}}

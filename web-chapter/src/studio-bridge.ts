@@ -8,7 +8,7 @@ const page=document.body.dataset.stpStudio
 const q=new URLSearchParams(location.search)
 const mark=(tag:string,value='')=>{const el=document.createElement(tag);el.textContent=value;return el}
 const view=()=>(window as Window&{STPCharacterViewer?:View}).STPCharacterViewer
-const section=mark('details') as HTMLDetailsElement;section.id='stp-studio-dock';section.open=true
+const section=mark('details') as HTMLDetailsElement;section.id='stp-studio-dock';section.open=!(page==="performance"&&q.get("pack")===release.pack)
 const title=mark('summary','STP Studio · ressources du jeu'),main=mark('div')
 const controls=mark('div');controls.className='studio-controls'
 const status=mark('p','Chargement du catalogue…');status.className='studio-status';status.setAttribute('aria-live','polite')
@@ -51,6 +51,14 @@ const review=mark('a','Étudier les appuis') as HTMLAnchorElement
 const tools=mark('div');tools.className='studio-links';tools.append(play,duel,review,sibling,rollback)
 const production=mark('a','Production Manager') as HTMLAnchorElement
 const share=q.get('_vercel_share')
+const game=mark('a','City · 3v3 candidat') as HTMLAnchorElement
+const fixture=new URLSearchParams({match:'3v3',stp:'1',canal:'candidate',joueur:release.actor,pack:release.pack,revision:release.revision,revisionPack:release.revisionPack})
+if(share)fixture.set('_vercel_share',share)
+game.href='/lab.html?'+fixture;tools.prepend(game)
+if(page==='performance')document.addEventListener('click',event=>{
+ if(!(event.target instanceof Element)||!event.target.closest('#play'))return
+ event.preventDefault();event.stopImmediatePropagation();location.assign(game.href)
+},true)
 production.href='/production/'+(share?'?'+new URLSearchParams({_vercel_share:share}):'')
 tools.append(production)
 if(page==='character')tools.append(preview)
