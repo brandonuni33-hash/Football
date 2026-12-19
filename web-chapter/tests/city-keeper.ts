@@ -28,4 +28,6 @@ test('actual swept glove intersects fast shots, not shots beyond its reach',()=>
  assert.equal(sweptGlove(g,g,g,g),undefined)
  assert.equal(bodyBlock({...a,y:.2,z:0},{...b,y:.2,z:0},15,0,1)!>.5,true)
  assert.equal(bodyBlock(a,b,15,0,1),undefined)
+ const t=bodyBlock({x:14.5,y:.15,z:0},{x:14.51,y:.15,z:0},14.74,0,1,14.93,0)
+ assert(t!==undefined&&t>0&&t<1)
 })

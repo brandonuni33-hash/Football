@@ -68,12 +68,12 @@ export function sweptGlove(a:Vec,b:Vec,before:Vec,after:Vec,radius=.123+R):numbe
 }
 
 /** A planted keeper can block straight shots with the body even before reacting. */
-export function bodyBlock(a:Vec,b:Vec,x:number,z:number,end:End){
- const d=(b.x-a.x)*end
+export function bodyBlock(a:Vec,b:Vec,x:number,z:number,end:End,oldX=x,oldZ=z){
+ const d=(b.x-a.x-x+oldX)*end
  if(d<=0)return
- const t=((x-a.x)*end-.21-R)/d
+ const t=((oldX-a.x)*end-.21-R)/d
  if(t<0||t>1)return
- const y=a.y+(b.y-a.y)*t,l=a.z+(b.z-a.z)*t-z
+ const y=a.y+(b.y-a.y)*t,l=a.z+(b.z-a.z)*t-(oldZ+(z-oldZ)*t)
  if(y<R*.80||y>1.49+R)return
  const half=y>1.3?.185:y<.55?.26:.245
  if(Math.abs(l)<=half+R*.78)return t

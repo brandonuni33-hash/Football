@@ -67,6 +67,7 @@ export function keeperActor(team:0|1,scene:T.Scene,poses:ReturnType<typeof poseB
   brain.reset();poseAge=0;if(clearStats)saves=gloveSaves=0
   pose(b,1/60,true);buffer.save()
  },update(a:Vec,b:Flight,dt:number,eligible:boolean,opponentCarry:boolean){
+  const oldX=brain.x,oldZ=brain.z
   brain.step(b,dt);poseAge+=dt
   const close=Math.abs(b.x-brain.x)<5
   if(close||poseAge>=1/20-.001){buffer.save();pose(b,poseAge);poseAge=0}
@@ -77,7 +78,7 @@ export function keeperActor(team:0|1,scene:T.Scene,poses:ReturnType<typeof poseB
   const atBoots=(eligible||opponentCarry)&&b.y<.29&&b.vx*end>.24&&
    Math.abs(b.x-brain.x)<.52&&Math.abs(b.z-brain.z)<.35
   if(!shot&&!atBoots)return
-  const block=bodyBlock(a,b,brain.x,brain.z,end)
+  const block=bodyBlock(a,b,brain.x,brain.z,end,oldX,oldZ)
   const left=shot?sweptGlove(a,b,handData[0].prev,handData[0].now):undefined
   const right=shot?sweptGlove(a,b,handData[1].prev,handData[1].now):undefined
   const hand=Math.min(left??Infinity,right??Infinity)
