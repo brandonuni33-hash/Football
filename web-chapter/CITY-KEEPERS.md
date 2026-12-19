@@ -26,3 +26,7 @@ Tests après compilation :
 Le dernier passage complet depuis le Studio demande le build unifié
 (`sh scripts/build-unified-studio.sh`). Les tests Playwright sont effectués
 en navigateur et ne constituent pas une mesure sur iPhone physique.
+
+## Commandes de soutien City
+- Le bouton Passe garde son emplacement. Appel remplace Passe quand Kemi ou Rudhi possède la balle ; la touche est inactive sur un ballon libre. La décision de passer reste celle du porteur et dépend de la ligne de passe.
+- En défense, tenir Pressing envoie un seul coéquipier disponible, le plus proche du porteur dans un rayon de 6,5 m. Course limitée à 0,9 s, récupération de 1,35 s ensuite, arrêt au relâchement ou si le porteur adverse perd la balle. Pas de tacle automatique, ni de bonus de collision. Le minimap entoure ce coéquipier ; Frein et Tacle continuent de contrôler Yanis.

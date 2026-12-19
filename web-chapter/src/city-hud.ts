@@ -59,7 +59,7 @@ export class CityHud {
   this.clock.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')
   this.label.textContent=label
  }
- map(players:Player[],b:GripBall,keepers:readonly {player:Player}[]=[]){
+ map(players:Player[],b:GripBall,keepers:readonly {player:Player}[]=[],pressing=-1){
   const now=performance.now()
   if(now-this.lastDraw<80)return
   this.lastDraw=now
@@ -69,7 +69,10 @@ export class CityHud {
   const dot=(x:number,z:number,r:number,color:string)=>{
    c.fillStyle=color;c.beginPath();c.arc(112+x*6.66,57+z*6.5,r,0,2*Math.PI);c.fill()
   }
-  for(const p of players)dot(p.x,p.z,p.id?5:7,!p.id?'#c9ff56':p.team?'#ff785f':'#65c5ff')
+  for(const p of players){
+   if(p.id===pressing)dot(p.x,p.z,8,'#fff')
+   dot(p.x,p.z,p.id?5:7,!p.id?'#c9ff56':p.team?'#ff785f':'#65c5ff')
+  }
   for(const {player:p} of keepers){
    c.fillStyle=p.team?'#ffcd58':'#50e5bf'
    c.fillRect(108+p.x*6.66,53+p.z*6.5,8,8)

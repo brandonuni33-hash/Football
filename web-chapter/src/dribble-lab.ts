@@ -464,7 +464,7 @@ function reset(){
  neutral=0;lastCut=-2;inside=0;axisX=1;axisZ=0
  handover=receiveMode||workshop==='aerial'||workshop==='lab-defense'?null:'player'
  labAttacking=workshop!=='lab-defense'
- controls.setLabContext(labAttacking,handover==='player')
+ controls.setLabContext(labAttacking,handover==='player',match?.allyHasBall)
  zoneControl=0;fineStanding=0;settledAt=handover==='player'?0:-10;sweepFineBoot=sweepCloseBoot=guardedLimbPose=false;solidBootHits=0;microNudges=lastMicroNudge=0
  lastGap=.43;collect=recovery=0;arcX=arcZ=arcRate=arcHold=arcUntil=0;arcSign=1;arcAppuis.reset();finePhrasing.reset();fineSession.reset()
  anchoredFine=false;anchorTime=0;speedFX=visualSpeed=latestSpeed=0;sprintFrame=false;previousFx=-1
@@ -475,7 +475,7 @@ function reset(){
  body.setRotation({x:0,y:0,z:0,w:1},true);positionUpdates++
  if(match){
   match.spawn();labAttacking=match.attacking;handover=match.owner===0?'player':match.rival?'rival':null
-  controls.setLabContext(labAttacking,handover==='player')
+  controls.setLabContext(labAttacking,handover==='player',match?.allyHasBall)
  }
  syncBall();snap=true
  actor.root.position.set(player.x,0,player.z)
@@ -574,8 +574,7 @@ function tick(input:Input){
  if(input.dualSlide&&defending?.action==='slide'&&plan?.defense?.kind==='stand'&&!plan.hit)plan=null
  // The attack layout is team-based: no separate Call button. With a
  // teammate in control, the same Pass button requests the ball.
- if((input.call||match&&input.pass&&match.owner>0&&match.owner<3)&&supportContext){
-  match?.call()
+ if(input.call&&supportContext&&(!match||match.call())){
   labAction={kind:'appel',time,vx:0,vy:0,vz:0}
   $('touch').textContent='Appel de balle'
  }
@@ -955,7 +954,7 @@ function tick(input:Input){
  if(Math.abs(p.z)>=7.72)p.vz=0
  let cityMs=0
  const cityAt=match?profiler?.start()??-1:-1
- if(match?.step()){
+ if(match?.step(!!input.teamPress)){
   syncBall();plan=null;collect=recovery=0;rollSpin=0;cooldown=.04
   labAttacking=match.attacking;handover=match.rival?'rival':null
  }
@@ -1631,7 +1630,7 @@ function tick(input:Input){
  syncBall()
  peakGap=Math.max(peakGap,Math.hypot(ball.x-p.x,ball.z-p.z))
  lastGap=Math.hypot(ball.x-p.x,ball.z-p.z)
- controls.setLabContext(labAttacking,handover==='player')
+ controls.setLabContext(labAttacking,handover==='player',match?.allyHasBall)
 }
 let duel:Duel|undefined,trainingDuel=false
 const marker=shadows[0].clone();marker.visible=false;scene.add(marker)
@@ -1893,7 +1892,7 @@ async function start(){
     body.setTranslation({x,y,z},true);body.setLinvel({x:vx,y:vy,z:vz},true)
     syncBall();previous.set(ball.x,ball.y,ball.z)
    },
-   reset,setWorkshop,serveNew,controlOwner:(owner:boolean)=>{handover=owner?'player':null;controls.setLabContext(labAttacking,owner)},controlPhase:(attacking:boolean)=>{labAttacking=attacking;controls.setLabContext(labAttacking,handover==='player')},ballProbe:(x:number,z:number,vx:number,vz:number)=>{
+   reset,setWorkshop,serveNew,controlOwner:(owner:boolean)=>{handover=owner?'player':null;controls.setLabContext(labAttacking,owner)},controlPhase:(attacking:boolean)=>{labAttacking=attacking;controls.setLabContext(labAttacking,handover==='player',match?.allyHasBall)},ballProbe:(x:number,z:number,vx:number,vz:number)=>{
     body.setTranslation({x:player.x+x,y:radius+.001,z:player.z+z},true)
     body.setLinvel({x:vx,y:0,z:vz},true);syncBall();previous.set(ball.x,ball.y,ball.z)
    },series:(frames:number,input:Input)=>Array.from({length:frames},()=>{

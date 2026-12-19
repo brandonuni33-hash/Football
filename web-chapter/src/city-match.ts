@@ -14,6 +14,7 @@ import {padContact,worldSurface} from './contact-foundation'
 import {shortCarryExit,strikeVelocity,type GripBall} from './ball-actions'
 import {crossedLine} from './city-rules'
 import {poseBuffer} from './pose-buffer'
+import {CityPressAssist} from './city-press-assist'
 import {CityHud} from './city-hud'
 import {keeperActor} from './city-keeper-actor'
 const {clamp}=T.MathUtils
@@ -60,6 +61,7 @@ export class CityMatch {
  private stats=names.map(newStats)
  private restarts=0
  private calls=0
+ private readonly pressAssist=new CityPressAssist()
  private contacts=0
  private passOrders=0
  private highError=0
@@ -70,6 +72,7 @@ export class CityMatch {
  owner=0
  attacking=true
  get stationary(){return this.status==='ready'||this.status==='pause'||this.status==='end'}
+ get allyHasBall(){return this.owner===1||this.owner===2}
  get rival(){return this.owner>=3?this.players[this.owner]:undefined}
  get available(){return this.noTouch===0&&(this.owner===0||this.owner<0)}
  constructor(human:Player,scene:T.Scene,world:R.World,poses:ReturnType<typeof poseBuffer>[],shadow:T.Mesh,
@@ -103,7 +106,7 @@ export class CityMatch {
  spawn(){
   const {x,z}=this.spot,dir=this.served?-1:1,flip=z>0?-1:1
   this.last=this.owner=this.served;this.lastTeam=team(this.served);this.attacking=this.lastTeam===0;this.changeAt=this.lastTouchAt=this.elapsed
-  this.saveNoticeUntil=0
+  this.saveNoticeUntil=0;this.pressAssist.reset()
   this.receivers=-1;this.noTouch=this.decision=0;this.tactical.players[0].callRemaining=0
   for(const p of this.players){
    const same=p.team===team(this.owner),i=p.id%3,s=same?dir:-dir
@@ -191,7 +194,10 @@ export class CityMatch {
   const h=this.tactical.players[0];h.callRemaining=Math.max(0,h.callRemaining-dt)
   return true
  }
- call(){this.tactical.players[0].callRemaining=1.2;this.calls++;this.decision=0}
+ call(){
+  if(!this.allyHasBall||this.status!=='playing'||this.tactical.players[0].callRemaining>.9)return false
+  this.tactical.players[0].callRemaining=1.2;this.calls++;this.decision=0;return true
+ }
  aim(shot:boolean,x:number,z:number){
   const b=this.ball
   if(shot)return unit(16-b.x,clamp(-b.z*.18,-1.55,1.55)-b.z)
@@ -219,7 +225,7 @@ export class CityMatch {
   this.owner=kick?-1:i;this.last=i;this.lastTeam=team(i);this.attacking=this.lastTeam===0
   this.receivers=action==='pass'?target:-1;this.until=this.elapsed+1.4
   this.noTouch=kick?5:2
-  if(!i)this.tactical.players[0].callRemaining=0
+  if(!i||team(i)===1)this.tactical.players[0].callRemaining=0
  }
  /** Replay fixtures use the same release and possession path as a shot. */
  replayShot(side:0|1){this.touch(side?3:0,'laces')}
@@ -261,8 +267,9 @@ export class CityMatch {
    const i=bot.i,p=this.players[i],m=state.players[i],plan=plans[p.team],dir=p.team?-1:1
    const target=plan.targets.get(m.id)
    const role=plan.assignments.get(m.id)
-   bot.press=(role==='press'||i===deputy)&&bot.rest<=0&&this.elapsed-this.changeAt>.68
-   bot.seek=bot.press||i===this.owner||chase[p.team]===i
+   const delegated=p.team===0&&this.pressAssist.player>=0, covering=i===this.pressAssist.player
+   bot.press=!delegated&&(role==='press'||i===deputy)&&bot.rest<=0&&this.elapsed-this.changeAt>.68
+   bot.seek=bot.press||covering||i===this.owner||chase[p.team]===i
    bot.x=target?X(target.x):b.x*.66-dir*(i%3===1?3.7:1.6)
    bot.z=target?Z(target.y):b.z*.47+(i%3===1?-3.9:i%3===2?3.9:0)
    if(role==='cover'&&i!==deputy&&this.owner>=0&&b.x*dir<-3.5){
@@ -271,7 +278,7 @@ export class CityMatch {
    if(bot.rest>0&&this.owner>=0){
     bot.x=b.x-dir*(i%3?4.7:3.4);bot.z=b.z+(i%3===0?0:i%2?-1:1)*2.65
    }
-   bot.order='carry';bot.target=-1;bot.run=bot.press?3.65:bot.seek?4.42:3.56
+   bot.order='carry';bot.target=-1;bot.run=covering?3.25:bot.press?3.65:bot.seek?4.42:3.56
    bot.dx=dir;bot.dz=clamp(-b.z*.29,-1.3,1.3)
    if(this.owner===i){
     const choice=chooseCarrierIntent(state,m)
@@ -311,7 +318,7 @@ export class CityMatch {
    const retreat=(bot.misses%3)*.028
    const offset=(bot.misses%2===0?1:-1)*.117
    const ahead=Math.min(.33,Math.max(0,dist-.48)*.18)
-   const gap=bot.press?.39:.315+retreat
+   const gap=bot.i===this.pressAssist.player?1.15:bot.press?.39:.315+retreat
    x=b.x+b.vx*ahead-dir.x*gap-dir.z*offset;z=b.z+b.vz*ahead-dir.z*gap+dir.x*offset
   }
   if(close&&dist<.95&&bot.i===this.owner&&this.elapsed-this.lastTouchAt>.5){
@@ -334,7 +341,16 @@ export class CityMatch {
   if(f.x||f.z){p.fx=f.x;p.fz=f.z}
   this.stats[p.id].distance+=dt*Math.hypot(p.vx,p.vz)
  }
- step(){
+ step(teamPress=false){
+  if(this.pressAssist.update(teamPress,this.owner,this.elapsed,()=>{
+   const foe=this.players[this.owner]
+   let nearest=-1,range=6.5
+   for(let i=1;i<=2;i++){
+    const p=this.players[i],distance=Math.hypot(p.x-foe.x,p.z-foe.z)
+    if(this.bots[i-1].rest<=0&&distance<range){nearest=i;range=distance}
+   }
+   return nearest
+  }))this.decision=0
   if(this.decision--<=0){this.think();this.decision=5}
   for(const bot of this.bots)this.move(bot)
   this.mirror()
@@ -421,9 +437,9 @@ export class CityMatch {
   this.ring.position.set(x,.023,z)
   for(const a of this.bots)a.shade.position.set(a.actor.root.position.x,.006,a.actor.root.position.z)
   this.hud.update(this.score,MATCH_DURATION-this.elapsed,this.attacking,this.owner===0)
-  this.hud.map(this.players,this.ball,this.keepers)
+  this.hud.map(this.players,this.ball,this.keepers,this.pressAssist.player)
  }
  snapshot(){return {phase:this.status,elapsed:this.elapsed,score:this.score.slice(),owner:this.owner,attacking:this.attacking,
-  keepers:this.keepers.map(k=>k.snapshot()),restarts:this.restarts,calls:this.calls,orders:this.passOrders,contacts:this.contacts,error:this.highError,players:this.players.map((p,i)=>({
+  keepers:this.keepers.map(k=>k.snapshot()),restarts:this.restarts,pressing:this.pressAssist.player,calls:this.calls,orders:this.passOrders,contacts:this.contacts,error:this.highError,players:this.players.map((p,i)=>({
     name:p.name,x:p.x,z:p.z,...this.stats[i]}))}}
 }

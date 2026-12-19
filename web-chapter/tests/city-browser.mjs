@@ -52,11 +52,12 @@ try{
  await advance([1,pass]);await advance([16]);await view('support')
  assert.equal((await city()).players[0].passes,1)
  assert(await button('pass')&&!await button('call')&&!await button('tackle'))
- // Wait for a Blue teammate to receive, then use the same Pass control to call.
+ // Wait for a Blue teammate to receive, then use the same slot labelled Appel.
  for(let i=0;i<120&&(await city()).owner<0;i++)await advance([1])
  const supporting=await city()
  assert(supporting.owner===1||supporting.owner===2,'Expected a teammate to receive the opening pass')
- const call=await tap('[data-act=pass]');assert(call.pass)
+ assert(await button('call')&&!await button('pass'))
+ const call=await tap('[data-act=call]');assert(call.call&&!call.pass)
  await advance([1,call]);assert.equal((await city()).calls,1)
  const live=await page.evaluate(()=>{
   const l=window.__lab,actions=[],perf=[],id={x:0,z:0}
@@ -70,8 +71,8 @@ try{
    if(c.contacts===contacts&&c.phase==='playing')hold+=10;else hold=0
    maxHold=Math.max(maxHold,hold);contacts=c.contacts
    const visible=Array.from(document.querySelectorAll('button[data-act]:not([hidden])')).map(x=>x.dataset.act)
-   if(!c.attacking&&visible.includes('tackle')&&visible.includes('jockey')&&!visible.includes('intercept'))defense=true
-   if(c.attacking&&c.owner>0&&visible.includes('pass')&&!visible.includes('call')&&!visible.includes('tackle'))attack=true
+   if(!c.attacking&&visible.includes('tackle')&&visible.includes('jockey')&&visible.includes('teamPress')&&!visible.includes('intercept'))defense=true
+   if(c.attacking&&c.owner>0&&c.owner<3&&visible.includes('call')&&!visible.includes('pass')&&!visible.includes('tackle'))attack=true
    if(c.phase!==was){actions.push([c.phase,...c.score]);was=c.phase}
    if(c.phase==='end')break
   }
@@ -91,6 +92,32 @@ try{
  await page.evaluate(()=>document.querySelector('#city-start').click())
  const fresh=await city()
  assert.equal(fresh.phase,'playing');assert.deepEqual(fresh.score,[0,0]);assert.equal(fresh.elapsed,0);assert.equal(fresh.owner,0)
+ // Real match context, not a forced HUD mode: wait for a nearby Red carrier.
+ const beforePress=await page.evaluate(()=>{
+  const l=window.__lab,idle={x:0,z:0}
+  for(let i=0;i<2400;i++){
+   const c=l.city()
+   if(c.phase==='playing'&&c.owner>=3){
+    const o=c.players[c.owner],gaps=[1,2].map(n=>Math.hypot(c.players[n].x-o.x,c.players[n].z-o.z))
+    if(Math.min(...gaps)<5.5)return {nearest:gaps[0]<gaps[1]?1:2}
+   }
+   l.series(1,idle)
+  }
+ })
+ assert(beforePress,'Expected a Red carrier near a Blue teammate')
+ const cdp=await page.context().newCDPSession(page)
+ const pressing=page.locator('[data-act=teamPress]')
+ const bounds=await pressing.boundingBox();assert(bounds)
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:bounds.x+bounds.width/2,y:bounds.y+bounds.height/2,id:0}]})
+ const pressed=await page.evaluate(()=>window.__lab.sample())
+ assert(pressed.teamPress&&!pressed.jockey&&!pressed.tackle)
+ await advance([1,pressed])
+ assert.equal((await city()).pressing,beforePress.nearest)
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+ await advance([1,await page.evaluate(()=>window.__lab.sample())])
+ assert.equal((await city()).pressing,-1)
+ console.log('real match: nearest teammate presses and release cancels')
+ await launch()
  const restarts=await page.evaluate(()=>{
   const l=window.__lab,results=[]
   for(const [x,z,vx,vz] of [[5,8,0,8],[-15.94,4,-10,0],[-15.94,4,-10,0],[15.94,0,10,0],[-15.94,0,-10,0]]){

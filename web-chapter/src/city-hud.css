@@ -35,13 +35,16 @@ body.city-game #lab-pad.dual-active .stp-buttons{
 body.city-game #lab-pad.dual-active .stp-buttons button:is([data-act=shoot],[data-act=tackle]){
  right:var(--arc-center);bottom:calc(var(--arc-center) + var(--arc-radius));
 }
-body.city-game #lab-pad.dual-active .stp-buttons button[data-act=cross]{
+body.city-game #lab-pad.dual-active .stp-buttons button:is([data-act=cross],[data-act=teamPress]){
  right:calc(var(--arc-center) + var(--arc-radius)*.7071);bottom:calc(var(--arc-center) + var(--arc-radius)*.7071);
 }
-body.city-game #lab-pad.dual-active .stp-buttons button:is([data-act=pass],[data-act=jockey]){
+body.city-game #lab-pad.dual-active .stp-buttons button:is([data-act=pass],[data-act=call],[data-act=jockey]){
  right:calc(var(--arc-center) + var(--arc-radius));bottom:var(--arc-center);
 }
 body.city-game #lab-pad[data-city-phase=defend] .stp-technical{display:none}
 body.city-game #lab-pad.dual-active .stp-buttons button>span{
  font-size:clamp(12px,3.2vmin,15px);letter-spacing:.015em;
 }
+
+body.city-game #lab-pad.dual-active .stp-buttons button[data-act=teamPress]>span{font-size:clamp(9px,2.7vmin,12px);letter-spacing:0}
+body.city-game #lab-pad.dual-active .stp-buttons button:disabled{opacity:.42}

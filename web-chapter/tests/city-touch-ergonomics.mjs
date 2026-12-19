@@ -48,7 +48,7 @@ try{
   move.x+=20;await send('touchMove',[move])
   await send('touchStart',[move,shot])
   await ctx(false)
-  assert.deepEqual(await visible(),['Frein','Tacle'])
+  assert.deepEqual(await visible(),['Pressing','Frein','Tacle'])
   const defense=await checkBoxes()
   assert(!defense.some(a=>a.id==='stick'))
   const bail=await sample()
@@ -60,6 +60,9 @@ try{
   const brake=await point('[data-act=jockey]',3)
   await send('touchStart',[brake]);assert((await sample()).jockey)
   await send('touchEnd');assert(!(await sample()).jockey)
+  const press=await point('[data-act=teamPress]',6)
+  await send('touchStart',[press]);assert((await sample()).teamPress)
+  await send('touchEnd');assert(!(await sample()).teamPress)
   const tackle=await point('[data-act=tackle]',4)
   await send('touchStart',[tackle]);await send('touchEnd');assert((await sample()).tackle)
   // The actual finger event timestamps can vary during software rendering;

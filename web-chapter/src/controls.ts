@@ -10,16 +10,16 @@ import type { Input, Match } from './sim'
 export const LAB_STICK_TRAVEL=.43
 
 type Shot = 'pass' | 'shoot' | 'cross'
-type Hold = 'sprint' | 'shield' | 'brake' | 'fine' | 'jockey'
+type Hold = 'sprint' | 'shield' | 'brake' | 'fine' | 'jockey' | 'teamPress'
 type Button = Shot | Hold | 'call' | 'tackle' | 'feint' | 'slide' | 'intercept' | 'header' | 'cushion'
 export type LabControlsMode='adaptive'|'finish'|'lab-defense'|'aerial'
 type Mode = 'city-defend'|'dual-attack'|'dual-defend'|LabControlsMode | 'training' | 'attack' | 'support' | 'defend' | 'free'
 const labels: Record<Button, string> = {
   pass:'Passe', shoot:'Tir', cross:'Centre', call:'Appel', tackle:'Tacle', feint:'Feinte',
-  shield:'Protéger', brake:'Freiner', sprint:'Sprint', fine:'Toucher fin',jockey:'Crabe',slide:'Glissé',intercept:'Intercepter',header:'Tête',cushion:'Amortir',
+  shield:'Protéger', brake:'Freiner', sprint:'Sprint', fine:'Toucher fin',jockey:'Crabe',teamPress:'Pressing',slide:'Glissé',intercept:'Intercepter',header:'Tête',cushion:'Amortir',
 }
 const layouts: Record<Mode, (Button | null)[]> = {
-  'city-defend':[null,'jockey','tackle',null,null],
+  'city-defend':['teamPress','jockey','tackle',null,null],
   'dual-attack':['cross','pass','shoot',null,null],
   'dual-defend':['intercept',null,'tackle','jockey',null],
   adaptive:['sprint','shield','fine','brake',null],
@@ -37,7 +37,7 @@ const tapKeys: Record<string, Button> = {
 }
 const heldKeys = new Set([
   'KeyA','KeyS','KeyW','KeyD','ArrowLeft','ArrowUp','ArrowDown','ArrowRight',
-  'ShiftLeft','ShiftRight','KeyF','KeyC','KeyR','F1','KeyG',
+  'ShiftLeft','ShiftRight','KeyF','KeyC','KeyR','F1','KeyG','KeyQ',
 ])
 
 /** Return a unit-disc vector, preserving partial stick deflection. */
@@ -70,6 +70,8 @@ export class Controls {
     this.syncDualLayout()
   }
   private dualOwner=true
+  private cityAlly=false
+  private cancelPassSlot?:()=>void
   private labAttacking=true
   private phaseEpoch=0
   private dualSuspended=false
@@ -149,8 +151,8 @@ export class Controls {
     if (ev.repeat) return
     this.keys.add(code)
     if(this.fineEnabled&&(code==='KeyR'||code==='F1'))this.taps.fineTap=true
-    const tap = tapKeys[code]
-    if (tap&&!(this.collective&&tap==='intercept')) this.taps[tap] = true
+    const tap = this.collective&&code==='KeyJ'&&this.cityAlly?'call':tapKeys[code]
+    if(tap&&!(this.collective&&tap==='intercept')&&(!this.collective||this.actionLegal(tap,this.labAttacking)))this.taps[tap]=true
   }
 
   private bindStick(root: HTMLElement, target=root){
@@ -228,10 +230,17 @@ export class Controls {
     this.el.classList.toggle('dual-active',active)
     this.layout(active?(this.labAttacking?'dual-attack':this.collective?'city-defend':'dual-defend'):this.labMode)
   }
-  setLabContext(attacking:boolean,owner:boolean){
+  setLabContext(attacking:boolean,owner:boolean,ally=false){
     if(!this.dual)return
-    this.dualOwner=owner
-    if(this.labAttacking===attacking)return
+    const possessionChanged=this.dualOwner!==owner||this.cityAlly!==ally
+    this.dualOwner=owner;this.cityAlly=ally
+    if(this.labAttacking===attacking){
+      if(this.collective&&attacking&&possessionChanged){
+        this.cancelPassSlot?.()
+        this.mode=undefined;this.syncDualLayout()
+      }
+      return
+    }
     this.labAttacking=attacking;this.phaseEpoch++
     if(this.collective){
       this.el.dataset.cityPhase=attacking?'attack':'defend'
@@ -240,7 +249,7 @@ export class Controls {
       this.releaseRight.forEach(clear=>clear())
       this.technical?.reset()
     }
-    if(attacking)this.holds.delete('jockey')
+    if(attacking){this.holds.delete('jockey');this.holds.delete('teamPress');if(this.collective)this.keys.delete('KeyQ')}
     else {this.holds.delete('shield');this.holds.delete('brake')}
     this.defensePress?.reset()
     this.syncDualLayout()
@@ -291,10 +300,10 @@ export class Controls {
   }
   private actionLegal(action:Button,attacking:boolean){
     if(!this.dualActive())return true
-    if(action==='pass'||action==='shoot'||action==='cross')return attacking&&this.labAttacking
-    if(action==='call')return this.collective&&attacking&&this.labAttacking&&!this.dualOwner
+    if(action==='pass'||action==='shoot'||action==='cross')return attacking&&this.labAttacking&&(action!=='pass'||!this.collective||this.dualOwner)
+    if(action==='call')return this.collective&&attacking&&this.labAttacking&&this.cityAlly
     if(action==='shield'||action==='brake')return false
-    if(action==='tackle'||action==='slide'||action==='intercept'||action==='jockey')return !attacking&&!this.labAttacking
+    if(action==='tackle'||action==='slide'||action==='intercept'||action==='jockey'||action==='teamPress')return !attacking&&!this.labAttacking
     return true
   }
 
@@ -314,7 +323,7 @@ export class Controls {
       btn.style.setProperty('--angle', Math.atan2(dz,dx)+'rad')
     }
     const clear = () => {
-      if (action === 'sprint' || action === 'shield' || action === 'brake' || action === 'fine' || action === 'jockey') this.holds.delete(action)
+      if (action === 'sprint' || action === 'shield' || action === 'brake' || action === 'fine' || action === 'jockey' || action === 'teamPress') this.holds.delete(action)
       if (captured === this.aimPointer) {
         this.aimPointer = undefined
         this.aiming = axis(0,0)
@@ -332,6 +341,7 @@ export class Controls {
     }
     this.releases.push(cancel)
     this.releaseRight.push(cancel)
+    if(btn===this.buttons[1])this.cancelPassSlot=()=>{if(captured!==undefined)cancel()}
     btn.onpointerdown = ev => {
       ev.preventDefault()
       if (captured !== undefined) return
@@ -344,7 +354,7 @@ export class Controls {
       btn.setPointerCapture(captured)
       btn.classList.add('pressed')
       if(action==='fine')this.taps.fineTap=true
-      if (action === 'sprint' || action === 'shield' || action === 'brake' || action === 'fine' || action === 'jockey') this.holds.add(action)
+      if (action === 'sprint' || action === 'shield' || action === 'brake' || action === 'fine' || action === 'jockey' || action === 'teamPress') this.holds.add(action)
       else if (action === 'pass' || action === 'shoot'||action==='cross') {
         this.aimPointer = captured
         x = ev.clientX
@@ -355,7 +365,7 @@ export class Controls {
           this.taps[request]=true
           if(request==='slide')this.taps.dualSlide=true
         }
-      } else if(this.actionLegal(action,attackAtDown))this.taps[action] = true
+      } else if(action!=='call'&&this.actionLegal(action,attackAtDown))this.taps[action] = true
     }
     btn.onpointermove = ev=>{
       if(this.fineEnabled&&ev.pointerId===captured&&(action==='sprint'||action==='fine')){
@@ -378,6 +388,7 @@ export class Controls {
         this.taps.aimX = this.aiming.x
         this.taps.aimZ = this.aiming.z
       }
+      if(action==='call'&&epochAtDown===this.phaseEpoch&&this.actionLegal(action,attackAtDown))this.taps.call=true
       clear()
     }
     btn.onlostpointercapture = btn.onpointercancel = ev => {
@@ -392,11 +403,15 @@ export class Controls {
     this.mode = mode
     this.buttons.forEach((btn, i) => {
       if (btn.classList.contains('pressed')) return
-      const action = this.joystickSprint&&layouts[mode][i]==='sprint'?null:layouts[mode][i]
+      const cityPass=this.collective&&mode==='dual-attack'&&i===1
+      const action=cityPass&&this.cityAlly?'call':this.joystickSprint&&layouts[mode][i]==='sprint'?null:layouts[mode][i]
+      btn.disabled=cityPass&&!this.dualOwner&&!this.cityAlly
       btn.hidden = !action
       if (!action) { delete btn.dataset.act; return }
       btn.dataset.act = action
       btn.querySelector('span')!.textContent = mode==='city-defend'&&action==='jockey'?'Frein':labels[action]
+      if(cityPass)btn.setAttribute('aria-label',action==='call'?'Appel de balle':'Passe')
+      else btn.removeAttribute('aria-label')
     })
   }
 
@@ -468,6 +483,7 @@ export class Controls {
       shield, brake,
       ...(this.fineEnabled&&{fine,jockey:this.holds.has('jockey') || this.keys.has('KeyG')}),
       ...this.taps,
+      ...(this.collective&&!this.labAttacking&&{teamPress:this.holds.has('teamPress')||this.keys.has('KeyQ')}),
     }
     if(this.dualSettings&&(this.move.x!==0||this.move.z!==0)){
       const pace=movementPace(Math.hypot(this.move.x,this.move.z),this.dualSettings.curve/100,this.outerBlend)
@@ -484,7 +500,7 @@ export class Controls {
       tech.clearEdges()
     }
     if(this.dualActive()){
-      if(this.labAttacking){input.jockey=input.dualSlide=input.tackle=input.slide=input.intercept=input.brake=input.shield=undefined;if(!this.collective||this.dualOwner)input.call=undefined}
+      if(this.labAttacking){input.jockey=input.dualSlide=input.tackle=input.slide=input.intercept=input.brake=input.shield=undefined;if(!this.collective||!this.cityAlly)input.call=undefined;if(this.collective&&!this.dualOwner)input.pass=undefined}
       else {input.shield=input.cross=input.pass=input.shoot=input.call=undefined}
     }
     this.taps = {}
