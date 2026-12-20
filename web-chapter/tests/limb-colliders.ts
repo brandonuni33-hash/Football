@@ -125,3 +125,44 @@ test('publish follows a turned, mirrored pose without reversing the toe',()=>{
     assert.ok(turned.dot(forward)>.999)
   }finally{world.free()}
 })
+for(const [part,y,z] of [['boot',.099,.082],['shin',.305,0],['thigh',.655,0]] as const) {
+ test('a moving '+part+' cannot teleport to the opposite side of the ball',()=>{
+  const {world,body,ball}=fixture(),root=actor()
+  const limbs=new LimbColliders(world,root)
+  const l=limbs.colliders.find(x=>x.part===part&&x.side===1)!
+  try {
+   body.setTranslation({x:.68,y,z},true)
+   world.propagateModifiedBodyPositionsToColliders()
+   root.position.x=.80
+   limbs.publish(true,false,false,ball,true)
+   world.step()
+   assert.ok(limbs.guards>0,'intermediate collision was found')
+   assert.ok(l.body.translation().x<body.translation().x,'limb did not tunnel')
+   const contact=ball.shape.contactShape(ball.translation(),ball.rotation(),l.shape.shape,l.body.translation(),l.body.rotation(),.2)
+   assert.ok(!contact||contact.distance>=-.006,'residual depth below 6 mm')
+  }finally{world.free()}
+ })
+}
+test('a toe turning across the ball is caught between clear endpoint poses',()=>{
+ const {world,body,ball}=fixture(),root=actor()
+ const foot=root.getObjectByName('left_foot')!
+ // Keep the collider centre fixed, leaving only the swept toe.
+ function pose(yaw:number){
+  foot.rotation.y=yaw
+  foot.position.set(-Math.sin(yaw)*.063,-.35,(1-Math.cos(yaw))*.063)
+ }
+ pose(-.85)
+ const limbs=new LimbColliders(world,root),boot=limbs.colliders.find(x=>x.part==='boot'&&x.side===1)!
+ try{
+  body.setTranslation({x:.28,y:.099,z:.063+.221},true)
+  world.propagateModifiedBodyPositionsToColliders()
+  const at=boot.body.translation(),a=ball.translation(),q=ball.rotation()
+  const endpoint=boot.shape.shape.contactShape(at,boot.body.rotation(),ball.shape,a,q,.03)
+  assert.ok(!endpoint||endpoint.distance>=0,'the start is clear')
+  pose(.85)
+  limbs.publish(true,false,false,ball,true)
+  world.step()
+  assert.ok(limbs.guards>0,'intermediate toe rotation intercepted')
+  assert.ok(new Vector3(0,0,1).applyQuaternion(boot.body.rotation()).x<.7,'toe held before the crossing')
+ }finally{world.free()}
+})

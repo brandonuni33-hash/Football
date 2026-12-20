@@ -4,6 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {astraPerformance,type AstraFrame} from './astra-performance'
+import {BALL_RADIUS} from './contact-target'
 import type {Actor} from './actors'
 
 // Uses the rig/bind asset and binding basis from performance/retarget.js,
@@ -121,7 +122,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
   o.parent!.getWorldQuaternion(inv).invert()
   o.quaternion.copy(inv).multiply(rotate).normalize()
  }
- function fitLeg(l:(typeof legs)[number],goal:Vector3){
+ function fitLeg(l:(typeof legs)[number],goal:Vector3,away?:Vector3){
    l.thigh.getWorldPosition(hips);l.shin.getWorldPosition(knee)
    axis.subVectors(goal,hips)
    const n=axis.length()
@@ -131,6 +132,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    const h=Math.sqrt(Math.max(0,l.a*l.a-a*a))
    l.srcShin.getWorldPosition(pole).sub(hips);pole.addScaledVector(axis,-pole.dot(axis))
    if(pole.lengthSq()<1e-5){pole.set(0,0,1).applyQuaternion(root.quaternion);pole.addScaledVector(axis,-pole.dot(axis))}
+   if(away){pole.addScaledVector(away,.095);pole.addScaledVector(axis,-pole.dot(axis))}
    pole.normalize();targetKnee.copy(hips).addScaledVector(axis,a).addScaledVector(pole,h)
    l.foot.getWorldQuaternion(restFoot)
    orient(l.thigh,old.subVectors(knee,hips),dir.subVectors(targetKnee,hips))
@@ -139,7 +141,20 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    l.foot.parent!.getWorldQuaternion(inv).invert()
    l.foot.quaternion.copy(inv).multiply(restFoot).normalize()
  }
- return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3,measure?:Mark,mode:Isolation='normal',impactSide?:1|-1,impactWeight=0,continuousLeather=true,locomotion?:{ik:boolean;floor:boolean}){
+ // Guard the visible calf too: the render rig and Rapier rig have
+ // different limb lengths. Compare the ball to a tapered ankle/knee
+ // segment, only in close proximity, with bounded local IK corrections.
+ const calfA=new Vector3(),calfB=new Vector3(),calfAxis=new Vector3()
+ const calfPoint=new Vector3(),calfPush=new Vector3(),calfStart=new Vector3()
+ function calfClearance(l:(typeof legs)[number],ball:Vector3){
+  l.foot.getWorldPosition(calfA);l.shin.getWorldPosition(calfB)
+  calfAxis.subVectors(calfB,calfA)
+  const t=Math.max(.04,Math.min(.96,calfPoint.subVectors(ball,calfA).dot(calfAxis)/Math.max(.0001,calfAxis.lengthSq())))
+  calfPoint.copy(calfA).addScaledVector(calfAxis,t)
+  calfPush.subVectors(calfPoint,ball)
+  return calfPush.length()-BALL_RADIUS-(.030+.014*Math.sin(t*Math.PI*.85))
+ }
+ return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3,measure?:Mark,mode:Isolation='normal',impactSide?:1|-1,impactWeight=0,continuousLeather=true,locomotion?:{ik:boolean;floor:boolean},solidCalf=false){
   const retargetAt=measure?.start()??-1
   wrap.position.copy(root.position);wrap.quaternion.copy(root.quaternion);wrap.scale.copy(root.scale)
   // World-space IK below updates only the chains it reads. Do not
@@ -235,8 +250,24 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
     }
    }
   }
+  if(solidCalf&&mode!=='no-ik'&&ball&&ball.y<.78&&wrap.position.distanceToSquared(ball)<.69){
+   const airborne=ball.y>.22
+   for(const l of legs){
+    l.foot.getWorldPosition(calfStart)
+    for(let i=0;i<(airborne?5:3);i++){
+     const depth=-calfClearance(l,ball)
+     if(depth<.003||calfPush.lengthSq()<1e-8)break
+     calfPush.y=Math.max(0,calfPush.y)
+     if(calfPush.lengthSq()<1e-8)break
+     calfPush.normalize()
+     l.foot.getWorldPosition(goal).addScaledVector(calfPush,Math.min(airborne?.048:.026,depth*(airborne?1.12:.84)))
+     goal.sub(calfStart).clampLength(0,airborne?.125:.065).add(calfStart)
+     fitLeg(l,goal,calfPush)
+    }
+   }
+  }
   measure?.end('astraShoe',solesAt)
- },shoeSeparation(ball:Vector3){
+ },legDepth(ball:Vector3){return Math.max(0,...legs.map(l=>-calfClearance(l,ball)))},shoeSeparation(ball:Vector3){
   let bound=Infinity
   for(const {foot,points} of soles){
    foot.updateWorldMatrix(true,false)

@@ -34,7 +34,7 @@ const up=new Vector3(0,1,0)
 const still=new Vector3()
 // Convex radius included gives half width .048, sole -.076 and toe .175.
 // Each is just inside the corresponding authored bootSurface control point.
-const CAPSULE_RADIUS = {shin:.043,thigh:.058} as const
+export const CAPSULE_RADIUS = {shin:.043,thigh:.058} as const
 
 /** Six solid kinematic shapes fixed to the posed joints of one actor.
  * Pose the animation at the fixed simulation tick, then publish before step.
@@ -50,6 +50,9 @@ export class LimbColliders {
   private readonly center=new Vector3()
   private readonly ballTravel=new Vector3()
   private readonly predicted=new Vector3()
+  private readonly sweepPoint=new Vector3()
+  private readonly sweepBall=new Vector3()
+  private readonly sweepRotation=new Quaternion()
   guards=0
   constructor(private readonly world:R.World, private readonly root:Object3D) {
     root.updateWorldMatrix(true,true)
@@ -90,7 +93,7 @@ export class LimbColliders {
       .setFriction(.08).setFrictionCombineRule(R.CoefficientCombineRule.Min),body)
     this.colliders.push({side,part,proximal,distal,body,shape})
   }
-  private sync(snap:boolean,sweepBoots=false,matricesReady=false,ball?:R.Collider) {
+  private sync(snap:boolean,sweepBoots=false,matricesReady=false,ball?:R.Collider,continuous=false) {
     if(ball){
       this.center.copy(ball.translation())
       this.ballTravel.copy(ball.parent()?.linvel()??still).multiplyScalar(this.world.timestep)
@@ -118,14 +121,35 @@ export class LimbColliders {
         const ballRotation=ball.rotation(),shape1=shape.shape,ballShape=ball.shape
         this.priorRotation.copy(body.rotation())
         const angle=this.priorRotation.angleTo(this.q)
-        if(angle>.19)this.q.slerp(this.priorRotation,1-.19/angle)
-        this.delta.copy(this.a).sub(current).clampLength(0,part==='boot'?.042:.036)
+        if(!continuous&&angle>.19)this.q.slerp(this.priorRotation,1-.19/angle)
+        this.delta.copy(this.a).sub(current)
+        if(!continuous)this.delta.clampLength(0,part==='boot'?.042:.036)
         this.a.copy(current).add(this.delta)
         if(this.delta.lengthSq()>.000004){
           const hit=shape1.castShape(current,body.rotation(),this.delta,ballShape,this.center,ballRotation,this.ballTravel,.001,1,false)
           if(hit&&hit.time_of_impact>0&&hit.time_of_impact<.998){
             this.a.copy(current).addScaledVector(this.delta,Math.max(0,hit.time_of_impact-.025))
             this.guards++
+          }
+        }
+        // A kinematic boot's intermediate orientation can clip the shell
+        // even when both endpoint positions are clear. Probe only larger
+        // rotations near the ball, in addition to the linear Rapier cast.
+        if(continuous&&angle>.20){
+          const slices=Math.min(8,Math.ceil(angle/.20))
+          for(let i=1;i<=slices;i++){
+            const t=i/slices
+            this.sweepPoint.copy(current).lerp(this.a,t)
+            this.sweepBall.copy(this.center).addScaledVector(this.ballTravel,t)
+            this.sweepRotation.copy(this.priorRotation).slerp(this.q,t)
+            const overlap=ballShape.contactShape(this.sweepBall,ballRotation,shape1,this.sweepPoint,this.sweepRotation,0)
+            if(overlap&&overlap.distance<0){
+              const free=(i-1)/slices
+              this.a.copy(this.sweepPoint.copy(current).lerp(this.a,free))
+              this.q.slerp(this.priorRotation,1-free)
+              this.guards++
+              break
+            }
           }
         }
         // Translation casts keep initial orientation. Recheck the *new*
@@ -151,11 +175,11 @@ export class LimbColliders {
   /** Teleport the collider with its actor rather than imparting swept velocity. */
   reset() { this.guards=0;this.sync(true) }
   /** Publish the latest posed transforms as position-based kinematic targets. */
-  publish(passive=false,sweepBoots=false,matricesReady=false,ball?:R.Collider) {
+  publish(passive=false,sweepBoots=false,matricesReady=false,ball?:R.Collider,continuous=false) {
     // The lab sizes deliberate impulses separately from the contact animation.
     // In passive mode we still register a solid obstacle at every physics tick
     // without treating the IK pose placement as an uncontrolled kicking speed.
-    this.sync(passive,sweepBoots,matricesReady,ball)
+    this.sync(passive,sweepBoots,matricesReady,ball,continuous)
   }
   /** Geometry of the posed canonical shoe, with a precise comparison to the
    * same shape registered in Rapier. A continuous translational cast covers
