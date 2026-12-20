@@ -1,3 +1,4 @@
+import {canLetBallRoll} from './stride-roll-window'
 import {groundTouchPace} from './ground-touch-dose'
 import {LocomotionEngine,locomotionDefaults} from './locomotion-engine'
 import {ReferenceLocomotion} from './locomotion-reference'
@@ -90,6 +91,7 @@ const latestAstra=newYanis&&!['v1','v1.6','legacy'].includes(params.get('yanis')
 const plantGuard=params.get('yanis')!=='v1.5'&&params.get('guard')!=='off'
 const firstAppui=params.get('appui')!=='avant'
  const liveCut=params.get('crochet')==='appui'
+const quietRoll=params.get('roulement')==='libre'
 const adaptive=params.get('dribble')!=='v6'
 const cadenceUpdate=adaptive&&params.get('appuis')!=='v1'
 const bodyMode=cadenceUpdate&&params.get('body')!=='v1.1'
@@ -1204,7 +1206,17 @@ function tick(input:Input){
    Math.abs(arcRate)<.38&&dot>.82&&forward>.13&&forward<.46&&dist<.50&&
    speedBall>.31&&opening>-.08&&time-settledAt<.235
   const nearCut=cutPending&&!collect&&!stopping&&dist>.17&&dist<.43&&forward>-.19&&lateral*preferred<.32&&speedBall<1.12
-  if(nearCut||!rollSettling&&!strideQuiet&&(resumeTouch||guideTouch||walkingRecovery||walkReady&&(walkTouch||(keep?keepTouch:microTurn?arcTouch:tightAssist>0?tightTouch:(delicate&&!collect?shortTouch:acceptable))))){
+  // A leg should not wind up merely because it can reach the ball again.
+  // Read the thumb and the physical roll, not a timer that blocks a cut.
+  const rollFreely=quietRoll&&slowContact&&!foundationCarry&&priorCarry?.exitDir&&!priorCarry.pivot&&!priorCarry.action&&
+   !cutPending&&!newSideIntent&&!microTurn&&!sideChange&&!stopping&&!collect&&!resumeTouch&&!shielding&&
+   !trainingDuel&&!receiveMode&&!input.sprint&&!input.brake&&
+   ball.y<.168&&v<1.88&&desiredSpeed<2.10&&handover==='player'&&
+   lastThumbDot>.97&&priorCarry.exitDir.x*ux+priorCarry.exitDir.z*uz>.94&&
+   canLetBallRoll(dist,along,dx*uz-dz*ux,speedBall,(ball.vx*ux+ball.vz*uz)/Math.max(.001,speedBall),
+    (ball.vx-p.vx)*ux+(ball.vz-p.vz)*uz,
+    (ball.vx-p.vx)*uz-(ball.vz-p.vz)*ux,time-priorCarry.time,decel,rawLength)
+  if(nearCut||!rollFreely&&!rollSettling&&!strideQuiet&&(resumeTouch||guideTouch||walkingRecovery||walkReady&&(walkTouch||(keep?keepTouch:microTurn?arcTouch:tightAssist>0?tightTouch:(delicate&&!collect?shortTouch:acceptable))))){
    const cut=ux*Math.cos(rootYaw)-uz*Math.sin(rootYaw)
    // Reach across the body only if the ball is close to the preferred boot.
    const weak=lateral*preferred<-.125 || (!sideChange&&Math.abs(lateral)<.12 && cut*preferred<-.68)
