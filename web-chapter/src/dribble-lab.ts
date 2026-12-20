@@ -1,3 +1,4 @@
+import {groundTouchPace} from './ground-touch-dose'
 import {LocomotionEngine,locomotionDefaults} from './locomotion-engine'
 import {ReferenceLocomotion} from './locomotion-reference'
 import {installLocomotionPanel} from './locomotion-panel'
@@ -115,6 +116,8 @@ const shoulderFeint=new ShoulderFeint()
 const feintSteps=new AstraFeintSteps()
 const sweptLimbs=params.get('collisions')!=='avant'
 const sideZones=params.get('surfaces')!=='avant'
+const touchExperiment=params.get('touche')
+const touchExtra=touchExperiment==='franche'?.47:touchExperiment==='longue'?.64:0
 const contactV2=!locomotionLab&&params.get('contact-v2')!=='avant'
 const slowContact=!locomotionLab&&sideZones&&params.get('contact-lent')!=='origine'
 const dominantPocket=params.get('pied-fort')!=='avant'
@@ -1517,6 +1520,16 @@ function tick(input:Input){
      if(strideTrace.extended)strideCount++
     }
     if(!replay&&masteryHud)refreshReplay()
+   }
+   if(touchExtra&&!ticket&&!plan.strike&&!plan.defense&&!reception&&!input.sprint&&!input.brake&&
+    !plan.resume&&!shielding&&!freeBody&&exitUntil<=time&&handover==='player'&&
+    plan.surface!=='sole'&&ball.y<.168&&v<1.53&&desiredSpeed<1.78&&rawLength>secureDead){
+    const pace=Math.hypot(tvx,tvz)
+    if(pace>.1){
+     const result=groundTouchPace(tvx,tvz,dx,dz,p.vx,p.vz,ux,uz,decel,touchExtra)
+     const scale=result/pace
+     tvx*=scale;tvz*=scale
+    }
    }
    const mass=body.mass()
    const dvx=tvx-ball.vx,dvz=tvz-ball.vz
