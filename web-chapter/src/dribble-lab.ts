@@ -437,7 +437,7 @@ let visualSpeed=0,speedFX=0,sprintFrame=false,latestSpeed=0,previousFx=-1
 const groundFlow=document.querySelector<HTMLElement>('#ground-flow')
 let cueUntil=0,cueBeat=-1,cueX=0,cueZ=0,cueMag=0,cueUX=0,cueUZ=0,exitUntil=0,boostUntil=0,fineExits=0
 let firstFineSupport:Side|0=0
-let slowTurnX=0,slowTurnZ=0,slowTurnRate=0
+let slowTurnX=0,slowTurnZ=0,slowTurnRate=0,slowSpinTicks=0
 let closeThumbX=0,closeThumbZ=0,fullTurnUntil=0,sideIntentUntil=0,closePivotUntil=0
 const center=new T.Vector3(),pad=new T.Vector3(),normal=new T.Vector3(),offset=new T.Vector3()
 const focus=new T.Vector3(),eye=new T.Vector3()
@@ -455,7 +455,7 @@ function reset(){
  stamina=1
  buttonFeints=techCode=techCombo=techCount=0;defenseInUse=false
  queuedFeint=0;queuedUntil=0;feintSteps.reset()
- closeThumbX=closeThumbZ=fullTurnUntil=sideIntentUntil=closePivotUntil=slowTurnX=slowTurnZ=slowTurnRate=0
+ closeThumbX=closeThumbZ=fullTurnUntil=sideIntentUntil=closePivotUntil=slowTurnX=slowTurnZ=slowTurnRate=slowSpinTicks=0
  astraFrame=undefined;astraBeat=0;astraFeintAt=-2;astraPhaseBefore=0;astraSkin?.reset()
  shielding=false;shieldTime=messageUntil=0;viewDistance=0;hudGap=0;lead.set(0,0,0)
  defense.reset();flight=null;rollSpin=0;labAction=null;gripNow=0;airMemoSerial=-1
@@ -740,9 +740,12 @@ function tick(input:Input){
   let rate=0
   if(slowTurnX||slowTurnZ)rate=clamp(Math.atan2(ux*slowTurnZ-uz*slowTurnX,ux*slowTurnX+uz*slowTurnZ)/step,-9,9)
   slowTurnRate=T.MathUtils.damp(slowTurnRate,rate,26,step)
+  // A maintained spin needs the existing pivot-on-appuis sequence. A single
+  // hard change of direction is still a cut, not a spin.
+  slowSpinTicks=Math.abs(rate)>3.8?Math.min(6,slowSpinTicks+1):Math.max(0,slowSpinTicks-2)
   slowTurnX=ux;slowTurnZ=uz
- }else slowTurnX=slowTurnZ=slowTurnRate=0
- const slowTurnSignal=Math.abs(slowTurnRate)>.70?Math.sign(slowTurnRate):0
+ }else slowTurnX=slowTurnZ=slowTurnRate=slowSpinTicks=0
+ const slowTurnSignal=slowSpinTicks<4&&Math.abs(slowTurnRate)>.70?Math.sign(slowTurnRate):0
  const technical=!noGather&&!!profile?.active&&!input.sprint&&gap<.74&&(profile.fineRequested||profile.fine>.20||profile.gait.weight>.32)
  const delicate=technical&&(desiredSpeed<1.6||finesse>.38)
  const pathX=ballSpeed>.55?ball.vx/ballSpeed:p.fx,pathZ=ballSpeed>.55?ball.vz/ballSpeed:p.fz
@@ -1156,7 +1159,7 @@ function tick(input:Input){
    (opening<.14||dist<.34)&&time-settledAt>=.20
   const guideTouch=cutRequest||coupled>.45&&freshCut&&(!microTurn||Math.abs(arcRate)>3.4)&&time-settledAt>=.166&&dist>.17&&dist<.47&&
    (forward>-.23||dist<.34&&Math.abs(lateral)>.12)&&lateral*arcSide<.32&&speedBall<.9
-  const strongWalkContact=slowContact&&!foundationCarry&&handover==='player'&&!shielding&&!collect&&!resume&&!stopping&&
+  const strongWalkContact=slowContact&&slowSpinTicks<4&&!foundationCarry&&handover==='player'&&!shielding&&!collect&&!resume&&!stopping&&
    !input.sprint&&!input.brake&&rawLength>secureDead&&rawLength<=.36&&v<1.10&&
    ball.y<.166&&dist<.51&&forward>-.13
   const previousExit=priorCarry?.exitDir

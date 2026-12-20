@@ -10,7 +10,8 @@ de rotation du joystick aide à choisir l’intérieur ou l’extérieur avant q
 le bassin ne se réoriente. La décision est verrouillée en début de préparation.
 L’autre pied s’ancre ; aucun contact intentionnel n’est résolu tant qu’il
 n’est pas l’appui signalé par le solveur. Les marges de contact existantes,
-les collisions passives et le roulement indépendant ne changent pas.
+les collisions passives et le roulement indépendant ne changent pas. Les
+rotations entretenues très rapides repassent par la séquence de pivot existante.
 
 Le sprint, le Toucher fin, les frappes, les réceptions, les ateliers défensifs
 et les variantes expérimentales du moteur de contact ne sont pas inclus dans
@@ -19,6 +20,7 @@ ce correctif.
 ```sh
 npm run build
 node tests/slow-contact-browser.mjs
+node tests/lab-iphone-close-turns.mjs
 node --import tsx --test tests/locomotion-engine.ts
 node tests/locomotion-browser.mjs
 ```
