@@ -56,7 +56,7 @@ export class SupportLeg {
   const running= moving>(adaptive?.weight?.045:.14)
   this.support=false
   const stationary=!running&&gesture<.25
-  const grounded=!!input.ball&&(stationary||((running&&t<stance)&&gesture<.56))
+  const grounded=(!!input.ball||!!input.locomotionGround)&&(stationary||((running&&t<stance)&&gesture<.56))
   let pin=stationary?1:1-smoothstep(t,stance*.60,stance)
   const support=input.training&&input.contact&&input.contact.side!==side&&(input.contact.pocket||input.contact.microTurn||input.contact.pivot||input.contact.surface==='inside'||input.contact.surface==='sole'||!!input.contact.cut)
   if(support){
@@ -323,5 +323,6 @@ export class SupportLeg {
   this.world.copy(target).applyMatrix4(model.matrixWorld)
   this.solvedYaw.setFromRotationMatrix(model.matrixWorld).multiply(footQ)
  }
+ authored(){this.reset();this.foot.getWorldPosition(this.world)}
  reset(){this.locked=this.planted=this.support=false}
 }

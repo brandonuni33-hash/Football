@@ -163,3 +163,26 @@
 .movement-validation #ground-flow{bottom:var(--validation-rail,100px)}
 #mastery-feedback{display:block;color:#b9d1da;font-size:.67rem;margin-top:.18rem}
 #contact-lab-panel #mastery-mode{max-width:62%}
+
+.locomotion-lab .toolbar > :not(:is(#locomotion-switch,#camera,#quality,#reset,#loco-config)){display:none}
+.locomotion-lab .telemetry,.locomotion-lab #lab-pad :is(.stp-buttons,.stp-technical),.locomotion-lab #lab-pad .stp-keys span:nth-child(n+3){display:none}
+.locomotion-lab #lab-pad .stp-stick::after{display:none}
+#locomotion-switch{border-color:#ffcb49;color:#ffe29a}
+#locomotion-panel,#loco-diagnostics{position:fixed;z-index:24;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 60px);width:min(310px,calc(100vw - 24px));border-radius:12px;border:1px solid #536078;background:#192130f5;color:#fff4e2;font:600 13px Barlow,system-ui}
+#locomotion-panel[hidden],#loco-diagnostics[hidden]{display:none}
+#locomotion-panel{display:flex;flex-direction:column;max-height:calc(100dvh - 92px - env(safe-area-inset-bottom))}
+#locomotion-panel .loco-panel-head{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:#282f40;border-radius:12px 12px 0 0}
+#locomotion-panel :is(button,select){min-height:38px;border:1px solid #667891;background:#232f43;color:#fff4df;border-radius:7px;padding:4px 8px;font:inherit;touch-action:manipulation}
+#locomotion-panel .loco-scroll{padding:7px 10px 10px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#locomotion-panel :is(label,summary,details){touch-action:pan-y}
+#locomotion-panel .loco-mode{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+#loco-sliders[inert]{opacity:.47}
+.loco-slider{display:grid;grid-template-columns:1.04fr 1fr 5.2em;align-items:center;gap:6px;min-height:34px;border-top:1px solid #65728a44}
+.loco-slider input{width:100%;margin:0;accent-color:#ffc565;touch-action:none}
+.loco-slider output{text-align:right;font-variant-numeric:tabular-nums}
+.loco-check{display:flex;align-items:center;gap:8px;min-height:36px}
+#locomotion-panel summary{cursor:pointer;min-height:36px;padding:10px 0}
+#loco-diagnostics{z-index:6;left:max(12px,env(safe-area-inset-left));right:auto;top:calc(env(safe-area-inset-top) + 61px);width:max-content;max-width:calc(100vw - 24px);font-size:11px;white-space:pre-line;pointer-events:none;padding:7px 9px}
+@media (max-width:600px){.locomotion-lab .toolbar button{min-height:36px}.locomotion-lab #tip{max-width:55%}#locomotion-panel{top:calc(env(safe-area-inset-top) + 101px);max-height:calc(100dvh - 135px - env(safe-area-inset-bottom))}#loco-diagnostics{top:calc(env(safe-area-inset-top) + 101px)}}
+@media (max-height:500px) and (min-aspect-ratio:3/2){.locomotion-lab #tip{left:auto;right:10px;transform:none;width:auto;max-width:46%}}
+.locomotion-lab:has(#locomotion-panel:not([hidden])) #tip{display:none}

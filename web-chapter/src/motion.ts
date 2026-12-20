@@ -22,9 +22,9 @@ const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
 export type LabPose={kind:'slide'|'header'|'chest'|'head'|'knee';weight:number;side?:1|-1}
-export type MotionInput={workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,keepFootLane?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
+export type MotionInput={locomotionGround?:boolean,workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,keepFootLane?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
 import type {FineAccent} from './fine-phrasing'
-export type Frame={continuousCarry?:boolean;restartCycle?:boolean;fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,keepFootLane?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,player:Player,ball:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type Frame={continuousCarry?:boolean;restartCycle?:boolean;fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,keepFootLane?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,locomotion?:{ownHeading?:boolean;procedural:boolean;ik:boolean},player:Player,ball?:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -80,7 +80,9 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   previous=velocity
   const pivot=Math.abs(turn)>1.65&&velocity>1.1
   const strike=request==='shoot'||request==='pass'
-  if(p){
+  if(frame?.locomotion?.ownHeading){
+   yawRate=turn/Math.max(.008,dt);root.rotation.y=desired
+  }else if(p){
    // A reversal takes several planted steps. A strike has a shorter alignment window.
    const cap=strike?16:pivot?10.4:8.6
    if(Math.abs(turn)>2.94&&Math.abs(yawRate)>2)turn=Math.sign(yawRate)*Math.abs(turn)
@@ -187,6 +189,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   model.updateWorldMatrix(true,false)
   info.inverse.copy(model.matrixWorld).invert()
   info.ball=frame?.ball
+  info.locomotionGround=!!frame?.locomotion
   info.forward=forward
   info.mirror=mirror
   info.boot=p?.boot
@@ -355,6 +358,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   focus=damp(focus,gaze,7,dt)
   bank=damp(bank,-mirror*yawRate*running*.018,11,dt)
   drive=damp(drive,clamp(accel*.009,-.15,.12),10,dt)
+  if(frame?.locomotion?.procedural!==false){
   spine.rotateX(drive);spine.rotateZ(bank)
   chest.rotateY(clamp(turn*mirror*.17,-.27,.27));chest.rotateZ(bank*.34)
   neck.rotateY(focus*.52+Math.sin(elapsed*1.72)*.052)
@@ -374,6 +378,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
    arms[i].rotateZ(Math.sin(elapsed*3.47+index+i*1.87)*.043+bank*.35)
    arms[i].rotateX(Math.cos(elapsed*2.67+i*2.42)*.05)
   }
+  }
   if(frame?.training&&frame.contact){
    const prefix=frame.contact.side===1?'left_':'right_'
    for(const name of ['forefoot','toe']){
@@ -382,7 +387,10 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
    }
   }
   const detail=index===0||frame?.quality!==0
-  for(const leg of legs)leg.solve(phase,support,walking,state==='move'?request:state,age,gesture,info,detail)
+  for(const leg of legs){
+   if(frame?.locomotion?.ik===false)leg.authored()
+   else leg.solve(phase,support,walking,state==='move'?request:state,age,gesture,info,detail)
+  }
  }
  return {update,legs,gaitPhase:()=>phase,dispose(){mixer.stopAllAction();mixer.uncacheRoot(model)}}
 }

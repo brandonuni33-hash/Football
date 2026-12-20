@@ -1,3 +1,6 @@
+import {LocomotionEngine,locomotionDefaults} from './locomotion-engine'
+import {ReferenceLocomotion} from './locomotion-reference'
+import {installLocomotionPanel} from './locomotion-panel'
 import {strideRelease} from './stride-pocket'
 import {masteryTouch,masteryBlend,masteryApproach,type MasteryMode,type GroundPoint} from './ball-mastery'
 import {ContinuityBlend} from './movement-continuity'
@@ -24,7 +27,7 @@ import {BodySteering} from './body-steering'
 import {CloseStep} from './close-step'
 import type {AstraFrame} from './astra-performance'
 import {bindAstra,loadAstraSkin} from './astra-skin'
-import {LimbColliders,configureLimbCollisionGroups} from './limb-colliders'
+import type {LimbColliders} from './limb-colliders'
 import {createLabBallMaterial} from './lab-ball-surface'
 import {LabPacing,driveLabSteps} from './lab-pacing'
 import {LabProfiler,attachProfiler,type Isolation} from './lab-profiler'
@@ -32,7 +35,7 @@ import {poseBuffer} from './pose-buffer'
 import {Shoulder} from './shoulder'
 import {Duel} from './duel'
 import * as T from 'three'
-import R from '@dimforge/rapier3d-compat'
+import type R from '@dimforge/rapier3d-compat'
 import {createActor,loadActors} from './actors'
 import {buildCity} from './city'
 import {Controls,LAB_STICK_TRAVEL,type LabControlsMode} from './controls'
@@ -44,13 +47,20 @@ const step=1/60, {clamp,smoothstep}=T.MathUtils
 const $=(id:string)=>document.getElementById(id)!
 const canvas=$('lab-world') as HTMLCanvasElement
 const params=new URLSearchParams(location.search)
-const masteryLab=params.has('maitrise')
+const locomotionLab=params.get('locomotion-lab')==='1'
+let locomotionCandidate=params.get('version')!=='origine'
+const locomotionEngine=new LocomotionEngine(),locomotionOriginal=new ReferenceLocomotion()
+const locomotionSettings={...locomotionDefaults}
+const locoVisuals={ownHeading:true,procedural:true,ik:true},locoSkin={ik:true,floor:true}
+const locoInput:Input={x:0,z:0}
+let locoOutput:HTMLOutputElement|undefined,locoDiag=false,locoEvent=-1,locoPending=-1,locoLatency=-1,locoFps=0,locoFrameMs=0
+const masteryLab=!locomotionLab&&params.has('maitrise')
 const masteryParam=params.get('maitrise')
 const stridePocket=masteryParam==='foulee'
 const masteryMode:MasteryMode=stridePocket?'options':masteryParam==='options'||masteryParam==='directe'?masteryParam:'reference'
 let strideTrace:ReturnType<typeof strideRelease>|undefined
 let strideCount=0
-const validation=masteryLab||params.has('mouvement')
+const validation=masteryLab||!locomotionLab&&params.has('mouvement')
 const continuous=masteryLab||params.get('mouvement')==='1'
 let masteryLast:ReturnType<typeof masteryTouch>|undefined
 let masteryTouches=0,stagedNoBall=false
@@ -58,7 +68,7 @@ let trackedMotion:{id:ReplayId;foot:Side;velocity:GroundPoint[]}|undefined
 let referenceMotion:readonly GroundPoint[]|undefined
 let masteryHud:HTMLElement|undefined
 
-const compareContacts=validation||params.has('contact-fondation')
+const compareContacts=validation||!locomotionLab&&params.has('contact-fondation')
 const foundation=validation?params.get('mouvement')!=='origine':params.get('contact-fondation')==='1'
 const continuingBody=new ContinuityBlend()
 const supportPlanner=new SupportPlanner(),touchPlanner=new TouchPlanner(),contactResolver=new ContactResolver(),contactJournal=new ContactJournal()
@@ -1611,15 +1621,78 @@ const realtimeTrace=params.has('trace')&&practice?[] as Array<{at:number;yaw:num
 const previousBall=new T.Vector3(),lead=new T.Vector3()
 let ballReady=false,hudGap=0
 const profileNeutral:Input={x:0,z:0}
+// Locomotion Lab. Both profiles share the rig/camera/render loop; neither
+// starts Rapier, schedules touches, or reads the position of a ball.
+function resetLocomotion(){
+ locomotionEngine.reset();locomotionOriginal.reset()
+ time=0;latestSpeed=visualSpeed=speedFX=viewDistance=0;sprintFrame=false
+ locoEvent=locoPending=locoLatency=-1;controls.reset();astraFrame=undefined;astraSkin?.reset()
+ Object.assign(player,{x:-9,z:0,vx:0,vz:0,fx:1,fz:0})
+ actor.root.position.set(player.x,0,player.z)
+ locoVisuals.ownHeading=locomotionCandidate
+ actor.update(step,0,'idle',0,0,{player,snap:true,restartCycle:true,locomotion:locoVisuals,quality:2})
+ actor.root.updateMatrixWorld(true)
+ focus.set(player.x,.75,player.z);lead.set(0,0,0);hudGap=0
+ poses.forEach(p=>p.save())
+ render(1)
+}
+function tickLocomotion(input:Input){
+ time+=step
+ const p=player,ox=p.vx,oz=p.vz
+ if(locomotionCandidate)locomotionEngine.tick(p,input,locomotionSettings)
+ else locomotionOriginal.tick(p,input,tuning,input.analogMovement?controls.readPaceProfile():undefined)
+ const state=locomotionCandidate?locomotionEngine:locomotionOriginal
+ latestSpeed=state.speed;sprintFrame=state.speed>4.06
+ if(locoDiag){
+  const at=controls.movementEventAt()
+  if(at!==locoEvent){
+   locoEvent=at
+   locoPending=at>=0?at:-1
+  }
+  if(locoPending>=0){
+   const dvx=p.vx-ox,dvz=p.vz-oz,len=Math.hypot(input.x,input.z)
+   const responds=len>.015?(dvx*input.x+dvz*input.z)/len>.012:Math.hypot(p.vx,p.vz)<Math.hypot(ox,oz)-.012
+   const age=performance.now()-locoPending
+   if(responds||age>400){locoPending=-1;if(responds&&age>=0&&age<=400)locoLatency=age}
+  }
+ }
+ actor.root.position.set(p.x,0,p.z)
+ astraPhaseBefore=actor.gaitPhase?.()??0
+ actor.update(step,state.speed,state.speed>.035?'run':'idle',0,0,{player:p,snap:false,locomotion:locoVisuals,quality:2})
+ const gait=actor.gaitPhase?.()??0
+ astraFrame=latestAstra&&state.speed>.28?
+  {key:sprintFrame?'run':'runFree',at:gait,weight:smoothstep(state.speed,.28,.96)*.74}:undefined
+}
+function initLocomotion(){
+ document.body.classList.add('locomotion-lab')
+ $('lab-subtitle').textContent='LOCOMOTION LAB'
+ $('tip').textContent='Dose le joystick gauche. Fin de course : sprint. Compare A et B dans Réglages.'
+ const panel=installLocomotionPanel({settings:locomotionSettings,visuals:locoVisuals,skin:locoSkin,
+  variant:()=>locomotionCandidate,change:(value)=>{
+   if(locomotionCandidate===value)return
+   locomotionCandidate=value;resetLocomotion()
+  },diagnostics:(on)=>{locoDiag=on;locoEvent=controls.movementEventAt();locoPending=locoLatency=-1},resetPose:()=>{
+   // Foot-lock state resets when switching a correction; position and control do not.
+   actor.update(0,latestSpeed,latestSpeed>.035?'run':'idle',0,0,{player,snap:true,locomotion:locoVisuals,quality:2})
+   poses.forEach(p=>p.save())
+  }})
+ locoOutput=panel.output
+ if(params.get('diag')==='1')panel.setDiag(true)
+ $('reset').onclick=resetLocomotion
+ resetLocomotion()
+}
 function render(dt:number,alpha=1){
- const p=actor.root.position
- ballMesh.visible=!stagedNoBall;shadows[1].visible=!stagedNoBall
- ballMesh.position.set(ball.x,ball.y,ball.z).lerp(previous,1-alpha)
- if(stagedNoBall)center.set(p.x,radius,p.z);else center.copy(ballMesh.position)
+ const p=actor.root.position,withoutBall=stagedNoBall||locomotionLab
+ ballMesh.visible=!withoutBall;shadows[1].visible=!withoutBall
+ if(locomotionLab)center.set(p.x,radius,p.z)
+ else {
+  ballMesh.position.set(ball.x,ball.y,ball.z).lerp(previous,1-alpha)
+  if(stagedNoBall)center.set(p.x,radius,p.z);else center.copy(ballMesh.position)
+ }
  if(!ballReady||dt>=1){previousBall.copy(center);ballReady=true}
  const dx=center.x-previousBall.x,dz=center.z-previousBall.z
  const displacement=Math.hypot(dx,dz)
- if(displacement>.00001&&displacement<1)ballMesh.rotateOnWorldAxis(offset.set(dz,0,-dx).normalize(),displacement/radius)
+ if(!locomotionLab&&displacement>.00001&&displacement<1)ballMesh.rotateOnWorldAxis(offset.set(dz,0,-dx).normalize(),displacement/radius)
  previousBall.copy(center)
  marker.visible=trainingDuel
  if(duel)marker.position.set(duel.defender.x,.006,duel.defender.z)
@@ -1631,8 +1704,8 @@ function render(dt:number,alpha=1){
   shadows[1].material.opacity=1-above*.72
  }
  footJoints.forEach((joint,i)=>{const f=joint.getWorldPosition(renderedFeet[i]);shadows[i+2].position.set(f.x,.012,f.z);shadows[i+2].material.opacity=clamp(1-f.y*2,0,1)})
- const trackBall=ballFirst&&!receiveMode&&!stagedNoBall
- const followBall=receiveMode||!legacyBody?0:.075
+ const trackBall=ballFirst&&!receiveMode&&!withoutBall
+ const followBall=locomotionLab||receiveMode||!legacyBody?0:.075
  const targetX=trackBall?center.x+clamp(p.x-center.x,-1.7,1.7)*.15:p.x+(trainingDuel?(duel!.actor.root.position.x-p.x)*.5:0)+clamp(ball.x-p.x,-1,1)*followBall
  const targetZ=trackBall?center.z+clamp(p.z-center.z,-1.45,1.45)*.15:p.z+(trainingDuel?(duel!.actor.root.position.z-p.z)*.5:0)+clamp(ball.z-p.z,-1,1)*followBall
  const leadTime=trackBall?(detailView?.025:.075):fluidView&&!trainingDuel&&!receiveMode&&!detailView?(wide?.15:.12):0
@@ -1668,8 +1741,8 @@ function render(dt:number,alpha=1){
  if(profileMode!=='proxy'){
   if(frame&&(frame.key==='run'||frame.key==='runFree'||frame.key==='dribble')&&dt<1){
    const phase=astraPhaseBefore+(frame.at-astraPhaseBefore+1)%1*alpha
-   astraSkin?.update({...frame,at:phase%1},dt,ballFirst?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather)
-  }else astraSkin?.update(frame,dt,ballFirst?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather)
+   astraSkin?.update({...frame,at:phase%1},dt,ballFirst&&!locomotionLab?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather,locomotionLab?locoSkin:undefined)
+  }else astraSkin?.update(frame,dt,ballFirst&&!locomotionLab?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather,locomotionLab?locoSkin:undefined)
  }
  if(validation&&validationCam!=='gameplay'){
   const tx=(p.x+center.x)*.5,tz=(p.z+center.z)*.5
@@ -1699,6 +1772,17 @@ function render(dt:number,alpha=1){
   profiler?.gpuEnd();profiler?.end('webglSubmit',webglAt)
  }
  hudGap-=dt
+ if(locomotionLab){
+  if(locoDiag&&locoOutput&&hudGap<=0){
+   hudGap=.13
+   const v=locomotionCandidate?locomotionEngine:locomotionOriginal
+   const deg=(rad:number)=>Math.round(rad*180/Math.PI)
+   locoOutput.textContent=`${locomotionCandidate?'B · Candidat':'A · Origine'} · ${locoFps||'—'} i/s · ${locoFrameMs.toFixed(1)} ms/image
+Stick ${Math.round(v.raw*100)} % · ${v.target.toFixed(2)} → ${v.speed.toFixed(2)} m/s · ${v.phase}
+Directions ${deg(v.requested)}° → ${deg(v.actual)}° · Réponse ${locoLatency<0?'—':Math.round(locoLatency)+' ms'}`
+  }
+  return
+ }
  if(profileMode==='no-hud'||fluidView&&hudGap>0)return
  const hudAt=profiler?.start()??-1
  hudGap=.095
@@ -1713,7 +1797,7 @@ function render(dt:number,alpha=1){
 }
 let chest:T.Object3D
 async function start(){
- await R.init()
+ const physics=locomotionLab?undefined:Promise.all([import('@dimforge/rapier3d-compat'),import('./limb-colliders')])
  const [, , master]=await Promise.all([buildCity(scene,16,8.1,2.23,2),loadActors(true),
   params.get('skin')==='proxy'?Promise.resolve(undefined):loadAstraSkin(newYanis,latestAstra).catch(()=>latestAstra?loadAstraSkin(true):undefined)])
  setQuality('auto')
@@ -1724,6 +1808,20 @@ async function start(){
   astraSkin=bindAstra(actor,master,newYanis,native,leanFrame);canvas.dataset.actor='astra';canvas.dataset.rig=native?'stp-humanoid-v2.1':newYanis?'stp-humanoid-v1':'astra-v1'
  }
  else canvas.dataset.actor='proxy'
+ const modeButton=$('locomotion-switch')
+ modeButton.textContent=locomotionLab?'Lab de conduite':'Locomotion Lab'
+ const next=new URL(location.href)
+ if(locomotionLab){next.searchParams.delete('locomotion-lab');next.searchParams.delete('version')}
+ else{
+  // Preserve the preview-access parameter and selected skin, not the current workshop.
+  for(const key of [...next.searchParams.keys()])if(!['_vercel_share','skin','yanis'].includes(key))next.searchParams.delete(key)
+  next.searchParams.set('locomotion-lab','1')
+ }
+ modeButton.onclick=()=>location.assign(next.href)
+ if(locomotionLab){initLocomotion();$('loading').hidden=true}
+ else {
+ const [{default:R},{LimbColliders,configureLimbCollisionGroups}]=await physics!
+ await R.init()
  world=new R.World({x:0,y:-9.81,z:0});world.timestep=step;world.maxCcdSubsteps=4
  const wall=(x:number,y:number,z:number,a:number,b:number,c:number)=>{
   world.createCollider(R.ColliderDesc.cuboid(a,b,c).setTranslation(x,y,z).setRestitution(.62).setFriction(.08))
@@ -1782,6 +1880,7 @@ async function start(){
   footRange.oninput=()=>{footProfile.weakFootRating=footRating(footRange.valueAsNumber);refreshFoot()}
   footRange.onchange=()=>refreshFoot(true)
  }
+ }
  $('camera').onclick=()=>{if(trainingDuel)wide=!wide
   else if(wide)wide=false
   else if(detailView){detailView=false;wide=true}
@@ -1789,7 +1888,14 @@ async function start(){
   $('camera').textContent=wide?'Vue large':detailView?'Vue appuis':'Vue proche'}
  $('quality').onclick=()=>setQuality(quality==='auto'?'fluid':quality==='fluid'?'sharp':'auto')
  $('slow').onclick=()=>{slow=slow===1?.5:slow===.5&&bodyMode?.25:1;$('slow').textContent=slow===1?'1×':slow===.5?'0,5×':'0,25×'}
- if(practice){
+ if(practice&&locomotionLab){
+  const read=()=>{const v=locomotionCandidate?locomotionEngine:locomotionOriginal
+   return {engine:{...v},p:{...player},yaw:actor.root.rotation.y,feet:actor.feet.map(f=>[f.x,f.y,f.z]),skin:canvas.dataset.rig,latency:locoLatency,fps:locoFps,frame:locoFrameMs,candidate:locomotionCandidate,visibleBall:ballMesh.visible,physics:world!==undefined}
+  }
+  Object.assign(window,{__locomotion:{read,reset:resetLocomotion,advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tickLocomotion(input);render(step,1);return read()}}})
+  if(!params.has('temps-reel'))return
+ }
+ if(practice&&!locomotionLab){
   Object.assign(window,{__lab:{
    reset,setWorkshop,serveNew,controlOwner:(owner:boolean)=>{handover=owner?'player':null;controls.setLabContext(labAttacking,owner)},controlPhase:(attacking:boolean)=>{labAttacking=attacking;controls.setLabContext(labAttacking,handover==='player')},ballProbe:(x:number,z:number,vx:number,vz:number)=>{
     body.setTranslation({x:player.x+x,y:radius+.001,z:player.z+z},true)
@@ -1884,6 +1990,7 @@ async function start(){
  const p95=(v:number[])=>v.sort((a,b)=>a-b)[Math.max(0,Math.ceil(v.length*.95)-1)]??0
   const sampleLive=()=>{
    const at=profiler?.start()??-1
+   if(locomotionLab&&locomotionCandidate){controls.sampleLocomotion(locoInput);return locoInput}
    const result=profileMode==='no-input'?profileNeutral:controls.sample(!receiveMode)
    profiler?.end('input',at)
    return result
@@ -1903,9 +2010,10 @@ async function start(){
   const tickAt=perfDiag||candidateHalf?performance.now():0
   accum=driveLabSteps(accum,step,()=>fluidView?sampleLive():frameInput,input=>{
    frameInput=input
-   previous.set(ball.x,ball.y,ball.z)
+   if(!locomotionLab)previous.set(ball.x,ball.y,ball.z)
    for(let i=0;i<activePoses;i++)poses[i].save()
-   if(replay&&validation){if(!replayPaused)advanceReplay()}
+   if(locomotionLab)tickLocomotion(input)
+   else if(replay&&validation){if(!replayPaused)advanceReplay()}
    else if(replay){
     const fixture=contactReplays[replay] as Replay
     if(replayTick<fixture.count)tick({...replaySample(replay,replayTick++),analogMovement:!replay.startsWith('circle')&&!replay.startsWith('offset')})
@@ -1948,7 +2056,8 @@ async function start(){
    const fps=frames/elapsed, shownFps=Math.round(shown/elapsed)
    const quietHalfRate=fps>=28.8&&fps<=31.2&&halfCadenceFrames>=frames*.90&&quietHalfFrames>=frames*.85
    halfCadenceFrames=quietHalfFrames=0
-   $('fps').textContent=shownFps+' i/s'+(perfDiag?
+   if(locomotionLab){if(locoDiag){locoFps=shownFps;locoFrameMs=1000/fps}}
+   else $('fps').textContent=shownFps+' i/s'+(perfDiag?
     ` · écran ${Math.round(fps)} · étape ${p95(tickSamples).toFixed(1)} ms · rendu CPU ${p95(drawSamples).toFixed(1)} ms`:'')
    tickSamples.length=drawSamples.length=0
    profileHud?.(shownFps)

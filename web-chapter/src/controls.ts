@@ -51,6 +51,9 @@ export class Controls {
   private keys = new Set<string>()
   private taps: Partial<Input> = {}
   private move = axis(0,0)
+  private rawX=0; private rawZ=0
+  private movingAt=-1
+  movementEventAt(){return this.movingAt}
   private aiming = axis(0,0)
   private mode?: Mode
   private buttons: HTMLButtonElement[]
@@ -132,7 +135,7 @@ export class Controls {
     const code = ev.code
     if ((code==='F1'||['KeyV','KeyB','KeyH','KeyU','KeyG'].includes(code))&&!this.fineEnabled || !heldKeys.has(code) && !tapKeys[code]) return
     if (ev.type === 'keyup') {
-      this.keys.delete(code)
+      if(this.keys.delete(code)&&/^(Arrow|Key[WASD])/.test(code))this.movingAt=ev.timeStamp
       return
     }
     if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.target instanceof HTMLInputElement ||
@@ -140,6 +143,7 @@ export class Controls {
     ev.preventDefault()
     if (ev.repeat) return
     this.keys.add(code)
+    if(/^(Arrow|Key[WASD])/.test(code))this.movingAt=ev.timeStamp
     if(this.fineEnabled&&(code==='KeyR'||code==='F1'))this.taps.fineTap=true
     const tap = tapKeys[code]
     if (tap) this.taps[tap] = true
@@ -170,6 +174,9 @@ export class Controls {
          Math.abs(x)>.01?(ex-5)*len/Math.abs(x):Infinity,
          Math.abs(z)>.01?(ez-5)*len/Math.abs(z):Infinity))
       }
+      const rawGain=(this.dualSettings?.leftSensitivity??100)/100/Math.max(travel,.001)
+      const rawScale=Math.min(rawGain,1/Math.max(.001,len))
+      this.rawX=x*rawScale;this.rawZ=z*rawScale;this.movingAt=ev.timeStamp
       if(this.dualSettings){
         const m=len/travel*this.dualSettings.leftSensitivity/100,dead=this.dualSettings.leftDead/100
         const norm=m<=dead?0:Math.min(1,(m-dead)/(1-dead))/Math.max(.001,len)
@@ -180,7 +187,7 @@ export class Controls {
       }
     }
     const clear = () => {
-      this.move=axis(0,0)
+      this.move=axis(0,0);this.rawX=this.rawZ=0
       knob.style.transform=''
       root.style.transform=''
       this.leftCentreX=this.leftCentreZ=this.lastCentreX=this.lastCentreZ=0
@@ -208,7 +215,7 @@ export class Controls {
     }
     target.onpointermove=sample
     target.onpointerup=target.onpointercancel=target.onlostpointercapture=ev=>{
-      if(ev.pointerId===captured)clear()
+      if(ev.pointerId===captured){this.movingAt=ev.timeStamp;clear()}
     }
     target.oncontextmenu=()=>false
   }
@@ -392,6 +399,31 @@ export class Controls {
     else this.layout(m.players[m.owner].team === 0 ? 'support' : 'defend')
   }
 
+  private drawMovement(raw=false){
+    if(this.leftRoot&&(this.lastCentreX!==this.leftCentreX||this.lastCentreZ!==this.leftCentreZ)){
+      this.lastCentreX=this.leftCentreX;this.lastCentreZ=this.leftCentreZ
+      this.leftRoot.style.transform=`translate3d(${this.leftCentreX}px,${this.leftCentreZ}px,0)`
+    }
+    const x=raw?this.rawX:this.move.x,z=raw?this.rawZ:this.move.z
+    if(this.leftDraw&&(this.lastLeftX!==x||this.lastLeftZ!==z)){
+      this.lastLeftX=x;this.lastLeftZ=z
+      this.leftDraw.style.transform=`translate3d(${x*this.leftRadius}px,${z*this.leftRadius}px,0)`
+    }
+  }
+
+  // Read before the legacy dead zone/pace mapping so precision is applied only once.
+  sampleLocomotion(out:{x:number;z:number}){
+    this.drawMovement(true)
+    out.x=this.rawX;out.z=this.rawZ
+    if(out.x||out.z)return
+    const keys=this.keys
+    out.x=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))
+    out.z=Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'))
+    if(!out.x&&!out.z)return
+    const pace=(keys.has('ShiftLeft')||keys.has('ShiftRight')?1:.76)/Math.hypot(out.x,out.z)
+    out.x*=pace;out.z*=pace
+  }
+
   sample(allowAutoSprint=true): Input {
     const held = (k:string) => +this.keys.has(k)
     const wasd = axis(held('KeyD')-held('KeyA'),held('KeyS')-held('KeyW'))
@@ -401,14 +433,7 @@ export class Controls {
     const aim = this.aimPointer !== undefined || !separate ? this.aiming : arrows
     const tech=this.technical
     const physicalFine=tech?.update(performance.now(),this.technicalLegal(),this.dualActive()&&this.labAttacking)??false
-    if(this.leftRoot&&(this.lastCentreX!==this.leftCentreX||this.lastCentreZ!==this.leftCentreZ)){
-      this.lastCentreX=this.leftCentreX;this.lastCentreZ=this.leftCentreZ
-      this.leftRoot.style.transform=`translate3d(${this.leftCentreX}px,${this.leftCentreZ}px,0)`
-    }
-    if(this.leftDraw&&(this.lastLeftX!==this.move.x||this.lastLeftZ!==this.move.z)){
-      this.lastLeftX=this.move.x;this.lastLeftZ=this.move.z
-      this.leftDraw.style.transform=`translate3d(${this.move.x*this.leftRadius}px,${this.move.z*this.leftRadius}px,0)`
-    }
+    this.drawMovement()
     if(this.techDraw&&tech&&(this.lastTechX!==tech.x||this.lastTechZ!==tech.z)){
       this.lastTechX=tech.x;this.lastTechZ=tech.z
       this.techDraw.style.transform=`translate(${tech.x*this.rightRadius}px,${tech.z*this.rightRadius}px)`
@@ -464,7 +489,7 @@ export class Controls {
 
   reset = () => {
     this.taps = {}
-    this.keys.clear()
+    this.keys.clear();this.movingAt=-1
     this.holds.clear()
     this.defensePress?.reset();this.technical?.reset()
     this.outerSteps=0;this.autoSprint=false;this.outerBlend=0

@@ -139,7 +139,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
    l.foot.parent!.getWorldQuaternion(inv).invert()
    l.foot.quaternion.copy(inv).multiply(restFoot).normalize()
  }
- return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3,measure?:Mark,mode:Isolation='normal',impactSide?:1|-1,impactWeight=0,continuousLeather=true){
+ return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3,measure?:Mark,mode:Isolation='normal',impactSide?:1|-1,impactWeight=0,continuousLeather=true,locomotion?:{ik:boolean;floor:boolean}){
   const retargetAt=measure?.start()??-1
   wrap.position.copy(root.position);wrap.quaternion.copy(root.quaternion);wrap.scale.copy(root.scale)
   // World-space IK below updates only the chains it reads. Do not
@@ -155,7 +155,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
   const ikAt=measure?.start()??-1
   // Bring the visible ankle to the physical Lab ankle. Preserve the target's
   // native thigh/shin lengths and boot rotation, even in a short held pivot.
-  if(mode!=='no-ik')for(const l of legs){
+  if(mode!=='no-ik'&&locomotion?.ik!==false)for(const l of legs){
    l.srcFoot.getWorldPosition(goal)
    fitLeg(l,goal)
   }
@@ -171,7 +171,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
   if(dt>0&&mode!=='no-anim')performance?.apply(frame,dt)
   measure?.end('astraAnimation',animAt)
   const solesAt=measure?.start()??-1
-  if(mode==='no-soles')return
+  if(mode==='no-soles'||locomotion?.floor===false)return
   let floor=.002
   for(const {foot,points} of soles){
    foot.updateWorldMatrix(true,false)
