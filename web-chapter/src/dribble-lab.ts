@@ -94,6 +94,8 @@ const plantGuard=params.get('yanis')!=='v1.5'&&params.get('guard')!=='off'
 const firstAppui=params.get('appui')!=='avant'
  const liveCut=params.get('crochet')==='appui'
 const walkBetween=params.get('roulement')==='deux-appuis'
+const corridorView=twoStepView&&params.has('couloir')
+const corridorOn=params.get('couloir')==='candidat'
 const walkComparison=twoStepView&&params.has('intention')
 const walkFirst=params.get('intention')==='complet'
 const quietRoll=walkBetween||params.get('roulement')==='libre'
@@ -233,7 +235,7 @@ function initContactControls(){
  const named=(params.get('replay')??(twoStepView?'deux-pas-45':null)) as ReplayId
  if(Object.hasOwn(contactReplays,named))selector.value=named
  if(validation){
-  $('validation-mode').textContent=masteryLab?'MAÎTRISE · LAB':twoStepView?(walkComparison?(walkFirst?'B · Marche et touche utile':'A · Version précédente'):footComparison?(carryPose?'B · Appuis stabilisés':'A · Appuis précédents'):(walkBetween?'B · Touches espacées':'A · Roulement libre')):continuous?'B · Mouvement continu':foundation?'A · Contact V1':'Origine · Lab'
+  $('validation-mode').textContent=masteryLab?'MAÎTRISE · LAB':twoStepView?(corridorView?(corridorOn?'B · Poussée et appuis':'A · Version précédente'):walkComparison?(walkFirst?'B · Marche et touche utile':'A · Version précédente'):footComparison?(carryPose?'B · Appuis stabilisés':'A · Appuis précédents'):(walkBetween?'B · Touches espacées':'A · Roulement libre')):continuous?'B · Mouvement continu':foundation?'A · Contact V1':'Origine · Lab'
   if(masteryLab){
    masteryHud=$('mastery-feedback')
    const choice=$('mastery-mode') as HTMLSelectElement
@@ -265,9 +267,9 @@ function initContactControls(){
   }
   refreshReplay()
  }
- if(!masteryLab)$('contact-compare').textContent=twoStepView?((walkComparison?walkFirst:footComparison?carryPose:walkBetween)?'Voir A':'Voir B'):validation?(continuous?'A · Contact V1':'B · Mouvement continu'):foundation?'Expérimental → Référence':'Référence → Expérimental'
+ if(!masteryLab)$('contact-compare').textContent=twoStepView?((corridorView?corridorOn:walkComparison?walkFirst:footComparison?carryPose:walkBetween)?'Voir A':'Voir B'):validation?(continuous?'A · Contact V1':'B · Mouvement continu'):foundation?'Expérimental → Référence':'Référence → Expérimental'
  if(!masteryLab)$('contact-compare').onclick=()=>{
-  const url=new URL(location.href);if(twoStepView){if(walkComparison)url.searchParams.set('intention',walkFirst?'avant':'complet');else if(footComparison)url.searchParams.set('appui-visuel',carryPose?'avant':'foulee');else url.searchParams.set('roulement',walkBetween?'libre':'deux-appuis');url.searchParams.set('vue',validationCam)}else if(validation){url.searchParams.set('mouvement',continuous?'0':'1');url.searchParams.set('vue',validationCam)}else url.searchParams.set('contact-fondation',foundation?'0':'1')
+  const url=new URL(location.href);if(twoStepView){if(corridorView)url.searchParams.set('couloir',corridorOn?'avant':'candidat');else if(walkComparison)url.searchParams.set('intention',walkFirst?'avant':'complet');else if(footComparison)url.searchParams.set('appui-visuel',carryPose?'avant':'foulee');else url.searchParams.set('roulement',walkBetween?'libre':'deux-appuis');url.searchParams.set('vue',validationCam)}else if(validation){url.searchParams.set('mouvement',continuous?'0':'1');url.searchParams.set('vue',validationCam)}else url.searchParams.set('contact-fondation',foundation?'0':'1')
   url.searchParams.set('replay',selector.value);url.searchParams.set('contact-vue',inspectContacts?'1':'0');location.href=url.href
  }
  $('contact-overlay').setAttribute('aria-pressed',String(inspectContacts))
@@ -1145,6 +1147,9 @@ function tick(input:Input){
   // Never finish the old weak-foot swing as if it were the new intention.
   plan=null
  }
+ const slowCorridor=corridorOn&&slowCarrierIntent&&retainWalk&&!trainingDuel&&!input.fine&&!input.techFeint&&
+   !input.shoot&&!input.pass&&!input.cross&&!plan?.strike&&!plan?.defense&&!plan?.receive&&!collect&&!resume&&
+   rawLength>=.205&&rawLength<=.385&&dist>.145&&dist<.62&&ball.y<.166&&v<1.6
  const plainWalk=walkFirst&&walkBetween&&slowCarrierIntent&&retainWalk&&
   !trainingDuel&&!input.shoot&&!input.pass&&!input.cross&&!input.techFeint&&!input.fine&&!microTurn&&
   !sideChange&&!cutPending&&!newSideIntent&&!collect&&!resume&&rawLength>=.245&&rawLength<=.34&&v<1.6
@@ -1253,7 +1258,9 @@ function tick(input:Input){
    // Open onto the same side as the reachable boot. Never cross the legs
    // to use the preferred foot when the ball is already on the other side.
    const laneSide:Side=Math.abs(lateral)>.070?(lateral>0?1:-1):preferred
-   const side=strongWalkContact||strongOwner?preferred:(strongInPocket||naturalStrong)&&!resumeTouch&&!collect&&!stopping?preferred:keepTouch||arcTouch||guideTouch||walkingRecovery?arcSide:sprintBoot?sprintSide:straightCarry||strideCarry||tightTouch&&insideLane?laneSide:boot?.side??legacyFoot
+   const initialSide=strongWalkContact||strongOwner?preferred:(strongInPocket||naturalStrong)&&!resumeTouch&&!collect&&!stopping?preferred:keepTouch||arcTouch||guideTouch||walkingRecovery?arcSide:sprintBoot?sprintSide:straightCarry||strideCarry||tightTouch&&insideLane?laneSide:boot?.side??legacyFoot
+   const laneFar=slowCorridor&&lateral*initialSide<-.095&&forward>.015
+   const side:Side=laneFar?(initialSide===1?-1:1):initialSide
    const hook=collect&&!transfer&&entrySpeed>1.8&&turn*side>-.38
    const chosen=tightTouch&&boot?.surface==='sole'?'inside':boot?.surface==='sole'&&stopAutoSole&&(resumeTouch||!requestedSole(!!profile?.fineRequested,profile?.m??0,ux*Math.sin(rootYaw)+uz*Math.cos(rootYaw)))?'inside':boot?.surface
    const closeSurface:Surface=closeArc?arcSurface:insideLane?'inside':
@@ -1266,7 +1273,7 @@ function tick(input:Input){
    const oldSurface:Surface=(sideZones&&!stopping&&!collect&&!input.sprint?directedBootSurface(side,turn):undefined)??directedSurface??(naturalStrong&&side===preferred&&strongLane>.105&&exitOnStrong>-.12?'outside':undefined)??((guideTouch||walkingRecovery)&&!keepTouch?(cut*side>.13?'outside':'inside'):keepTouch?closeSurface:arcTouch?arcSurface:straightCarry||strideCarry||sprintBoot?(lateral*side>=.073?'outside':'laces'):wideBootCarry&&turnOutsideBoot&&(tightTouch&&insideLane||shielding&&!stopping&&!collect)?'inside':chosen??(stopping?'sole':hook?'outside':transfer||collect?'inside':Math.abs(turn)>.30?(turn*side>0?'outside':'inside'):'laces'))
    // Read the start of the cut before the hips can rotate underneath it.
    // Below that threshold, take the edge that is already facing the ball.
-   const surface:Surface=strongWalkContact?
+   const surface:Surface=laneFar?(directedBootSurface(side,turn,.28)??'inside'):strongWalkContact?
     (directedBootSurface(side,slowTurnSignal||turn,.25)??(lateral*side>.163?'outside':'inside')):
     oldSurface
    const ticket=foundationCarry&&!collect&&!resumeTouch&&surface!=='sole'&&(rawLength<=.247||Math.abs(lateral)<=.185)?touchPlanner.next({side,surface,preferred,support:supportPlanner.loaded,forward,lateral,stickAcross:turn,gap:dist,speed:v,arcRate,first:!events.length,cut:microTurn||newSideIntent||Math.abs(cut)>.42}):undefined
@@ -1420,7 +1427,7 @@ function tick(input:Input){
  const poseTime=plan?.strike?plan.age:defending?.age??shieldTime
  const driveMs=driveAt<0?0:performance.now()-driveAt
  const locomotionAt=profiler?.start()??-1
- actor.update(step,v,request,0,poseTime,{continuousCarry,player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,fineAccent:phrasing,fineGuard:fineStanding,preserveFoot:plantGuard&&freeBody,keepFootLane:dominantPocket&&closePivot&&keep,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:playingManual||verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
+ actor.update(step,v,request,0,poseTime,{walkLane:slowCorridor,continuousCarry,player:p,ball,snap,quality:2,contact:ct,stepTarget:ct?undefined:shortStep??(!verticalMode?rhythm:undefined),microPose:microPose,fineAccent:phrasing,fineGuard:fineStanding,preserveFoot:plantGuard&&freeBody,keepFootLane:dominantPocket&&closePivot&&keep,workshopPose:flight?{kind:flight.kind,side:preferred,weight:Math.sin(Math.PI*clamp((time-flight.starts)/.38,0,1))}:defending?.action==='slide'?{kind:'slide',weight:Math.sin(Math.PI*clamp(defending.age/.62,0,1))}:undefined,noCarry:playingManual||verticalMode&&freeBody,braceFoot:neutralFootwork&&fineAppuis.braced,bodyPose:flex?.pose,shoulderFeint:feint,adaptive:profile&&profile.gait.weight>.025?profile.gait:undefined,training:true,intent:receiving||plan?.receive?supportShift:legacyBody?intent:clamp(intent*.36+heading.lean,-1,1),fake,sharp})
  profiler?.end('locomotion',locomotionAt)
  loadedSide=actor.supportSide?.()??0
  if(compareContacts)supportPlanner.sample(loadedSide,actor.feet)
@@ -1604,6 +1611,16 @@ function tick(input:Input){
      }
      cutUntil=0
     }
+   if(slowCorridor&&!ticket&&plan.surface!=='sole'&&!reception){
+    const was=Math.hypot(tvx,tvz)
+    if(was>.14){
+     // Strengthen only a proven release. In cuts keep it softer and do not
+     // add roll if the ball would go back through the active leg.
+     const pace=groundTouchPace(tvx,tvz,dx,dz,p.vx,p.vz,ux,uz,decel,
+      sideChange||lastThumbDot<.90?.12:.060+.170*smoothstep(rawLength,.22,.295),1.72)
+     tvx*=pace/was;tvz*=pace/was
+    }
+   }
    const mass=body.mass()
    const dvx=tvx-ball.vx,dvz=tvz-ball.vz
    if(ticket&&proof){
@@ -1728,7 +1745,7 @@ function tick(input:Input){
   (contactV2||ball.y<.28&&dist<.80&&(v<2.15&&!input.sprint||playingManual))
  const continuousLeg=contactV2&&(ball.y>=.28||v>=2.15||!!input.sprint)
  if(profileMode!=='no-colliders'){
-  limbs.publish(true,sweepFineBoot||sweepCloseBoot,leanFrame,guardedLimbPose?ballCollider:undefined,continuousLeg)
+  limbs.publish(true,sweepFineBoot||sweepCloseBoot,leanFrame,guardedLimbPose?ballCollider:undefined,continuousLeg,slowCorridor)
   if(trainingDuel)rivalLimbs?.publish(true,false,false,contactV2&&sweptLimbs&&ball.y<.98?ballCollider:undefined,true)
  }
  profiler?.end('rapierColliders',collidersAt)
@@ -2042,7 +2059,7 @@ async function start(){
     return {t:time,gap:lastGap,z:ball.z-player.z,v:Math.hypot(ball.vx,ball.vz),count:events.length,carrier:handover,phase:labAttacking?'attack':'defend',pace:Math.hypot(player.vx,player.vz),by:ball.y}
    }),advance:(frames:number,input:Input)=>{for(let i=0;i<frames;i++)tick(input);render(step*frames);return snapshot()},
    contactJournal:()=>contactJournal.read(),contactReplay:beginContactReplay,contactTrace:()=>({...labContactTrace}),masteryRead:()=>({last:masteryLast,touches:masteryTouches,withoutBall:stagedNoBall,mode:stridePocket?'foulee':masteryMode,stride:strideTrace,strideCount}),continuityPose:()=>({phase:actor.gaitPhase?.()??0,appui:loadedSide,yaw:actor.root.rotation.y,feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],speed:Math.hypot(player.vx,player.vz),body:astraFrame?.weight??0,rig:canvas.dataset.rig,impulses:continuousImpulseCount}),replayState:()=>({id:replay,tick:replayTick,paused:replayPaused,ended:replayEnded,cam:validationCam,rate:slow,clean:cleanView}),
-   ballDepth:()=>{const q=ballCollider.translation(),r=ballCollider.rotation();return Math.max(0,...limbs.colliders.map(b=>-(ballCollider.shape.contactShape(q,r,b.shape.shape,b.body.translation(),b.body.rotation(),0)?.distance??0)))},
+   ballDepth:()=>{const q=body.translation(),r=body.rotation();return Math.max(0,...limbs.colliders.map(b=>-(ballCollider.shape.contactShape(q,r,b.shape.shape,b.body.translation(),b.body.rotation(),0)?.distance??0)))},
    tuning,snapshot,view:()=>{previous.set(ball.x,ball.y,ball.z);render(step,1)},sample:()=>controls.sample(!receiveMode),
    pose:()=>({feintFeet:feintSteps.frame.weight,feet:actor.feet.map(f=>[f.x,f.y,f.z]),root:[player.x,player.z],shoulder:chest.getWorldPosition(shoulderLocation).toArray(),rhythmSide:verticalMode?vertical.pose.swing:fineAppuis.side,beats:verticalMode?vertical.pose.beats:fineAppuis.count,
     feintLean:shoulderFeint.pose.lean,feintBeats:shoulderFeint.pose.beat,feintReversals:shoulderFeint.pose.reversals,feintUnlock:shoulderFeint.pose.unlock,

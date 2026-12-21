@@ -253,6 +253,11 @@ export class SupportLeg {
    floor=Math.max(floor,-offset.set(0,-.076,z).applyQuaternion(footQ).y+.003)
   }
   target.y=Math.max(target.y,floor)
+  // Keep the low travelling boot on its own side of the hips; resolve
+  // sphere avoidance in the same constrained lane, not across the plant.
+  const walkLane=!!input.walkLane
+  const sideLimit=precise?.side===side?.022:.033
+  if(walkLane&&target.x*side<sideLimit)target.x=side*sideLimit
   // A loaded boot braced against a fast ball remains a solid obstacle. The
   // pose overlap safeguard is useful for swing IK, but pulling an anchored
   // boot out of the way before Rapier resolves contact can open a tunnel.
@@ -286,6 +291,7 @@ export class SupportLeg {
      }
      if(worst<.0002)break
      target.add(correction)
+     if(walkLane&&target.x*side<sideLimit)target.x=side*sideLimit
      target.y=Math.max(target.y,floor)
      direction.subVectors(target,hip).clampLength(0,A+B-.00055)
      target.copy(hip).add(direction)

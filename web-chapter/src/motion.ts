@@ -22,9 +22,9 @@ const modes=['idle','walk','jog','run','sprint']
 const knots=[.07,1.28,2.42,3.88,5.63]
 const gestures=new Set(['turn','brake','tackle','feint','shield','save','pass','shoot','control'])
 export type LabPose={kind:'slide'|'header'|'chest'|'head'|'knee';weight:number;side?:1|-1}
-export type MotionInput={locomotionGround?:boolean,workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,keepFootLane?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
+export type MotionInput={walkLane?:boolean,locomotionGround?:boolean,workshopPose?:LabPose,inverse:Matrix4,forward:number,receiveSide:number,training?:boolean,braceFoot?:boolean,preserveFoot?:boolean,keepFootLane?:boolean,microPose?:VerticalFrame,adaptive?:TweakGait,stepTarget?:StepTarget,contact?:ContactTarget,boot?:Player['boot'],mirror:number,ball?:Match['ball']}
 import type {FineAccent} from './fine-phrasing'
-export type Frame={continuousCarry?:boolean;restartCycle?:boolean;fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,keepFootLane?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,locomotion?:{ownHeading?:boolean;procedural:boolean;ik:boolean},player:Player,ball?:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
+export type Frame={walkLane?:boolean,continuousCarry?:boolean;restartCycle?:boolean;fineGuard?:number;fineAccent?:FineAccent;workshopPose?:LabPose,preserveFoot?:boolean,keepFootLane?:boolean,shoulderFeint?:ShoulderPose,microPose?:VerticalFrame,noCarry?:boolean,bodyPose?:BodyPose,braceFoot?:boolean,adaptive?:TweakGait,fake?:number,sharp?:number,intent?:number,stepTarget?:StepTarget,locomotion?:{ownHeading?:boolean;procedural:boolean;ik:boolean},player:Player,ball?:Match['ball'],snap:boolean,quality:number,training?:boolean,contact?:ContactTarget}
 
 // State machine arbitration is separate from movement. Only the simulation can move the root.
 export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:number){
@@ -236,6 +236,7 @@ export function makeMotion(model:Group,root:Group,clips:AnimationClip[],index:nu
   info.braceFoot=frame?.braceFoot
   info.preserveFoot=frame?.preserveFoot
   info.keepFootLane=frame?.keepFootLane
+  info.walkLane=frame?.walkLane
   info.contact=frame?.contact
   info.stepTarget=frame?.contact?undefined:frame?.stepTarget
   const neckFeint=frame?.shoulderFeint

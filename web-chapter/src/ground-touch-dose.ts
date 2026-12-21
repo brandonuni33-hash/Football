@@ -1,6 +1,6 @@
 /** Extra exit speed applied once, at a verified ground contact. The
  * selected direction and friction between touches remain unchanged. */
-export function groundTouchPace(vx:number,vz:number,dx:number,dz:number,px:number,pz:number,ix:number,iz:number,decel:number,extra:number){
+export function groundTouchPace(vx:number,vz:number,dx:number,dz:number,px:number,pz:number,ix:number,iz:number,decel:number,extra:number,limit=1.58){
  const speed=Math.hypot(vx,vz),range=Math.hypot(dx,dz)
  if(extra<=0||speed<.10||range<.19||range>=.51)return speed
  const nx=vx/speed,nz=vz/speed
@@ -18,5 +18,5 @@ export function groundTouchPace(vx:number,vz:number,dx:number,dz:number,px:numbe
  const paceCap=maxRoll<=0?0:maxRoll<loss*window*.5?
   Math.sqrt(2*decel*maxRoll):maxRoll/window+loss*.5
  const feather=Math.max(0,Math.min(1,(.51-range)/.085))
- return speed+Math.max(0,Math.min(extra*feather,paceCap-speed,1.58-speed))
+ return speed+Math.max(0,Math.min(extra*feather,paceCap-speed,limit-speed))
 }

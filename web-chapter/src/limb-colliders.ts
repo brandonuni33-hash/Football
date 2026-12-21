@@ -93,7 +93,7 @@ export class LimbColliders {
       .setFriction(.08).setFrictionCombineRule(R.CoefficientCombineRule.Min),body)
     this.colliders.push({side,part,proximal,distal,body,shape})
   }
-  private sync(snap:boolean,sweepBoots=false,matricesReady=false,ball?:R.Collider,continuous=false) {
+  private sync(snap:boolean,sweepBoots=false,matricesReady=false,ball?:R.Collider,continuous=false,checkedGround=false) {
     if(ball){
       this.center.copy(ball.translation())
       this.ballTravel.copy(ball.parent()?.linvel()??still).multiplyScalar(this.world.timestep)
@@ -135,8 +135,9 @@ export class LimbColliders {
         // A kinematic boot's intermediate orientation can clip the shell
         // even when both endpoint positions are clear. Probe only larger
         // rotations near the ball, in addition to the linear Rapier cast.
-        if(continuous&&angle>.20){
-          const slices=Math.min(8,Math.ceil(angle/.20))
+        const appliedAngle=this.priorRotation.angleTo(this.q)
+        if((continuous&&angle>.20)||(checkedGround&&appliedAngle>.085)){
+          const slices=checkedGround&&!continuous?2:Math.min(8,Math.ceil(angle/.20))
           for(let i=1;i<=slices;i++){
             const t=i/slices
             this.sweepPoint.copy(current).lerp(this.a,t)
@@ -175,11 +176,11 @@ export class LimbColliders {
   /** Teleport the collider with its actor rather than imparting swept velocity. */
   reset() { this.guards=0;this.sync(true) }
   /** Publish the latest posed transforms as position-based kinematic targets. */
-  publish(passive=false,sweepBoots=false,matricesReady=false,ball?:R.Collider,continuous=false) {
+  publish(passive=false,sweepBoots=false,matricesReady=false,ball?:R.Collider,continuous=false,checkedGround=false) {
     // The lab sizes deliberate impulses separately from the contact animation.
     // In passive mode we still register a solid obstacle at every physics tick
     // without treating the IK pose placement as an uncontrolled kicking speed.
-    this.sync(passive,sweepBoots,matricesReady,ball,continuous)
+    this.sync(passive,sweepBoots,matricesReady,ball,continuous,checkedGround)
   }
   /** Geometry of the posed canonical shoe, with a precise comparison to the
    * same shape registered in Rapier. A continuous translational cast covers
