@@ -145,6 +145,9 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
  // different limb lengths. Compare the ball to a tapered ankle/knee
  // segment, only in close proximity, with bounded local IK corrections.
  const calfA=new Vector3(),calfB=new Vector3(),calfAxis=new Vector3()
+ const releaseFeet=legs.map(()=>({point:new Vector3(),valid:false}))
+ const originalGoal=new Vector3(),triedThigh=new Quaternion(),triedShin=new Quaternion(),triedFoot=new Quaternion()
+ const strideDelta=new Vector3()
  const calfPoint=new Vector3(),calfPush=new Vector3(),calfStart=new Vector3()
  function calfClearance(l:(typeof legs)[number],ball:Vector3){
   l.foot.getWorldPosition(calfA);l.shin.getWorldPosition(calfB)
@@ -154,7 +157,7 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
   calfPush.subVectors(calfPoint,ball)
   return calfPush.length()-BALL_RADIUS-(.030+.014*Math.sin(t*Math.PI*.85))
  }
- return {root:wrap,clips:performance?.clips??[],reset:()=>performance?.reset(),update(frame?:AstraFrame,dt=0,ball?:Vector3,measure?:Mark,mode:Isolation='normal',impactSide?:1|-1,impactWeight=0,continuousLeather=true,locomotion?:{ik:boolean;floor:boolean},solidCalf=false){
+ return {root:wrap,clips:performance?.clips??[],reset:()=>{performance?.reset();for(const f of releaseFeet)f.valid=false},update(frame?:AstraFrame,dt=0,ball?:Vector3,measure?:Mark,mode:Isolation='normal',impactSide?:1|-1,impactWeight=0,continuousLeather=true,locomotion?:{ik:boolean;floor:boolean},solidCalf=false,releaseStride=false,preparingSide?:1|-1,prepareFor=0,renderSupport:0|1|-1=0){
   const retargetAt=measure?.start()??-1
   wrap.position.copy(root.position);wrap.quaternion.copy(root.quaternion);wrap.scale.copy(root.scale)
   // World-space IK below updates only the chains it reads. Do not
@@ -170,8 +173,41 @@ export function bindAstra(actor:Actor,base:Awaited<ReturnType<typeof loadAstraSk
   const ikAt=measure?.start()??-1
   // Bring the visible ankle to the physical Lab ankle. Preserve the target's
   // native thigh/shin lengths and boot rotation, even in a short held pivot.
-  if(mode!=='no-ik'&&locomotion?.ik!==false)for(const l of legs){
+  if(mode!=='no-ik'&&locomotion?.ik!==false)for(let i=0;i<legs.length;i++){
+   const l=legs[i],release=releaseFeet[i],side=i===0?1:-1
    l.srcFoot.getWorldPosition(goal)
+   if(releaseStride&&dt>0){
+    // Leave ordinary steps untouched. Only soften implausible frame-to-frame
+    // displacements from switching between procedural targets. Reacquire
+    // the contact trajectory in time for the verified boot impact.
+    const committed=preparingSide===side?Math.min(1,prepareFor/.083):0
+    const contact=impactSide===side&&impactWeight>0
+    if(release.valid&&!contact&&renderSupport!==side){
+     const dtBound=Math.max(.006,Math.min(dt,.034))
+     const speed=4.4+5.0*committed
+     strideDelta.copy(goal).sub(release.point)
+     const distance=strideDelta.length()
+     const limit=Math.max(speed*dtBound,distance-.140*(1-.62*committed))
+     if(distance>limit){
+      originalGoal.copy(goal)
+      triedThigh.copy(l.thigh.quaternion);triedShin.copy(l.shin.quaternion);triedFoot.copy(l.foot.quaternion)
+      goal.copy(release.point).addScaledVector(strideDelta,limit/distance)
+      fitLeg(l,goal)
+      // Moving visually through the ball to catch up with the contact
+      // skeleton is worse than showing the original safe pose.
+      if(ball&&wrap.position.distanceToSquared(ball)<.53&&
+       (nearestShoe(i,ball)<.1165||calfClearance(l,ball)<-.002)){
+       l.thigh.quaternion.copy(triedThigh);l.shin.quaternion.copy(triedShin);l.foot.quaternion.copy(triedFoot)
+       goal.copy(originalGoal)
+      }else{
+       release.point.copy(goal)
+       continue
+      }
+     }
+    }
+    release.point.copy(goal)
+    release.valid=true
+   }else if(dt>0)release.valid=false
    fitLeg(l,goal)
   }
   for(const c of compensation){

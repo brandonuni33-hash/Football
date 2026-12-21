@@ -112,6 +112,9 @@ const connectedCarry=params.get('liaison')!=='avant'
 const ballFirst=params.get('suivi')!=='avant'
 const alignImpact=params.get('contact-visuel')!=='avant'
 const continuousLeather=params.get('cuir')!=='avant'
+const footComparison=twoStepView&&params.has('appui-visuel')
+const carryPose=params.get('appui-visuel')==='foulee'
+let visualQuietPlant=false
 const pivotOnSteps=params.get('appuis-proches')!=='avant'
 const arcAppuis=new VerticalAppuis()
 const finePhrasing=new FinePhrasing()
@@ -227,7 +230,7 @@ function initContactControls(){
  const named=(params.get('replay')??(twoStepView?'deux-pas-45':null)) as ReplayId
  if(Object.hasOwn(contactReplays,named))selector.value=named
  if(validation){
-  $('validation-mode').textContent=masteryLab?'MAÎTRISE · LAB':twoStepView?(walkBetween?'B · Touches espacées':'A · Roulement libre'):continuous?'B · Mouvement continu':foundation?'A · Contact V1':'Origine · Lab'
+  $('validation-mode').textContent=masteryLab?'MAÎTRISE · LAB':twoStepView?(footComparison?(carryPose?'B · Appuis stabilisés':'A · Appuis précédents'):(walkBetween?'B · Touches espacées':'A · Roulement libre')):continuous?'B · Mouvement continu':foundation?'A · Contact V1':'Origine · Lab'
   if(masteryLab){
    masteryHud=$('mastery-feedback')
    const choice=$('mastery-mode') as HTMLSelectElement
@@ -259,9 +262,9 @@ function initContactControls(){
   }
   refreshReplay()
  }
- if(!masteryLab)$('contact-compare').textContent=twoStepView?(walkBetween?'Voir A':'Voir B'):validation?(continuous?'A · Contact V1':'B · Mouvement continu'):foundation?'Expérimental → Référence':'Référence → Expérimental'
+ if(!masteryLab)$('contact-compare').textContent=twoStepView?((footComparison?carryPose:walkBetween)?'Voir A':'Voir B'):validation?(continuous?'A · Contact V1':'B · Mouvement continu'):foundation?'Expérimental → Référence':'Référence → Expérimental'
  if(!masteryLab)$('contact-compare').onclick=()=>{
-  const url=new URL(location.href);if(twoStepView){url.searchParams.set('roulement',walkBetween?'libre':'deux-appuis');url.searchParams.set('vue',validationCam)}else if(validation){url.searchParams.set('mouvement',continuous?'0':'1');url.searchParams.set('vue',validationCam)}else url.searchParams.set('contact-fondation',foundation?'0':'1')
+  const url=new URL(location.href);if(twoStepView){if(footComparison)url.searchParams.set('appui-visuel',carryPose?'avant':'foulee');else url.searchParams.set('roulement',walkBetween?'libre':'deux-appuis');url.searchParams.set('vue',validationCam)}else if(validation){url.searchParams.set('mouvement',continuous?'0':'1');url.searchParams.set('vue',validationCam)}else url.searchParams.set('contact-fondation',foundation?'0':'1')
   url.searchParams.set('replay',selector.value);url.searchParams.set('contact-vue',inspectContacts?'1':'0');location.href=url.href
  }
  $('contact-overlay').setAttribute('aria-pressed',String(inspectContacts))
@@ -478,7 +481,7 @@ function reset(){
  handover=receiveMode||workshop==='aerial'||workshop==='lab-defense'?null:'player'
  labAttacking=workshop!=='lab-defense'
  controls.setLabContext(labAttacking,handover==='player')
- zoneControl=0;fineStanding=0;settledAt=handover==='player'?0:-10;sweepFineBoot=sweepCloseBoot=guardedLimbPose=false;solidBootHits=0;microNudges=lastMicroNudge=0
+ zoneControl=0;fineStanding=0;settledAt=handover==='player'?0:-10;visualQuietPlant=sweepFineBoot=sweepCloseBoot=guardedLimbPose=false;solidBootHits=0;microNudges=lastMicroNudge=0
   cutFromX=cutFromZ=cutUntil=cutSide=0
  lastGap=.43;collect=recovery=0;arcX=arcZ=arcRate=arcHold=arcUntil=0;arcSign=1;arcAppuis.reset();finePhrasing.reset();fineSession.reset()
  anchoredFine=false;anchorTime=0;speedFX=visualSpeed=latestSpeed=0;sprintFrame=false;previousFx=-1
@@ -985,6 +988,9 @@ function tick(input:Input){
   if(messageUntil&&time>messageUntil){messageUntil=0;$('tip').textContent=duel.carrying?'Récupère le ballon au pied.':'Garde le ballon et passe ton adversaire.'}
  }
  const v=Math.hypot(p.vx,p.vz)
+ visualQuietPlant=carryPose&&walkBetween&&!locomotionLab&&!trainingDuel&&!receiveMode&&!defensive&&!aerial&&
+  !freeBody&&!shielding&&!playingManual&&!input.fine&&!input.sprint&&!input.brake&&!plan?.strike&&!plan?.receive&&!plan?.defense&&
+  handover==='player'&&ball.y<.195&&v<1.6&&rawLength>=.245&&rawLength<=.34
  sprintFrame=!!input.sprint
  latestSpeed=v
  if(v>.12&&!receiving){
@@ -1797,7 +1803,7 @@ function initLocomotion(){
  $('reset').onclick=resetLocomotion
  resetLocomotion()
 }
-function render(dt:number,alpha=1){
+function render(dt:number,alpha=1,draw=true){
  const p=actor.root.position,withoutBall=stagedNoBall||locomotionLab
  ballMesh.visible=!withoutBall;shadows[1].visible=!withoutBall
  if(locomotionLab)center.set(p.x,radius,p.z)
@@ -1858,8 +1864,8 @@ function render(dt:number,alpha=1){
  if(profileMode!=='proxy'){
   if(frame&&(frame.key==='run'||frame.key==='runFree'||frame.key==='dribble')&&dt<1){
    const phase=astraPhaseBefore+(frame.at-astraPhaseBefore+1)%1*alpha
-   astraSkin?.update({...frame,at:phase%1},dt,ballFirst&&!locomotionLab?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather,locomotionLab?locoSkin:undefined,contactV2)
-  }else astraSkin?.update(frame,dt,ballFirst&&!locomotionLab?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather,locomotionLab?locoSkin:undefined,contactV2)
+   astraSkin?.update({...frame,at:phase%1},dt,ballFirst&&!locomotionLab?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather,locomotionLab?locoSkin:undefined,contactV2,visualQuietPlant,plan&&!plan.hit?plan.side:undefined,plan&&!plan.hit?plan.age:0,loadedSide)
+  }else astraSkin?.update(frame,dt,ballFirst&&!locomotionLab?center:undefined,profiler,profileMode,shownImpact?.side,impactWeight,continuousLeather,locomotionLab?locoSkin:undefined,contactV2,visualQuietPlant,plan&&!plan.hit?plan.side:undefined,plan&&!plan.hit?plan.age:0,loadedSide)
  }
  if(validation&&validationCam!=='gameplay'){
   const tx=(p.x+center.x)*.5,tz=(p.z+center.z)*.5
@@ -1882,6 +1888,7 @@ function render(dt:number,alpha=1){
     time-visualContactTime<.18?lastContactPoint:undefined,time-visualContactTime<.18?lastContactImpulse:undefined)
   }
  }
+ if(!draw)return
  if(profileMode!=='no-webgl'){
   const webglAt=profiler?.start()??-1
   profiler?.gpuStart()
@@ -2030,6 +2037,10 @@ async function start(){
     microWeight:vertical.pose.weight,microPhase:vertical.pose.phase,fineAccent:{...finePhrasing.pose},ankles:astraSkin?.ankleGap()??[],bodyLoad:bodyStyle.pose.load,bodyShoulders:bodyStyle.pose.shoulders,camera:cam.position.toArray(),focus:focus.toArray(),speedFX,yaw:actor.root.rotation.y,step:closeStep.phase,footPlan:closeStep.count,astra:!!astraSkin,vx:player.vx,vz:player.vz}),
    astraBank:()=>({clips:astraSkin?.clips,frame:astraFrame,rig:canvas.dataset.rig}),
    alignAstra:()=>{astraSkin?.update();return astraSkin?.ankleGap()??[]},
+   advancePose:(input:Input)=>{tick(input);render(step,1,false);return snapshot()},
+   shoePositions:()=>astraSkin?.anklePositions()??[],
+   visualAnkleGap:()=>astraSkin?.ankleGap()??[],
+   exactLeatherGap:()=>Math.min(astraSkin?.touchGap(ballMesh.position,1)??0,astraSkin?.touchGap(ballMesh.position,-1)??0),
    visibleLegDepth:()=>astraSkin?.legDepth(ballMesh.position)??0,
    shoeClearance:()=>astraSkin?.shoeSeparation(ballMesh.position)??null,
    leatherAudit:(frames:number,input:Input,every=2)=>{const samples=[]
