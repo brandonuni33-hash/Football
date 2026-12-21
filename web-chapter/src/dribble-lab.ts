@@ -1,4 +1,4 @@
-import {canLetBallRoll} from './stride-roll-window'
+import {canLetBallRoll,canWalkBetweenTouches} from './stride-roll-window'
 import {groundTouchPace} from './ground-touch-dose'
 import {LocomotionEngine,locomotionDefaults} from './locomotion-engine'
 import {ReferenceLocomotion} from './locomotion-reference'
@@ -62,8 +62,9 @@ const stridePocket=masteryParam==='foulee'
 const masteryMode:MasteryMode=stridePocket?'options':masteryParam==='options'||masteryParam==='directe'?masteryParam:'reference'
 let strideTrace:ReturnType<typeof strideRelease>|undefined
 let strideCount=0
-const validation=masteryLab||!locomotionLab&&params.has('mouvement')
-const continuous=masteryLab||params.get('mouvement')==='1'
+const twoStepView=!locomotionLab&&!masteryLab&&params.get('essai')==='45'
+const validation=masteryLab||twoStepView||!locomotionLab&&params.has('mouvement')
+const continuous=masteryLab||!twoStepView&&params.get('mouvement')==='1'
 let masteryLast:ReturnType<typeof masteryTouch>|undefined
 let masteryTouches=0,stagedNoBall=false
 let trackedMotion:{id:ReplayId;foot:Side;velocity:GroundPoint[]}|undefined
@@ -71,7 +72,7 @@ let referenceMotion:readonly GroundPoint[]|undefined
 let masteryHud:HTMLElement|undefined
 
 const compareContacts=validation||!locomotionLab&&params.has('contact-fondation')
-const foundation=validation?params.get('mouvement')!=='origine':params.get('contact-fondation')==='1'
+const foundation=twoStepView?false:validation?params.get('mouvement')!=='origine':params.get('contact-fondation')==='1'
 const continuingBody=new ContinuityBlend()
 const supportPlanner=new SupportPlanner(),touchPlanner=new TouchPlanner(),contactResolver=new ContactResolver(),contactJournal=new ContactJournal()
 let labContactTrace:Record<string,unknown>={}
@@ -91,7 +92,8 @@ const latestAstra=newYanis&&!['v1','v1.6','legacy'].includes(params.get('yanis')
 const plantGuard=params.get('yanis')!=='v1.5'&&params.get('guard')!=='off'
 const firstAppui=params.get('appui')!=='avant'
  const liveCut=params.get('crochet')==='appui'
-const quietRoll=params.get('roulement')==='libre'
+const walkBetween=params.get('roulement')==='deux-appuis'
+const quietRoll=walkBetween||params.get('roulement')==='libre'
 const adaptive=params.get('dribble')!=='v6'
 const cadenceUpdate=adaptive&&params.get('appuis')!=='v1'
 const bodyMode=cadenceUpdate&&params.get('body')!=='v1.1'
@@ -222,10 +224,10 @@ function initContactControls(){
  }
  replayLabel=$('contact-run');const selector=$('contact-replay') as HTMLSelectElement
  for(const [id,r] of Object.entries(contactReplays))selector.add(new Option(r.label,id))
- const named=params.get('replay') as ReplayId
+ const named=(params.get('replay')??(twoStepView?'deux-pas-45':null)) as ReplayId
  if(Object.hasOwn(contactReplays,named))selector.value=named
  if(validation){
-  $('validation-mode').textContent=masteryLab?'MAÎTRISE · LAB':continuous?'B · Mouvement continu':foundation?'A · Contact V1':'Origine · Lab'
+  $('validation-mode').textContent=masteryLab?'MAÎTRISE · LAB':twoStepView?(walkBetween?'B · Touches espacées':'A · Roulement libre'):continuous?'B · Mouvement continu':foundation?'A · Contact V1':'Origine · Lab'
   if(masteryLab){
    masteryHud=$('mastery-feedback')
    const choice=$('mastery-mode') as HTMLSelectElement
@@ -251,14 +253,15 @@ function initContactControls(){
   $('validation-full').onclick=toggleCleanView
   canvas.addEventListener('click',()=>{if(cleanView)toggleCleanView()})
   document.addEventListener('keydown',e=>{if(cleanView&&e.key==='Escape')toggleCleanView()})
-  if(!masteryLab)$('validation-origin').onclick=()=>{
+  if(twoStepView)$('validation-origin').hidden=true
+  else if(!masteryLab)$('validation-origin').onclick=()=>{
    const url=new URL(location.href);url.searchParams.set('mouvement','origine');url.searchParams.set('replay',selector.value);url.searchParams.set('vue',validationCam);location.href=url.href
   }
   refreshReplay()
  }
- if(!masteryLab)$('contact-compare').textContent=validation?(continuous?'A · Contact V1':'B · Mouvement continu'):foundation?'Expérimental → Référence':'Référence → Expérimental'
+ if(!masteryLab)$('contact-compare').textContent=twoStepView?(walkBetween?'Voir A':'Voir B'):validation?(continuous?'A · Contact V1':'B · Mouvement continu'):foundation?'Expérimental → Référence':'Référence → Expérimental'
  if(!masteryLab)$('contact-compare').onclick=()=>{
-  const url=new URL(location.href);if(validation){url.searchParams.set('mouvement',continuous?'0':'1');url.searchParams.set('vue',validationCam)}else url.searchParams.set('contact-fondation',foundation?'0':'1')
+  const url=new URL(location.href);if(twoStepView){url.searchParams.set('roulement',walkBetween?'libre':'deux-appuis');url.searchParams.set('vue',validationCam)}else if(validation){url.searchParams.set('mouvement',continuous?'0':'1');url.searchParams.set('vue',validationCam)}else url.searchParams.set('contact-fondation',foundation?'0':'1')
   url.searchParams.set('replay',selector.value);url.searchParams.set('contact-vue',inspectContacts?'1':'0');location.href=url.href
  }
  $('contact-overlay').setAttribute('aria-pressed',String(inspectContacts))
@@ -760,7 +763,7 @@ function tick(input:Input){
  // The heading can rotate before the first playable appui. Keep the thumb's
  // original change of direction and consume it only on a real ground touch.
  if(liveCut&&trackSlowTurn&&contactV2&&!foundation&&!trainingDuel&&!receiveMode&&!freeBody&&!aerial&&
-    rawLength>=.075&&rawLength<=.29&&gap>.16&&gap<.54){
+    rawLength>=.075&&rawLength<=(walkBetween?.34:.29)&&gap>.16&&gap<.54){
   const turn=cutFromX*uz-cutFromZ*ux
   if((cutFromX||cutFromZ)&&cutFromX*ux+cutFromZ*uz<.78&&Math.abs(turn)>.43){
    cutSide=-Math.sign(turn);cutUntil=time+.26
@@ -1213,7 +1216,7 @@ function tick(input:Input){
    !trainingDuel&&!receiveMode&&!input.sprint&&!input.brake&&
    ball.y<.168&&v<1.88&&desiredSpeed<2.10&&handover==='player'&&
    lastThumbDot>.97&&priorCarry.exitDir.x*ux+priorCarry.exitDir.z*uz>.94&&
-   canLetBallRoll(dist,along,dx*uz-dz*ux,speedBall,(ball.vx*ux+ball.vz*uz)/Math.max(.001,speedBall),
+   (walkBetween&&rawLength<.395?canWalkBetweenTouches:canLetBallRoll)(dist,along,dx*uz-dz*ux,speedBall,(ball.vx*ux+ball.vz*uz)/Math.max(.001,speedBall),
     (ball.vx-p.vx)*ux+(ball.vz-p.vz)*uz,
     (ball.vx-p.vx)*uz-(ball.vz-p.vz)*ux,time-priorCarry.time,decel,rawLength)
   if(nearCut||!rollFreely&&!rollSettling&&!strideQuiet&&(resumeTouch||guideTouch||walkingRecovery||walkReady&&(walkTouch||(keep?keepTouch:microTurn?arcTouch:tightAssist>0?tightTouch:(delicate&&!collect?shortTouch:acceptable))))){
@@ -1561,7 +1564,10 @@ function tick(input:Input){
     plan.surface!=='sole'&&ball.y<.168&&v<1.53&&desiredSpeed<1.78&&rawLength>secureDead){
     const pace=Math.hypot(tvx,tvz)
     if(pace>.1){
-     const result=groundTouchPace(tvx,tvz,dx,dz,p.vx,p.vz,ux,uz,decel,touchExtra)
+     const rhythmDose=walkBetween&&!trainingDuel&&!receiveMode&&!defensive&&!aerial&&
+      rawLength>=.245&&rawLength<=.34&&!cutPending&&!sideChange&&!microTurn&&lastThumbDot>.97&&
+      (tvx*ux+tvz*uz)/pace>.91?.08:0
+     const result=groundTouchPace(tvx,tvz,dx,dz,p.vx,p.vz,ux,uz,decel,touchExtra+rhythmDose)
      const scale=result/pace
      tvx*=scale;tvz*=scale
     }
